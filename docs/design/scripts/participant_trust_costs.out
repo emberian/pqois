@@ -1,0 +1,62 @@
+== 1. One step of a holder-kept cell: what the witnesses keep, what the holder carries ==
+witness-side item per step: 96 B (unlinkable, CSV-style) or 72 B + one holder signature 976 B (admit-once with authorization)
+  self only (no witness)                   receipt for an outside verifier        0 B (per step); witness copies of the item: 0
+  one notary                               receipt for an outside verifier    1.43 kB (per step); witness copies of the item: 1
+  web of trust, 3 of 4 independent         receipt for an outside verifier    4.30 kB (per step); witness copies of the item: 4
+  notaries, 2 of 3 independent             receipt for an outside verifier    2.87 kB (per step); witness copies of the item: 3
+  small group k=7 (n-f = 5 sign)           receipt for an outside verifier    7.17 kB (per step); witness copies of the item: 7
+  assembly g=30 (n-f = 21 sign)            receipt for an outside verifier   30.09 kB (or one cut certificate 30.09 kB shared by every item in the cut + 640 B path); witness copies of the item: 30
+  large quorum n=100 (n-f = 67 sign)       receipt for an outside verifier   96.01 kB (or one cut certificate 96.01 kB shared by every item in the cut + 640 B path); witness copies of the item: 100
+  legacy institution, one ML-DSA-65 sig    receipt    5.26 kB (signature + public key 1,952 B)
+
+== 2. Provenance handed to a receiver: carried history against one recursive proof ==
+  one notary  : 1.63 kB per step of history; equals one 157.90 kB recursive proof at 97 steps
+  3 of 4      : 4.50 kB per step of history; equals one 157.90 kB recursive proof at 36 steps
+  group of 7  : 7.37 kB per step of history; equals one 157.90 kB recursive proof at 22 steps
+  history of    10 steps under 3 of 4: 44.99 kB carried; prover time to fold it step by step at 1.03 s/step: 0.2 min
+  history of   100 steps under 3 of 4: 449.90 kB carried; prover time to fold it step by step at 1.03 s/step: 1.7 min
+  history of  1000 steps under 3 of 4: 4.50 MB carried; prover time to fold it step by step at 1.03 s/step: 17.2 min
+  history of 10000 steps under 3 of 4: 44.99 MB carried; prover time to fold it step by step at 1.03 s/step: 171.7 min
+
+== 3. Sealing to a participant-chosen policy (construction A: one wrap per named authority) ==
+    1 individually keyed authorities: 1.14 kB; with recipient release +1088 B = 2.22 kB
+    3 individually keyed authorities: 3.41 kB; with recipient release +1088 B = 4.50 kB
+    5 individually keyed authorities: 5.68 kB; with recipient release +1088 B = 6.77 kB
+    7 individually keyed authorities: 7.95 kB; with recipient release +1088 B = 9.04 kB
+   30 individually keyed authorities: 34.08 kB; with recipient release +1088 B = 35.17 kB
+  100 individually keyed authorities: 113.60 kB; with recipient release +1088 B = 114.69 kB
+  a large quorum presenting ONE jointly held atom: 1.14 kB (threshold ML-KEM) or 2.80 kB (TSKE)
+  a population, by dealer-sampled slot keys (k=28): 30.63 kB
+  AND(3 of 5 guardians, one large-quorum atom): 6.82 kB; release: 192 B from guardians + the quorum's release
+
+== 4. Cross-trust swap of two cells through one resolution lane ==
+  3-of-4 web  x  one notary, arbiter = one notary: lock A 5.47 kB, lock B 2.61 kB, arbiter input 6.06 kB, resolution evidence 1.43 kB; total 15.58 kB
+  3-of-4 web  x  group of 7, arbiter = group of 7: lock A 5.47 kB, lock B 8.34 kB, arbiter input 11.79 kB, resolution evidence 7.17 kB; total 32.77 kB
+  3-of-4 web  x  one notary, arbiter = quorum of 100: lock A 5.47 kB, lock B 2.61 kB, arbiter input 6.06 kB, resolution evidence 640 B (+ shared cut certificate); total 14.78 kB
+  what the arbiter stores per swap: founding digest + 2 lock digests + outcome = 97 B
+
+== 5. Delegation to an agent ==
+  depth 1: HMAC-chain capability 64 B (only the target cell's holder can check); signed chain 1.10 kB (anyone can check); recursive credential 157.90 kB (anyone, chain hidden)
+  depth 2: HMAC-chain capability 96 B (only the target cell's holder can check); signed chain 2.19 kB (anyone can check); recursive credential 157.90 kB (anyone, chain hidden)
+  depth 4: HMAC-chain capability 160 B (only the target cell's holder can check); signed chain 4.38 kB (anyone can check); recursive credential 157.90 kB (anyone, chain hidden)
+  depth 8: HMAC-chain capability 288 B (only the target cell's holder can check); signed chain 8.77 kB (anyone can check); recursive credential 157.90 kB (anyone, chain hidden)
+  hash-chain allowance of       100 calls: 32 B committed, 32 B revealed per call; issuer computes 100 hashes once
+  hash-chain allowance of    10,000 calls: 32 B committed, 32 B revealed per call; issuer computes 10,000 hashes once
+  hash-chain allowance of 1,000,000 calls: 32 B committed, 32 B revealed per call; issuer computes 1,000,000 hashes once
+
+== 6. Backup of the holder's own state ==
+  state   4.00 kB: 5 chosen custodians 20.00 kB; 26 sampled (any-trust at 1/3 corrupt, 2^-40) 104.00 kB; receipts 7.17 kB / 37.26 kB
+  state 100.00 kB: 5 chosen custodians 500.00 kB; 26 sampled (any-trust at 1/3 corrupt, 2^-40) 2.60 MB; receipts 7.17 kB / 37.26 kB
+  state  10.00 MB: 5 chosen custodians 50.00 MB; 26 sampled (any-trust at 1/3 corrupt, 2^-40) 260.00 MB; receipts 7.17 kB / 37.26 kB
+
+== 7. A threshold t of m over independent authorities: what it tolerates ==
+uniqueness: two conflicting quorums share 2t-m members, so it survives 2t-m-1 colluding witnesses; progress survives m-t silent ones;
+sealing: secrecy survives t-1 colluding holders; release survives m-t silent ones
+   1 of 1  : uniqueness vs  0 colluding (none: any shared witness can equivocate); progress vs  0 silent; secrecy vs  0 colluding
+   2 of 3  : uniqueness vs  0 colluding (none: any shared witness can equivocate); progress vs  1 silent; secrecy vs  1 colluding
+   3 of 4  : uniqueness vs  1 colluding; progress vs  1 silent; secrecy vs  2 colluding
+   3 of 5  : uniqueness vs  0 colluding (none: any shared witness can equivocate); progress vs  2 silent; secrecy vs  2 colluding
+   4 of 5  : uniqueness vs  2 colluding; progress vs  1 silent; secrecy vs  3 colluding
+   5 of 7  : uniqueness vs  2 colluding; progress vs  2 silent; secrecy vs  4 colluding
+  21 of 30 : uniqueness vs 11 colluding; progress vs  9 silent; secrecy vs 20 colluding
+  67 of 100: uniqueness vs 33 colluding; progress vs 33 silent; secrecy vs 66 colluding

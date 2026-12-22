@@ -1,0 +1,73 @@
+== A. Do two assemblies overlap? Expected common members c^2/n, and the size needed for
+   an intersection-based (quorum-system) guarantee: at least one honest common member, 2^-40
+        n   | E[common], c=171 | P[some honest common member] | c for honest overlap 2^-40 (phi=1/3 / 1/2) | strict masking, b = n/10: sqrt((2b+1)n)
+       1000 |       29.241     |          1.0000              |           204 /    236              |          449
+      10000 |        2.924     |          0.8592              |           645 /    745              |         4474
+     100000 |        0.292     |          0.1772              |          2040 /   2355              |        44723
+    1000000 |        0.029     |          0.0193              |          6449 /   7447              |       447215
+
+== B. Several seats of ONE assembly in one failure domain (operator, model family, host)
+   171 seats, quorum 0.8, phi = 1/3; domains of g seats fail or collude together
+     g  | effective draws | lg P[>=103 corrupt seats] | P[stall] at domain-silent share 5% / 10% / 15%
+      1 |       171       |           -40.7          |   0.0000 / 0.0000 / 0.0328
+      2 |        85       |           -22.8          |   0.0000 / 0.0017 / 0.0789
+      3 |        57       |           -16.2          |   0.0000 / 0.0097 / 0.1379
+      5 |        34       |           -10.6          |   0.0013 / 0.0481 / 0.2409
+     10 |        17       |            -7.0          |   0.0088 / 0.0826 / 0.2444
+     19 |         9       |            -4.6          |   0.0712 / 0.2252 / 0.4005
+
+== C. An adversary who sees the whole seating before choosing whom to corrupt (static afterwards)
+   Every member holds k seats; K = n*k/c committees; a committee is captured at tau*c corrupt seats.
+   Bounds on the captured FRACTION of committees:
+     counting:   phi/tau (any seating; attained when k = 1)
+     pairs:      (phi/tau)^2 * n/(c*k)   (no two members share two committees: linear spaces, planes)
+     sampler:    smallest d with  log2 C(n,phi n) + log2 C(K,dK) + dK*log2 p_bad <= -10  (random seating)
+   c=171, tau=0.602, phi=0.333: counting 0.553;  D(tau||phi)=0.2177 bits/seat; H(phi)=0.918
+      n=   10000  k:  1: 0.553  4: 0.553  16: 0.262  43: 0.101  64: 0.069  128: 0.036  256: 0.019   (sampler bound, capped by counting)
+      n= 1000000  k:  1: 0.553  4: 0.553  16: 0.262  43: 0.102  64: 0.070  128: 0.036  256: 0.019   (sampler bound, capped by counting)
+   c=171, tau=0.602, phi=0.250: counting 0.415;  D(tau||phi)=0.4002 bits/seat; H(phi)=0.811
+      n=   10000  k:  1: 0.415  4: 0.415  16: 0.128  43: 0.049  64: 0.033  128: 0.017  256: 0.009   (sampler bound, capped by counting)
+      n= 1000000  k:  1: 0.415  4: 0.415  16: 0.128  43: 0.049  64: 0.033  128: 0.017  256: 0.009   (sampler bound, capped by counting)
+   c=100, tau=0.333, phi=0.200: counting 0.600;  D(tau||phi)=0.0703 bits/seat; H(phi)=0.722
+      n=   10000  k:  1: 0.600  4: 0.600  16: 0.529  43: 0.238  64: 0.172  128: 0.099  256: 0.058   (sampler bound, capped by counting)
+      n= 1000000  k:  1: 0.600  4: 0.600  16: 0.529  43: 0.237  64: 0.172  128: 0.099  256: 0.058   (sampler bound, capped by counting)
+   c=300, tau=0.333, phi=0.200: counting 0.600;  D(tau||phi)=0.0703 bits/seat; H(phi)=0.722
+      n=   10000  k:  1: 0.600  4: 0.600  16: 0.595  43: 0.239  64: 0.165  128: 0.087  256: 0.046   (sampler bound, capped by counting)
+      n= 1000000  k:  1: 0.600  4: 0.600  16: 0.593  43: 0.238  64: 0.165  128: 0.087  256: 0.045   (sampler bound, capped by counting)
+   two-layer rule 'a majority of committees must be captured': holds against this adversary when the bound < 1/2
+
+== D. Greedy assignment-aware attack, simulated (a lower bound on what the adversary can do)
+   random k-fold seating: n=1200, c=30, captured at 18 of 30 (tau 0.6), budget 400 members; binomial P[a given committee bad] = 2^-8.7
+     k | committees | greedy captures | counting bound | pair bound
+      1 |      40    |     0.550       |     0.556      |  1.000 (valid only if no pair is co-seated twice)
+      2 |      80    |     0.463       |     0.556      |  1.000 (valid only if no pair is co-seated twice)
+      4 |     160    |     0.325       |     0.556      |  1.000 (valid only if no pair is co-seated twice)
+      8 |     320    |     0.219       |     0.556      |  1.000 (valid only if no pair is co-seated twice)
+     16 |     640    |     0.138       |     0.556      |  0.815 (valid only if no pair is co-seated twice)
+   projective plane q=23: n=553 members and 553 committees of 24, every member in 24, any two committees share exactly 1
+      captured at 15 of 24; budget 184: greedy captures 0.060; pair bound 0.290; counting bound 0.556; 'fill whole lines' captures about 0.013
+      binomial P[a given line bad] under random corruption = 2^-8.3
+   projective plane q=31: n=993 members and 993 committees of 32, every member in 32, any two committees share exactly 1
+      captured at 20 of 32; budget 331: greedy captures 0.045; pair bound 0.289; counting bound 0.556; 'fill whole lines' captures about 0.010
+      binomial P[a given line bad] under random corruption = 2^-10.5
+
+== E. Members seated in several of K consecutive assemblies (the bribery cut counted in members)
+   K assemblies of 171; depth-K acceptance needs 103 seats in each: 103*K seats.
+        n   |  K | seats | E[distinct members] | E[members holding >= 2 of these seats] | cut in members if multi-seat holders are bought first (approx)
+       1000 |  2 |   342 |           290       |                  47                |      174 of 206
+       1000 |  4 |   684 |           495       |                 150                |      298 of 412
+       1000 |  8 |  1368 |           745       |                 397                |      449 of 824
+      10000 |  2 |   342 |           336       |                   6                |      203 of 206
+      10000 |  4 |   684 |           661       |                  22                |      398 of 412
+      10000 |  8 |  1368 |          1279       |                  85                |      770 of 824
+     100000 |  2 |   342 |           341       |                   1                |      206 of 206
+     100000 |  4 |   684 |           682       |                   2                |      411 of 412
+     100000 |  8 |  1368 |          1359       |                   9                |      818 of 824
+
+== F. Sampler bound for the simulated cases of section D, and for any-trust (watcher) committees
+   n=1200, c=30, captured at 18, phi=1/3: k -> sampler bound (random seating), greedy (section D)
+     k=1: 0.556  k=2: 0.556  k=4: 0.556  k=8: 0.516  k=16: 0.302  k=32: 0.177  k=64: 0.106
+   any-trust committees (captured only when ALL c seats are corrupt), adversary sees the seating, phi = 1/3 or 1/2:
+     c=26, phi=0.33: counting bound 0.333;  k=1: 0.3333  k=2: 0.3115  k=4: 0.1603  k=8: 0.0824  k=16: 0.0423  k=43: 0.0164
+     c=40, phi=0.50: counting bound 0.500;  k=1: 0.5000  k=2: 0.5000  k=4: 0.2711  k=8: 0.1396  k=16: 0.0718  k=43: 0.0278
+   (the bound is on the FRACTION of committees captured; any one named committee is still capturable with c corruptions)

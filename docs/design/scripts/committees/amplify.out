@@ -1,0 +1,360 @@
+==============================================================================
+A. One committee: seats needed, by job (binomial sampling)
+   any-trust: fails only if every seat is corrupt
+   quorum rho: safe iff corrupt < (2rho-1)c ; live iff corrupt+offline <= (1-rho)c
+
+A1. any-trust size for 2^-lambda
+  phi    lam=20  lam=40  lam=60  lam=80
+  0.100        7      13      19      25
+  0.200        9      18      26      35
+  0.250       10      20      30      40
+  0.333       13      26      38      51
+  0.500       20      40      60      80
+  0.667       35      69     103     137
+  0.800       63     125     187     249
+  0.900      132     264     395     527
+
+A2. threshold committee: smallest c with P[corrupt >= tau*c] <= 2^-lambda
+  lambda = 20
+    phi    tau=1/3  tau=0.40  tau=0.45  tau=1/2  tau=0.60  tau=0.80
+    0.100       58       38       27       23       16        8
+    0.200      238      111       74       53       31       16
+    0.250      661      216      123       83       42       18
+    0.300     4399      506      232      135       61       22
+    0.333     none     1176      392      197       79       26
+  lambda = 40
+    phi    tau=1/3  tau=0.40  tau=0.45  tau=1/2  tau=0.60  tau=0.80
+    0.100      127       81       63       51       34       18
+    0.200      514      241      156      113       66       31
+    0.250     1438      461      265      175       91       38
+    0.300     9601     1106      503      289      131       47
+    0.333     none     2566      854      427      171       56
+  lambda = 60
+    phi    tau=1/3  tau=0.40  tau=0.45  tau=1/2  tau=0.60  tau=0.80
+    0.100      193      126       96       77       52       28
+    0.200      796      371      243      175      101       47
+    0.250     2224      716      412      271      141       58
+    0.300    14866     1711      776      445      201       73
+    0.333     none     3971     1323      659      261       86
+
+A3. Chernoff exponent per seat, D(tau||phi) in bits, and seats per 40 bits
+    phi    tau=1/3          tau=1/2          tau=0.8          any-trust
+    0.10  0.2903 (  138)  0.7370 (   55)  1.9660 (   21)  3.3219 (   13) 
+    0.20  0.0703 (  569)  0.3219 (  125)  1.2000 (   34)  2.3219 (   18) 
+    0.25  0.0251 ( 1597)  0.2075 (  193)  0.9611 (   42)  2.0000 (   20) 
+    0.30  0.0037 (10691)  0.1258 (  319)  0.7706 (   52)  1.7370 (   24) 
+
+==============================================================================
+B. Combining K committees at EQUAL TOTAL SEATS N = K*c  (tau = 1/3)
+   Each cell: log2 P[unsafe] / log2 P[not live]. A committee is bad (can equivocate)
+   and also not live when at least c/3 of its seats are corrupt (corrupt seats silent,
+   nobody else offline). 'flat' = one committee of N seats = counting every seat of
+   the K committees against N/3 (union count). 'AND' = unsafe only if all K are bad,
+   so every committee must sign and one dead committee stalls. 'm-of-K' = unsafe if
+   at least m are bad, stalls if more than K-m are dead.
+  phi = 0.20
+      N     K     c   p_c(log2)       flat             AND            2/3-of-K          maj-of-K
+     600     3   200     -17.5     -46.1/-46.1     -52.6/-15.9     -33.5/-33.5     -33.5/-33.5 
+     600     4   150     -13.5     -46.1/-46.1     -53.9/-11.5     -38.4/-24.3     -38.4/-24.3 
+     600     8    75      -7.7     -46.1/-46.1     -61.9/-4.8      -41.7/-17.4     -32.9/-24.9 
+     600    12    50      -6.1     -46.1/-46.1     -73.4/-2.6      -40.0/-21.1     -33.3/-26.9 
+     600    24    25      -4.4     -46.1/-46.1    -106.0/-0.5      -51.7/-20.4     -36.9/-32.4 
+    1200     3   400     -32.4     -88.7/-88.7     -97.2/-30.8     -63.2/-63.2     -63.2/-63.2 
+    1200     4   300     -24.5     -88.7/-88.7     -97.9/-22.5     -71.4/-46.4     -71.4/-46.4 
+    1200     8   150     -13.5     -88.7/-88.7    -107.7/-10.5     -76.0/-34.6     -61.5/-47.7 
+    1200    12   100     -10.4     -88.7/-88.7    -124.9/-6.8      -74.3/-42.4     -63.2/-52.6 
+    1200    24    50      -6.1     -88.7/-88.7    -146.7/-1.8      -78.5/-35.0     -58.4/-52.2 
+    2400     3   800     -60.7    -173.6/-173.6   -182.0/-59.1    -119.7/-119.7   -119.7/-119.7
+    2400     4   600     -46.1    -173.6/-173.6   -184.2/-44.1    -136.2/-89.5    -136.2/-89.5 
+    2400     8   300     -24.5    -173.6/-173.6   -195.8/-21.5    -142.1/-67.6    -116.6/-91.8 
+    2400    12   200     -17.5    -173.6/-173.6   -210.2/-13.9    -131.2/-78.0    -113.0/-95.3 
+    2400    24   100     -10.4    -173.6/-173.6   -249.8/-5.8     -147.0/-73.4    -114.0/-103.5
+  phi = 0.25
+      N     K     c   p_c(log2)       flat             AND            2/3-of-K          maj-of-K
+     600     3   200      -7.8     -18.4/-18.4     -23.5/-6.3      -14.1/-14.1     -14.1/-14.1 
+     600     4   150      -6.2     -18.4/-18.4     -24.8/-4.2      -16.6/-9.8      -16.6/-9.8  
+     600     8    75      -3.9     -18.4/-18.4     -31.4/-1.3      -18.9/-6.3      -14.1/-9.9  
+     600    12    50      -3.3     -18.4/-18.4     -40.2/-0.5      -18.3/-8.0      -14.4/-11.0 
+     600    24    25      -2.7     -18.4/-18.4     -65.8/-0.0      -26.1/-7.4      -16.8/-14.1 
+    1200     3   400     -13.5     -33.9/-33.9     -40.5/-11.9     -25.4/-25.4     -25.4/-25.4 
+    1200     4   300     -10.4     -33.9/-33.9     -41.5/-8.4      -29.2/-18.2     -29.2/-18.2 
+    1200     8   150      -6.2     -33.9/-33.9     -49.6/-3.3      -32.4/-12.9     -25.2/-18.7 
+    1200    12   100      -5.2     -33.9/-33.9     -62.2/-1.8      -32.6/-16.5     -26.8/-21.4 
+    1200    24    50      -3.3     -33.9/-33.9     -80.3/-0.1      -35.2/-11.8     -23.8/-20.4 
+    2400     3   800     -23.8     -64.4/-64.4     -71.3/-22.2     -46.0/-46.0     -46.0/-46.0 
+    2400     4   600     -18.4     -64.4/-64.4     -73.4/-16.4     -53.1/-34.1     -53.1/-34.1 
+    2400     8   300     -10.4     -64.4/-64.4     -83.1/-7.4      -57.5/-25.4     -46.1/-35.4 
+    2400    12   200      -7.8     -64.4/-64.4     -94.1/-4.3      -53.8/-29.6     -45.3/-37.2 
+    2400    24   100      -5.2     -64.4/-64.4    -124.3/-1.0      -63.7/-26.8     -46.5/-41.2 
+
+==============================================================================
+C. Minimum cut: seats the adversary must hold to break the structure, and the
+   exponent it buys.  ln(1/p) ~ cut * D(tau||phi)/tau for every structure.
+   (phi = 0.25, tau = 1/3, N = 1200 seats)
+   bits per cut seat predicted by D/tau: 0.0752
+   structure                 cut(seats)  cut/N    log2 p    bits per cut seat
+   flat 1200                     400   0.333    -33.9     0.0847
+   AND 4x300                     400   0.333    -41.5     0.1039
+   AND 12x100                    408   0.340    -62.2     0.1523
+   2/3 of 12x100                 272   0.227    -32.6     0.1200
+   maj of 12x100                 238   0.198    -26.8     0.1126
+   maj of 24x50                  221   0.184    -23.8     0.1076
+
+==============================================================================
+D. Recursion: majority-of-k at every level over leaf committees (tau = 1/3 at leaves)
+   seats = c*k^d ; worst-case (adversary places corruptions after seeing the tree)
+   needs fraction tau*(m/k)^d of seats ; random static assignment gives log2 p below.
+   flat = one committee with the same number of seats.
+  phi = 0.20
+     c    k   d    seats   worst-case-frac   log2 p(tree)   log2 p(flat)   tree/flat exponent
+     30   3   0       30      0.3333           -4.0           -4.0        1.000
+     30   3   1       90      0.2222           -6.5           -8.9        0.734
+     30   3   2      270      0.1481          -11.5          -22.3        0.516
+     30   3   3      810      0.0988          -21.4          -61.0        0.351
+     30   5   0       30      0.3333           -4.0           -4.0        1.000
+     30   5   1      150      0.2000           -8.9          -13.5        0.662
+     30   5   2      750      0.1200          -23.4          -56.8        0.413
+     30   5   3     3750      0.0720          -66.9         -268.8        0.249
+    100   3   0      100      0.3333          -10.4          -10.4        1.000
+    100   3   1      300      0.2222          -19.2          -24.5        0.785
+    100   3   2      900      0.1481          -36.9          -67.4        0.547
+    100   3   3     2700      0.0988          -72.2         -194.8        0.371
+    100   5   0      100      0.3333          -10.4          -10.4        1.000
+    100   5   1      500      0.2000          -27.9          -39.2        0.711
+    100   5   2     2500      0.1200          -80.4         -181.3        0.443
+    100   5   3    12500      0.0720         -237.8         -885.1        0.269
+  phi = 0.25
+     c    k   d    seats   worst-case-frac   log2 p(tree)   log2 p(flat)   tree/flat exponent
+     30   3   0       30      0.3333           -2.3           -2.3        1.000
+     30   3   1       90      0.2222           -3.3           -4.4        0.752
+     30   3   2      270      0.1481           -5.1           -9.6        0.537
+     30   3   3      810      0.0988           -8.7          -23.8        0.366
+     30   5   0       30      0.3333           -2.3           -2.3        1.000
+     30   5   1      150      0.2000           -4.2           -6.2        0.674
+     30   5   2      750      0.1200           -9.3          -22.3        0.419
+     30   5   3     3750      0.0720          -24.7          -98.6        0.250
+    100   3   0      100      0.3333           -5.2           -5.2        1.000
+    100   3   1      300      0.2222           -8.8          -10.4        0.847
+    100   3   2      900      0.1481          -16.0          -26.2        0.612
+    100   3   3     2700      0.0988          -30.5          -72.0        0.423
+    100   5   0      100      0.3333           -5.2           -5.2        1.000
+    100   5   1      500      0.2000          -12.3          -15.9        0.770
+    100   5   2     2500      0.1200          -33.5          -67.4        0.497
+    100   5   3    12500      0.0720          -97.2         -318.9        0.305
+
+==============================================================================
+E. Gap amplification: fraction of BAD committees ('virtual corrupt fraction')
+   after one level of small committees.  log2 p_c.
+   tau   phi     c=10    c=20    c=30    c=50   c=100   c=200
+   0.33  0.10     -6.3    -8.7   -11.1   -18.0   -33.7   -62.5
+   0.33  0.20     -3.0    -3.5    -4.0    -6.1   -10.4   -17.5
+   0.33  0.25     -2.2    -2.2    -2.3    -3.3    -5.2    -7.8
+   0.33  0.30     -1.5    -1.4    -1.3    -1.7    -2.2    -2.7
+   0.50  0.10     -9.3   -17.1   -24.7   -39.8   -77.2  -151.4
+   0.50  0.20     -4.9    -8.6   -12.1   -18.9   -35.4   -68.1
+   0.50  0.25     -3.7    -6.2    -8.5   -13.0   -23.8   -45.1
+   0.50  0.30     -2.7    -4.4    -5.9    -8.7   -15.5   -28.5
+
+==============================================================================
+F. Equal COMMUNICATION, when the protocol inside a committee costs c^2 messages
+   and the top level costs K^2 messages between committees, each carried by a
+   certificate checked by c' receivers (K^2 * c). Budget M messages.
+   flat: c = sqrt(M).  two-level: K committees of c, majority of K, cost K*c^2 + K^2*c.
+  phi = 0.20, tau = 1/3
+        M      flat c  log2 p(flat) |  best two-level: K     c   seats   log2 p   | AND-in-time: K slots of c=sqrt(M/K)
+       10000     100     -10.4    |     47     4     188    -21.6   |  K=59 c=13 log2 p= -196.7
+      100000     316     -26.3    |     47    28    1316    -69.7   |  K=62 c=40 log2 p= -352.6
+     1000000    1000     -75.2    |     97    64    6208   -280.3   |  K=62 c=127 log2 p= -771.9
+    10000000    3162    -227.3    |    189   154   29106  -1189.6   |  K=64 c=395 log2 p=-2028.1
+  phi = 0.25, tau = 1/3
+        M      flat c  log2 p(flat) |  best two-level: K     c   seats   log2 p   | AND-in-time: K slots of c=sqrt(M/K)
+       10000     100      -5.2    |     47     4     188    -12.1   |  K=59 c=13 log2 p= -134.5
+      100000     316     -11.2    |    155     4     620    -32.9   |  K=62 c=40 log2 p= -203.1
+     1000000    1000     -29.1    |     97    64    6208   -110.1   |  K=62 c=127 log2 p= -370.7
+    10000000    3162     -83.7    |    189   154   29106   -458.5   |  K=64 c=395 log2 p= -841.7
+
+==============================================================================
+G. Graceful degradation: log2 P[broken] against the true corrupt fraction
+   (structures sized near 2^-40 at phi = 0.25 where they have a design point)
+   structure                  0.10   0.20   0.25   0.30   0.35   0.40   0.50   0.60   0.67
+   flat 1440, tau 1/3         -423   -106    -40     -8     -0     -0      0      0      0
+   AND 4 x 360, tau 1/3       -435   -115    -48    -14     -2     -0     -0      0      0
+   maj of 7 x 420 (2940)      -500   -127    -49    -10     -0     -0      0      0      0
+   flat 190, tau 1/2          -144    -65    -43    -27    -16     -8     -1     -0     -0
+   flat 60, tau 0.8           -121    -75    -61    -49    -40    -32    -19    -10     -6
+   any-trust 26                -86    -60    -52    -45    -39    -34    -26    -19    -15
+   any-trust 69               -229   -160   -138   -120   -105    -91    -69    -51    -40
+   AND 3 x any-trust 9         -90    -63    -54    -47    -41    -36    -27    -20    -16
+
+==============================================================================
+H. Confirmation depth: one committee of c seats per slot, drawn independently of
+   the branch; a decision is reversed only if K consecutive committees are bad.
+   log2 p^K. Compare 'flat' = one committee of K*c seats.
+  tau = 1/3 (quorum 2/3, partial synchrony)
+   phi=0.20     c:       50      100      150      300      600
+      K=1            -6.1    -10.4    -13.5    -24.5    -46.1
+      K=2           -12.2    -20.8    -26.9    -49.0    -92.1
+      K=3           -18.3    -31.2    -40.4    -73.4   -138.2
+      K=4           -24.5    -41.6    -53.9    -97.9   -184.2
+      K=6           -36.7    -62.4    -80.8   -146.9   -276.3
+      K=8           -48.9    -83.3   -107.7   -195.8   -368.4
+      flat 4c       -17.5    -32.4    -46.1    -88.7   -173.6
+   phi=0.25     c:       50      100      150      300      600
+      K=1            -3.3     -5.2     -6.2    -10.4    -18.4
+      K=2            -6.7    -10.4    -12.4    -20.8    -36.7
+      K=3           -10.0    -15.5    -18.6    -31.2    -55.1
+      K=4           -13.4    -20.7    -24.8    -41.5    -73.4
+      K=6           -20.1    -31.1    -37.2    -62.3   -110.2
+      K=8           -26.8    -41.4    -49.6    -83.1   -146.9
+      flat 4c        -7.8    -13.5    -18.4    -33.9    -64.4
+   phi=0.30     c:       50      100      150      300      600
+      K=1            -1.7     -2.2     -2.3     -3.1     -4.6
+      K=2            -3.3     -4.4     -4.5     -6.2     -9.1
+      K=3            -5.0     -6.5     -6.8     -9.3    -13.7
+      K=4            -6.6     -8.7     -9.0    -12.4    -18.3
+      K=6           -10.0    -13.1    -13.5    -18.6    -27.4
+      K=8           -13.3    -17.4    -18.0    -24.8    -36.5
+      flat 4c        -2.7     -3.8     -4.6     -7.2    -12.1
+  tau = 0.6 (quorum 0.8; live only if faults+offline <= 20%)
+   phi=0.20     c:       50      100      150      300      600
+      K=1           -30.4    -58.5    -86.3   -169.4   -335.2
+      K=2           -60.9   -116.9   -172.6   -338.9   -670.5
+      K=3           -91.3   -175.4   -258.9   -508.3  -1005.7
+      K=4          -121.7   -233.9   -345.2   -677.8  -1340.9
+      K=6          -182.6   -350.8   -517.8  -1016.7  -2011.4
+      K=8          -243.4   -467.7   -690.4  -1355.6  -2681.9
+      flat 4c      -114.1   -224.7   -335.2   -666.3  -1328.0
+   phi=0.25     c:       50      100      150      300      600
+      K=1           -22.5    -42.8    -62.8   -122.6   -241.6
+      K=2           -45.1    -85.6   -125.6   -245.1   -483.2
+      K=3           -67.6   -128.3   -188.5   -367.7   -724.8
+      K=4           -90.2   -171.1   -251.3   -490.3   -966.4
+      K=6          -135.2   -256.7   -376.9   -735.4  -1449.5
+      K=8          -180.3   -342.2   -502.5   -980.6  -1932.7
+      flat 4c       -82.8   -162.3   -241.6   -479.1   -953.7
+   phi=0.30     c:       50      100      150      300      600
+      K=1           -16.5    -30.9    -45.0    -87.1   -170.7
+      K=2           -33.1    -61.7    -90.0   -174.1   -341.3
+      K=3           -49.6    -92.6   -135.0   -261.2   -512.0
+      K=4           -66.1   -123.4   -180.0   -348.2   -682.7
+      K=6           -99.2   -185.2   -270.0   -522.3  -1024.0
+      K=8          -132.2   -246.9   -360.0   -696.4  -1365.3
+      flat 4c       -59.1   -115.0   -170.7   -337.4   -670.4
+
+==============================================================================
+I. Quorum dial (safety-liveness dichotomy, 2L + S < 1 under partial synchrony).
+   Quorum fraction rho. Safe iff corrupt < (2rho-1)c. Live iff corrupt+offline <= (1-rho)c.
+   Seats for safety 2^-40 against a pool that is phi_s corrupt, then the probability
+   that such a committee is live when the true faulty fraction (corrupt or offline) is a.
+  safety designed for phi_s = 0.33
+    rho    S=2rho-1  L=1-rho   seats |  P[live] at a = 0.01    0.03    0.05    0.10    0.20    0.30
+    1.000  1.000     0.000      26 |            0.7700  0.4530  0.2635  0.0646  0.0030  0.0001
+    0.950  0.900     0.050      36 |            0.9497  0.7059  0.4567  0.1126  0.0032  0.0000
+    0.900  0.800     0.100      56 |            1.0000  0.9934  0.9398  0.5065  0.0214  0.0001
+    0.850  0.700     0.150      91 |            1.0000  1.0000  0.9998  0.9317  0.1059  0.0004
+    0.800  0.600     0.200     171 |            1.0000  1.0000  1.0000  1.0000  0.5305  0.0019
+    0.750  0.500     0.250     427 |            1.0000  1.0000  1.0000  1.0000  0.9937  0.0103
+    0.700  0.400     0.300    2566 |            1.0000  1.0000  1.0000  1.0000  1.0000  0.4960
+    0.667  0.333     0.333    none
+  safety designed for phi_s = 0.40
+    rho    S=2rho-1  L=1-rho   seats |  P[live] at a = 0.01    0.03    0.05    0.10    0.20    0.30
+    1.000  1.000     0.000      31 |            0.7323  0.3890  0.2039  0.0382  0.0010  0.0000
+    0.950  0.900     0.050      46 |            0.9890  0.8406  0.5940  0.1484  0.0027  0.0000
+    0.900  0.800     0.100      76 |            1.0000  0.9980  0.9640  0.5055  0.0091  0.0000
+    0.850  0.700     0.150     138 |            1.0000  1.0000  1.0000  0.9658  0.0614  0.0000
+    0.800  0.600     0.200     311 |            1.0000  1.0000  1.0000  1.0000  0.5226  0.0000
+    0.750  0.500     0.250    1227 |            1.0000  1.0000  1.0000  1.0000  1.0000  0.0000
+    0.700  0.400     0.300    none
+    0.667  0.333     0.333    none
+  safety designed for phi_s = 0.50
+    rho    S=2rho-1  L=1-rho   seats |  P[live] at a = 0.01    0.03    0.05    0.10    0.20    0.30
+    1.000  1.000     0.000      40 |            0.6690  0.2957  0.1285  0.0148  0.0001  0.0000
+    0.950  0.900     0.050      71 |            0.9943  0.8355  0.5229  0.0665  0.0001  0.0000
+    0.900  0.800     0.100     132 |            1.0000  1.0000  0.9935  0.5500  0.0013  0.0000
+    0.850  0.700     0.150     305 |            1.0000  1.0000  1.0000  0.9967  0.0112  0.0000
+    0.800  0.600     0.200    1241 |            1.0000  1.0000  1.0000  1.0000  0.5113  0.0000
+    0.750  0.500     0.250    none
+    0.700  0.400     0.300    none
+    0.667  0.333     0.333    none
+
+==============================================================================
+I2. Worst case instead of random: every party sits on d committees of c seats and
+    the adversary picks whom to corrupt AFTER seeing the assignment. Counting bound:
+    a committee is bad only with >= tau1*c corrupt seats, so with a fraction phi of
+    parties corrupt at most phi/tau1 of the committees are bad. A top layer that
+    tolerates a fraction tau2 of bad committees therefore holds iff phi < tau1*tau2.
+    tau1   tau2   phi_max    (three layers: times tau3 again)
+    0.333  0.333  0.111      0.056 (tau3 = 1/2)
+    0.333  0.500  0.167      0.083 (tau3 = 1/2)
+    0.500  0.500  0.250      0.125 (tau3 = 1/2)
+    0.600  0.500  0.300      0.150 (tau3 = 1/2)
+    0.800  0.500  0.400      0.200 (tau3 = 1/2)
+    0.800  0.333  0.267      0.133 (tau3 = 1/2)
+    Check against Ethereum's committee floor (attacker with 1/3 gets 2/3 of a committee):
+      c = 109: log2 P[Bin(c,1/3) >= 2c/3] = -40.2
+      c = 111: log2 P[Bin(c,1/3) >= 2c/3] = -40.2
+      c = 128: log2 P[Bin(c,1/3) >= 2c/3] = -47.4
+
+==============================================================================
+J. Newcomer quota. A committee reserves a fraction w of its seats for a newcomer
+   stratum that is assumed ENTIRELY corrupt; the rest are drawn from veterans with
+   corrupt fraction phi_v. Bad iff corrupt >= tau*c. Seats for 2^-40.
+   'mixed' = no strata: newcomers hold weight share w of one pool (phi = phi_v(1-w)+w).
+  tau = 0.333
+    phi_v    w:      0      0.02     0.05     0.10     0.15     0.20
+    0.10 quota       127      142      178      272      508     1480
+    0.10 mixed       127      157      226      436     1009     3661
+    0.20 quota       514      646      968     2692    38761     none
+    0.20 mixed       514      685     1129     3661    61300     none
+    0.25 quota      1438     2071     4387   121732     none     none
+    0.25 mixed      1438     2188     5005   157699     none     none
+  tau = 0.500
+    phi_v    w:      0      0.02     0.05     0.10     0.15     0.20
+    0.10 quota        51       53       59       71       91      119
+    0.10 mixed        51       59       73      105      153      235
+    0.20 quota       113      121      141      187      255      389
+    0.20 mixed       113      131      161      235      363      615
+    0.25 quota       175      195      231      317      473      829
+    0.25 mixed       175      203      253      385      639     1227
+
+==============================================================================
+K. Redundant assemblies with cross-check. R committees of c seats do the same
+   deterministic task. A wrong result is accepted only if EVERY assembly returns it.
+   (a) opaque outputs (each assembly speaks with one voice at threshold tau = 1/2):
+       P[all R bad].   (b) attributable members, any single honest member can
+       raise a checkable objection: P[every seat corrupt] = phi^(R*c).
+   phi     R   c    seats   (a) log2    (b) log2
+   0.25    1   60     60      -15.2      -120.0
+   0.25    3   20     60      -18.5      -120.0
+   0.25    6   10     60      -22.1      -120.0
+   0.25    2   13     26      -10.7       -52.0
+   0.25    3   23     69      -23.2      -138.0
+   0.33    1   60     60       -7.5       -95.1
+   0.33    3   20     60      -10.3       -95.1
+   0.33    6   10     60      -13.4       -95.1
+   0.33    2   13     26       -6.5       -41.2
+   0.33    3   23     69      -13.1      -109.4
+   0.50    1   60     60       -0.9       -60.0
+   0.50    3   20     60       -2.3       -60.0
+   0.50    6   10     60       -4.1       -60.0
+   0.50    2   13     26       -2.0       -26.0
+   0.50    3   23     69       -3.0       -69.0
+
+==============================================================================
+L. Escalation ladder for a checkable claim. Level i has c_i seats; any seated
+   honest member can object; an objection moves the claim one level up; the top
+   level is a threshold committee (tau = 1/3) or the whole pool.
+   A false claim stands only if no honest seat objects at level 0.
+   Expected seats used when a fraction g of claims draw a (true or frivolous) objection.
+   ladder 26 -> 300 -> 1500
+     phi=0.25  P[false claim unchallenged] = 2^-52 ; top level bad 2^-42 ; mean seats at g=0, 0.01, 0.1: 26, 29, 71
+     phi=0.33  P[false claim unchallenged] = 2^-41 ; top level needs the whole pool ; mean seats at g=0, 0.01, 0.1: 26, 29, 71
+     phi=0.50  P[false claim unchallenged] = 2^-26 ; top level needs the whole pool ; mean seats at g=0, 0.01, 0.1: 26, 29, 71
+   ladder 40 -> 400 -> 4000
+     phi=0.25  P[false claim unchallenged] = 2^-80 ; top level bad 2^-105 ; mean seats at g=0, 0.01, 0.1: 40, 44, 120
+     phi=0.33  P[false claim unchallenged] = 2^-63 ; top level needs the whole pool ; mean seats at g=0, 0.01, 0.1: 40, 44, 120
+     phi=0.50  P[false claim unchallenged] = 2^-40 ; top level needs the whole pool ; mean seats at g=0, 0.01, 0.1: 40, 44, 120
+   ladder 69 -> 600 -> 2600
+     phi=0.25  P[false claim unchallenged] = 2^-138 ; top level bad 2^-70 ; mean seats at g=0, 0.01, 0.1: 69, 75, 155
+     phi=0.33  P[false claim unchallenged] = 2^-109 ; top level needs the whole pool ; mean seats at g=0, 0.01, 0.1: 69, 75, 155
+     phi=0.50  P[false claim unchallenged] = 2^-69 ; top level needs the whole pool ; mean seats at g=0, 0.01, 0.1: 69, 75, 155

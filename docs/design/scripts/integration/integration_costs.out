@@ -1,0 +1,78 @@
+== 1. One pqois fact, by format (bytes presented to the foreign chain; hash calls it must make) ==
+   P = lane outcome as released seeds; S = list of one-time signatures over a 32-byte digest;
+   Q = deterministic-QUASI shares over a 32-byte digest (n >= 70 only); C = Merkle path under a cut already verified once
+  one notary             P     65 B, 1 hashes | S   1.21 kB (1.43 kB in the pqois model), 162 hashes | Q n/a | C 640 B, 20 hashes
+  web of trust 3 of 4    P    193 B, 3 hashes | S   3.63 kB (4.30 kB in the pqois model), 486 hashes | Q n/a | C 640 B, 20 hashes
+  group 5 of 7           P    321 B, 5 hashes | S   6.05 kB (7.17 kB in the pqois model), 810 hashes | Q n/a | C 640 B, 20 hashes
+  committee 17 of 24     P  1.09 kB, 17 hashes | S  20.57 kB (24.36 kB in the pqois model), 2754 hashes | Q n/a | C 640 B, 20 hashes
+  quorum 67 of 100       P  4.30 kB, 67 hashes | S  81.07 kB (96.01 kB in the pqois model), 10854 hashes | Q 2.16 kB, 17085 hashes | C 640 B, 20 hashes
+  assembly 137 of 171    P  8.79 kB, 137 hashes | S 165.77 kB (196.32 kB in the pqois model), 22194 hashes | Q 4.41 kB, 34935 hashes | C 640 B, 20 hashes
+  lock-side storage for P: 2 outcomes x m x 32 B of seed hashes: m=1: 64 B, m=4: 256 B, m=7: 448 B, m=24: 1.54 kB, m=100: 6.40 kB, m=171: 10.94 kB
+
+== 2. Solana: transactions needed (bytes and compute), by transaction limit and fee payer ==
+  one notary
+    P claim       65 B, ~0k CU -> v1 now/Ed25519 payer: 1; v1 now/ML-DSA-44 payer: no room; Jan 2027 (SIMD-0742)/Ed25519 payer: 1; Jan 2027 (SIMD-0742)/ML-DSA-44 payer: 1; Feb 2027 (SIMD-0784 draft)/Ed25519 payer: 1; Feb 2027 (SIMD-0784 draft)/ML-DSA-44 payer: 1
+    S list     1.21 kB, ~39k CU -> v1 now/Ed25519 payer: 1; v1 now/ML-DSA-44 payer: no room; Jan 2027 (SIMD-0742)/Ed25519 payer: 1; Jan 2027 (SIMD-0742)/ML-DSA-44 payer: 1; Feb 2027 (SIMD-0784 draft)/Ed25519 payer: 1; Feb 2027 (SIMD-0784 draft)/ML-DSA-44 payer: 1
+    P lock account 264 B: rent-exempt deposit 0.0027 SOL, returned at close
+  web of trust 3 of 4
+    P claim      193 B, ~1k CU -> v1 now/Ed25519 payer: 1; v1 now/ML-DSA-44 payer: no room; Jan 2027 (SIMD-0742)/Ed25519 payer: 1; Jan 2027 (SIMD-0742)/ML-DSA-44 payer: 1; Feb 2027 (SIMD-0784 draft)/Ed25519 payer: 1; Feb 2027 (SIMD-0784 draft)/ML-DSA-44 payer: 1
+    S list     3.63 kB, ~116k CU -> v1 now/Ed25519 payer: 1; v1 now/ML-DSA-44 payer: no room; Jan 2027 (SIMD-0742)/Ed25519 payer: 1; Jan 2027 (SIMD-0742)/ML-DSA-44 payer: 1; Feb 2027 (SIMD-0784 draft)/Ed25519 payer: 1; Feb 2027 (SIMD-0784 draft)/ML-DSA-44 payer: 1
+    P lock account 456 B: rent-exempt deposit 0.0041 SOL, returned at close
+  group 5 of 7
+    P claim      321 B, ~1k CU -> v1 now/Ed25519 payer: 1; v1 now/ML-DSA-44 payer: no room; Jan 2027 (SIMD-0742)/Ed25519 payer: 1; Jan 2027 (SIMD-0742)/ML-DSA-44 payer: 1; Feb 2027 (SIMD-0784 draft)/Ed25519 payer: 1; Feb 2027 (SIMD-0784 draft)/ML-DSA-44 payer: 1
+    S list     6.05 kB, ~194k CU -> v1 now/Ed25519 payer: 2; v1 now/ML-DSA-44 payer: no room; Jan 2027 (SIMD-0742)/Ed25519 payer: 1; Jan 2027 (SIMD-0742)/ML-DSA-44 payer: 2; Feb 2027 (SIMD-0784 draft)/Ed25519 payer: 1; Feb 2027 (SIMD-0784 draft)/ML-DSA-44 payer: 1
+    P lock account 648 B: rent-exempt deposit 0.0054 SOL, returned at close
+  committee 17 of 24
+    P claim    1.09 kB, ~3k CU -> v1 now/Ed25519 payer: 1; v1 now/ML-DSA-44 payer: no room; Jan 2027 (SIMD-0742)/Ed25519 payer: 1; Jan 2027 (SIMD-0742)/ML-DSA-44 payer: 1; Feb 2027 (SIMD-0784 draft)/Ed25519 payer: 1; Feb 2027 (SIMD-0784 draft)/ML-DSA-44 payer: 1
+    S list    20.57 kB, ~658k CU -> v1 now/Ed25519 payer: 6; v1 now/ML-DSA-44 payer: no room; Jan 2027 (SIMD-0742)/Ed25519 payer: 3; Jan 2027 (SIMD-0742)/ML-DSA-44 payer: 5; Feb 2027 (SIMD-0784 draft)/Ed25519 payer: 2; Feb 2027 (SIMD-0784 draft)/ML-DSA-44 payer: 3
+    P lock account 1.74 kB: rent-exempt deposit 0.0130 SOL, returned at close
+  quorum 67 of 100
+    P claim    4.30 kB, ~13k CU -> v1 now/Ed25519 payer: 2; v1 now/ML-DSA-44 payer: no room; Jan 2027 (SIMD-0742)/Ed25519 payer: 1; Jan 2027 (SIMD-0742)/ML-DSA-44 payer: 2; Feb 2027 (SIMD-0784 draft)/Ed25519 payer: 1; Feb 2027 (SIMD-0784 draft)/ML-DSA-44 payer: 1
+    S list    81.07 kB, ~2.59M CU -> v1 now/Ed25519 payer: 22; v1 now/ML-DSA-44 payer: no room; Jan 2027 (SIMD-0742)/Ed25519 payer: 11; Jan 2027 (SIMD-0742)/ML-DSA-44 payer: 20; Feb 2027 (SIMD-0784 draft)/Ed25519 payer: 7; Feb 2027 (SIMD-0784 draft)/ML-DSA-44 payer: 10
+    Q shares   2.16 kB, ~3.42M CU -> v1 now/Ed25519 payer: 3; v1 now/ML-DSA-44 payer: no room; Jan 2027 (SIMD-0742)/Ed25519 payer: 3; Jan 2027 (SIMD-0742)/ML-DSA-44 payer: 3; Feb 2027 (SIMD-0784 draft)/Ed25519 payer: 3; Feb 2027 (SIMD-0784 draft)/ML-DSA-44 payer: 3
+    P lock account 6.60 kB: rent-exempt deposit 0.0468 SOL, returned at close
+  assembly 137 of 171
+    P claim    8.79 kB, ~27k CU -> v1 now/Ed25519 payer: 3; v1 now/ML-DSA-44 payer: no room; Jan 2027 (SIMD-0742)/Ed25519 payer: 2; Jan 2027 (SIMD-0742)/ML-DSA-44 payer: 3; Feb 2027 (SIMD-0784 draft)/Ed25519 payer: 1; Feb 2027 (SIMD-0784 draft)/ML-DSA-44 payer: 2
+    S list   165.77 kB, ~5.30M CU -> v1 now/Ed25519 payer: 44; v1 now/ML-DSA-44 payer: no room; Jan 2027 (SIMD-0742)/Ed25519 payer: 22; Jan 2027 (SIMD-0742)/ML-DSA-44 payer: 40; Feb 2027 (SIMD-0784 draft)/Ed25519 payer: 14; Feb 2027 (SIMD-0784 draft)/ML-DSA-44 payer: 20
+    Q shares   4.41 kB, ~6.99M CU -> v1 now/Ed25519 payer: 5; v1 now/ML-DSA-44 payer: no room; Jan 2027 (SIMD-0742)/Ed25519 payer: 5; Jan 2027 (SIMD-0742)/ML-DSA-44 payer: 5; Feb 2027 (SIMD-0784 draft)/Ed25519 payer: 5; Feb 2027 (SIMD-0784 draft)/ML-DSA-44 payer: 5
+    P lock account 11.14 kB: rent-exempt deposit 0.0785 SOL, returned at close
+  k native ML-DSA-44 signers in one v2 transaction: 1: 3734 B (fits 8,192), 2: 7468 B (fits 8,192), 3: 11202 B (fits 12,288), 4: 14936 B (does not fit)
+  k ML-DSA-44 signatures verified in a program: 262000 CU each; 5 fit one transaction's compute, and 18.66 kB of bytes do not fit 12,288
+  reference for any proof-carrying format: STARKraft 109.00 kB proof, 30 transactions, 24.60M CU in total
+  Dovetail at 256 signatures: 106.27 kB = 28 v1 transactions of upload alone; native verify 23.6 ms on one M5 Max thread, no syscall covers its ring arithmetic
+
+== 3. Ethereum L1: gas per presentation, before and after Glamsterdam (EIP-7976 floor, EIP-8037 state gas) ==
+  lock (one new slot holding a digest of the terms, token pulled in): now 108k, after 189k
+  one notary             P claim    297 B: 71k / 71k | S list   1.21 kB: 113k / 113k
+  web of trust 3 of 4    P claim    521 B: 75k / 75k | S list   3.63 kB: 200k / 266k
+  group 5 of 7           P claim    745 B: 79k / 79k | S list   6.05 kB: 288k / 421k
+  committee 17 of 24     P claim  2.06 kB: 104k / 153k | S list  20.57 kB: 852k / 1.35M
+  quorum 67 of 100       P claim  7.70 kB: 329k / 514k | S list  81.07 kB: 3.27M / 5.22M | Q 5.56 kB: 2.72M / 2.72M
+  assembly 137 of 171    P claim 14.46 kB: 599k / 947k | S list 165.77 kB: 6.66M / 10.64M | Q 10.08 kB: 5.47M / 5.47M
+  one leanSPHINCS check in a Frame transaction: 23500 + 48 x 6772 = 349k gas
+  one one-time signature checked in contract code after Glamsterdam: 77k gas of data and hashing
+  one ML-DSA-44 signature as calldata after Glamsterdam: 239k gas before any verification
+  a 157.90 kB recursive proof as calldata after Glamsterdam: 10.11M gas before any verification (cap 16.78M)
+  a 106.27 kB Dovetail proof as calldata after Glamsterdam: 6.80M gas before any verification
+  optimistic route for an S list: post a 32-byte root and a bond (one slot), answer a challenge by opening one signature:
+    unchallenged 136k gas; each opened signature 119k gas; worst case 67 openings 7.98M gas, paid by the loser
+
+== 4. Bitcoin: t-of-m SHA-256 preimages plus one beneficiary signature, in script ==
+  P2WSH two outcomes + timelock exit, 1 of 1: script 194 B, 18 non-push opcodes, witness 337 B, spend ~179 vB: fits
+  P2WSH two outcomes + timelock exit, 3 of 4: script 416 B, 42 non-push opcodes, witness 690 B, spend ~267 vB: fits
+  P2WSH two outcomes + timelock exit, 5 of 7: script 638 B, 66 non-push opcodes, witness 1043 B, spend ~356 vB: fits
+  P2WSH two outcomes + timelock exit, 17 of 24: script 1898 B, 202 non-push opcodes, witness 3088 B, spend ~867 vB: DOES NOT FIT (opcode limit 201)
+  P2WSH two outcomes + timelock exit, 17 of 25: script 1972 B, 210 non-push opcodes, witness 3163 B, spend ~886 vB: DOES NOT FIT (opcode limit 201)
+  largest m in one P2WSH with both outcomes and the exit: 23; with one outcome per output (no OP_IF): 50
+  tapscript leaf per outcome, 67 of 100: script 3737 B, witness 8257 B, spend ~2159 vB (no opcode limit; the output's key path is exposed to a quantum attacker)
+  tapscript leaf per outcome, 137 of 171: script 6364 B, witness 15435 B, spend ~3953 vB (no opcode limit; the output's key path is exposed to a quantum attacker)
+  script model, 5 of 7: accepts 5 seeds: True; rejects 4: True; rejects wrong seeds: True; non-push opcodes executed 29 (formula 29)
+
+== 5. Sui (128 KB per transaction, 16 KB per pure argument) and Cardano (16,384 B per transaction) ==
+  one notary             P     65 B: Sui 1 tx, Cardano 1 tx | S   1.21 kB: Sui 1 tx, 1 arguments, Cardano 1 tx
+  web of trust 3 of 4    P    193 B: Sui 1 tx, Cardano 1 tx | S   3.63 kB: Sui 1 tx, 1 arguments, Cardano 1 tx
+  group 5 of 7           P    321 B: Sui 1 tx, Cardano 1 tx | S   6.05 kB: Sui 1 tx, 1 arguments, Cardano 1 tx
+  committee 17 of 24     P  1.09 kB: Sui 1 tx, Cardano 1 tx | S  20.57 kB: Sui 1 tx, 2 arguments, Cardano no (2 txs with a staging datum)
+  quorum 67 of 100       P  4.30 kB: Sui 1 tx, Cardano 1 tx | S  81.07 kB: Sui 1 tx, 6 arguments, Cardano no (6 txs with a staging datum)
+  assembly 137 of 171    P  8.79 kB: Sui 1 tx, Cardano 1 tx | S 165.77 kB: Sui 2 txs, Cardano no (12 txs with a staging datum)
+  a Sui native multisig of ML-DSA-65 keys: 5,262 B per signer serialized; 3 of 4: ~17.73 kB; 7 of 10: ~42.68 kB; limit 10 members

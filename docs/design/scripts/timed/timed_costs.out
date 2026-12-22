@@ -1,0 +1,51 @@
+== A. Chained SHA-256 (leanSeal paper, Tables 4 and 5, sections 4.3, 5.2)
+  attacker model low 9.7 ns         advantage over one M4 core =  2.39   build s per delay-s: CPU  0.22, GPU 0.035   product P*l: CPU  4.47, GPU 28.71
+  attacker published core 13.0 ns   advantage over one M4 core =  1.78   build s per delay-s: CPU  0.17, GPU 0.026   product P*l: CPU  5.99, GPU 38.48
+  attacker assumed 3.5 ns           advantage over one M4 core =  6.63   build s per delay-s: CPU  0.62, GPU 0.097   product P*l: CPU  1.61, GPU 10.36
+  attacker A=10, 1.3 ns             advantage over one M4 core = 17.85   build s per delay-s: CPU  1.67, GPU 0.260   product P*l: CPU  0.60, GPU  3.85
+  measured build at 3.5 ns is 0.70 (not 0.62): use measured ratio below
+
+  W          hashes N    build CPU   build GPU   open, 1 core   late by     Wh@20W   if A=10: hidden for   proof of form
+  2 s         5.71e+08  1.4 s       0.193 s     13.3 s        11.3 s      0.00778   0.743 s             28.2 min
+  12 s        3.43e+09  8.4 s       1.16 s      79.5 s        67.5 s       0.0467   4.46 s              2.82 h
+  30 s        8.57e+09  21 s        2.9 s       3.31 min      2.81 min      0.117   11.1 s              7.04 h
+  60 s        1.71e+10  42 s        5.79 s      6.63 min      5.63 min      0.233   22.3 s              14.1 h
+  10 min      1.71e+11  7 min       57.9 s      66.3 min      56.3 min       2.33   3.71 min            5.87 d
+  60 min      1.03e+12  42 min      5.79 min    6.63 h        5.63 h           14   22.3 min            35.2 d
+  24 h        2.47e+13  16.8 h      2.32 h      6.63 d        5.63 d          336   8.91 h              845 d
+  30 d        7.41e+14  21 d        2.9 d       199 d         169 d      1.01e+04   11.1 d              2.54e+04 d
+
+== B. Isogeny puzzle (eprint 2026/2306, Table 2, serial, Apple M3, SageMath)
+  target 60 s     gen 24.3 s    size    36.8 KB   gen/sqrt(T/1h) =  188.2 s
+  target 10 min   gen 78.3 s    size   114.4 KB   gen/sqrt(T/1h) =  191.8 s
+  target 30 min   gen 2.1 min   size   187.9 KB   gen/sqrt(T/1h) =  178.2 s
+  target 60 min   gen 2.9 min   size   302.3 KB   gen/sqrt(T/1h) =  174.0 s
+  target 2 h      gen 4.1 min   size   416.7 KB   gen/sqrt(T/1h) =  173.9 s
+  target 12 h     gen 9.7 min   size   976.3 KB   gen/sqrt(T/1h) =  168.0 s
+  target 24 h     gen 13.7 min  size  1403.0 KB   gen/sqrt(T/1h) =  167.8 s
+  target 7 d      gen 36.1 min  size  3656.0 KB   gen/sqrt(T/1h) =  167.1 s
+  If the fastest solver is F times faster than SageMath on an M3, real secrecy of H needs target F*H:
+    hidden 60 min F=    1: gen ~2.9 min   size ~  0.30 MB; SageMath/M3 solver needs 60 min
+    hidden 60 min F=   10: gen ~9.17 min  size ~  0.93 MB; SageMath/M3 solver needs 10 h
+    hidden 60 min F=  100: gen ~29 min    size ~  2.95 MB; SageMath/M3 solver needs 4.17 d
+    hidden 60 min F= 1000: gen ~91.7 min  size ~  9.34 MB; SageMath/M3 solver needs 41.7 d
+    hidden 24 h   F=    1: gen ~14.2 min  size ~  1.45 MB; SageMath/M3 solver needs 24 h
+    hidden 24 h   F=   10: gen ~44.9 min  size ~  4.57 MB; SageMath/M3 solver needs 10 d
+    hidden 24 h   F=  100: gen ~2.37 h    size ~ 14.46 MB; SageMath/M3 solver needs 100 d
+    hidden 24 h   F= 1000: gen ~7.49 h    size ~ 45.73 MB; SageMath/M3 solver needs 1e+03 d
+
+== C. Repeated squaring, LCS35 (Rivest's slides; CSAIL news)
+  squarings 7.969e+13; CPU 1287 ns each (3 y 3 mo); FPGA 66 ns each (2 months); ratio 19
+  projected ASIC 1 ns per squaring: 1287 times the CPU
+  projected ASIC 3 ns per squaring: 429 times the CPU
+  projected ASIC 5 ns per squaring: 257 times the CPU
+
+== D. Class-group squaring (Chia docs and a timelord log)
+  ASIC 1,000,000 ips vs fastest CPU 260,000: 3.8; vs 193,000 (i9): 5.2; vs 135,000 (Ryzen 2600X): 7.4; vs the ASIC's host CPU 58,427: 17.4
+
+== E. Memory latency (PoSME paper and IETF draft; Abadi et al.)
+  DDR5 40-50 ns vs on-die SRAM 1-5 ns: 8 to 50 (draft says 10-45)
+  Abadi et al. 2005, Table III: CPU-bound 17.5 across five machines, memory-bound 4.5
+
+== F. Parallel work as a clock: Bitcoin network vs one laptop (leanSeal 4.3, Table 5)
+  1e21 hashes/s over 461e6 = 2.2e+12 laptops

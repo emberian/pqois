@@ -1,0 +1,55 @@
+1. Promotion cap. Vested weight may grow by at most a fraction r per epoch. Worst case:
+   every promoted unit is the adversary's. Epochs until the adversary's share of vested
+   weight reaches x, starting from share x0:  t = ln((1-x0)/(1-x)) / ln(1+r).
+   r/epoch   x0=0 -> 0.20   0 -> 1/3   0.10 -> 1/3   0.20 -> 1/3   0 -> 1/2
+   0.001          223         406         300           182          693
+   0.005           45          81          60            37          139
+   0.010           22          41          30            18           70
+   0.020           11          20          15             9           35
+   0.050            5           8           6             4           14
+
+2. Cost of holding a share x of vested weight when weight is earned by service.
+   Honest vested weight H units. Each unit costs its operator o per epoch to keep and
+   took T epochs of probation service to vest. Adversary needs A = H*x/(1-x) units.
+   Sunk cost to get there = A*T*o ; running cost = A*o per epoch. In units of H*o:
+   x       A/H     sunk (T=30)  sunk (T=180)  per-epoch
+   0.100   0.111        3.3         20.0      0.111
+   0.200   0.250        7.5         45.0      0.250
+   0.250   0.333       10.0         60.0      0.333
+   0.333   0.500       15.0         90.0      0.500
+   0.500   1.000       30.0        180.0      1.000
+
+3. A newcomer stratum with a seat quota w: each slot seats c members, of which w*c come
+   from the N_new identities in probation. Expected duties per newcomer per day
+   (86,400 slots) and days to complete S = 50 verified duties.
+   c     w     N_new     duties/day    days to 50 duties
+    171  0.05        100     7387.20           0.0
+    171  0.05      10000       73.87           0.7
+    171  0.05    1000000        0.74          67.7
+    171  0.10        100    14774.40           0.0
+    171  0.10      10000      147.74           0.3
+    171  0.10    1000000        1.48          33.8
+    600  0.05        100    25920.00           0.0
+    600  0.05      10000      259.20           0.2
+    600  0.05    1000000        2.59          19.3
+
+4. Flooding the probation stratum. With a quota, a flood of Sybil newcomers changes no
+   committee's composition beyond w; it only dilutes honest newcomers' duties. With a
+   single mixed pool the flood raises the corrupt fraction directly.
+   Committee c=171, quorum 0.8 (equivocation needs 103 corrupt seats), veterans 20% corrupt.
+   newcomers/veterans   mixed pool: phi_eff, log2 P[bad]    quota w=0.10: log2 P[bad]
+     0.0                 0.200       -99.0                         -72.7
+     0.1                 0.273       -62.1                         -72.7
+     0.5                 0.467       -12.0                         -72.7
+     1.0                 0.600        -1.0                         -72.7
+     3.0                 0.800        -0.0                         -72.7
+    10.0                 0.927         0.0                         -72.7
+
+5. Leaving without notice. Quorum rho of c seats; a seat is silent with probability a
+   (left, offline or corrupt). P[assembly reaches quorum].
+   c     rho     a=0.02   0.05    0.10    0.15    0.20    0.25
+     56  0.90    0.9991  0.9398  0.5065  0.1362  0.0214  0.0022
+     91  0.85    1.0000  0.9998  0.9317  0.4962  0.1059  0.0095
+    171  0.80    1.0000  1.0000  1.0000  0.9672  0.5305  0.0700
+    427  0.75    1.0000  1.0000  1.0000  1.0000  0.9937  0.4926
+   2566  0.70    1.0000  1.0000  1.0000  1.0000  1.0000  1.0000

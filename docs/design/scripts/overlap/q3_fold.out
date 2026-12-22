@@ -1,0 +1,124 @@
+== A. Tiers: union of N seats; smallest double-signer cut m with P[Bin(N,1/3) >= m] <= 2^-40;
+   quorum T = ceil((N+m)/2); the tier tolerates N - T missing supporters
+        N  | cut m (seats that must sign twice) | T      rho'  | tolerated missing | lg P[unsafe] at rho'=0.80 | slots to reach N at J = 1 / 10 / 47
+       171 |             103                    |    137 0.801 |      19.9%       |            -40.7          |      0 /   0 /   0  (slots after the item's own)
+       342 |             178                    |    260 0.760 |      24.0%       |            -78.4          |      1 /   0 /   0  (slots after the item's own)
+       513 |             249                    |    381 0.743 |      25.7%       |           -115.9          |      2 /   0 /   0  (slots after the item's own)
+       855 |             385                    |    620 0.725 |      27.5%       |           -187.6          |      4 /   0 /   0  (slots after the item's own)
+      1710 |             711                    |   1211 0.708 |      29.2%       |           -371.0          |      9 /   0 /   0  (slots after the item's own)
+      3420 |            1338                    |   2379 0.696 |      30.4%       |           -737.5          |     19 /   1 /   0  (slots after the item's own)
+      8037 |            2980                    |   5509 0.685 |      31.5%       |          -1727.5          |     46 /   4 /   0  (slots after the item's own)
+     17100 |            6138                    |  11619 0.679 |      32.1%       |          -3666.3          |     99 /   9 /   2  (slots after the item's own)
+     85500 |           29475                    |  57488 0.672 |      32.8%       |         -18305.9          |    499 /  49 /  10  (slots after the item's own)
+
+== B. Healing: P[an honestly proposed item is final] when a share a of seats is silent
+   slot certificate alone = 137 of its own 171. Fold: own 171 seats plus the next t slots' seats in all J shards;
+   same-slot seats of other shards are not counted (they may not have seen the digest); later seats support w.p. 1-a
+     a    | own cert | J=1: t=1   t=2   t=4   t=14 | J=10: t=1   t=2  | J=47: t=1
+   0.10  |  1.0000  | 1.0000 1.0000 1.0000 1.0000 | 1.0000 1.0000 | 1.0000 |
+   0.15  |  0.9672  | 1.0000 1.0000 1.0000 1.0000 | 1.0000 1.0000 | 1.0000 |
+   0.20  |  0.5305  | 0.9695 0.9993 1.0000 1.0000 | 1.0000 1.0000 | 1.0000 |
+   0.25  |  0.0700  | 0.3573 0.6701 0.9560 1.0000 | 1.0000 1.0000 | 1.0000 |
+   0.28  |  0.0096  | 0.0535 0.1363 0.3852 0.9876 | 0.9153 0.9995 | 1.0000 |
+   (each tier is sized for 2^-40 against one third corrupt, as the slot certificate is)
+
+== C. What a captured or bought assembly can do
+   slot certificate: 103 of 171 seats sign twice -> two certificates. To make both digests tier-final:
+     J= 1, t=1: N=   342:    178 double-signing seats (x1.7 the slot cut), every one self-incriminating
+     J= 1, t=4: N=   855:    385 double-signing seats (x3.7 the slot cut), every one self-incriminating
+     J=10, t=1: N=  1881:    774 double-signing seats (x7.5 the slot cut), every one self-incriminating
+     J=10, t=4: N=  7011:   2619 double-signing seats (x25.4 the slot cut), every one self-incriminating
+     J=47, t=1: N=  8208:   3041 double-signing seats (x29.5 the slot cut), every one self-incriminating
+     J=47, t=4: N= 32319:  11374 double-signing seats (x110.4 the slot cut), every one self-incriminating
+   split attack: an equivocating batcher with a network adversary can give each digest at most
+     phi + (1-phi)/2 = 0.667 of the window's seats; every tier above needs rho' > that, so neither is final,
+     both digests are public within one slot, and the tag goes to the arbiter as an equivocation (a presence).
+
+== D. Private sortition makes N random. Example: expected 1,710 seats, corrupt ~ Poisson(570), honest ~ Poisson(1140),
+   absolute threshold T. Two conflicting tier-final digests need 2*corrupt + honest >= 2T.
+       T   | T/1710 | lg P[unsafe] (Poisson seats) | fixed-N binomial with the same T | P[live] at a = 15% / 20% / 25%
+      1283 | 0.750  |           -20.1            |            -151.0              |  1.0000 / 0.9901 / 0.4981
+      1326 | 0.775  |           -31.5            |            -250.0              |  0.9997 / 0.8750 / 0.1153
+      1368 | 0.800  |           -45.1            |            -371.0              |  0.9885 / 0.5036 / 0.0093
+      1411 | 0.825  |           -61.6            |            -520.7              |  0.8706 / 0.1256 / 0.0002
+
+== E. Bytes
+   J= 1: view vector in full =    32 B per vote (  1.9% of a 1660 B vote); as one 32 B view hash when views coincide: 1.9%
+         digest announcements a seat must hear per slot: 1 x (32 + 952 + 608) B = 1.6 kB
+   J=10: view vector in full =   320 B per vote ( 19.3% of a 1660 B vote); as one 32 B view hash when views coincide: 1.9%
+         digest announcements a seat must hear per slot: 10 x (32 + 952 + 608) B = 15.9 kB
+   J=47: view vector in full =  1504 B per vote ( 90.6% of a 1660 B vote); as one 32 B view hash when views coincide: 1.9%
+         digest announcements a seat must hear per slot: 47 x (32 + 952 + 608) B = 74.8 kB
+   explicit tier proof for an outsider, N=1881: 1328 votes x (1660 + 192 B path) = 2.46 MB  (slot certificate: 227 kB)
+   explicit tier proof for an outsider, N=8208: 5625 votes x (1660 + 192 B path) = 10.42 MB  (slot certificate: 227 kB)
+
+== F. Against depth (committees.md 2.4 item 2: K consecutive slot certificates, AND)
+   depth K: lg P[unsafe] = 40.7*K bits, bribery cut 103*K seats, but each slot still stalls above 20% silent.
+   fold over the same K slots of one shard (J = 1), and over K slots of J = 10 shards:
+     K | depth-K AND: lg unsafe, cut | fold J=1: N, cut m, tolerated missing | fold J=10: N, cut m, tolerated missing
+      1 |      -40.7,   103       |    171    103  19.9%              |    171    103  19.9%
+      2 |      -81.4,   206       |    342    178  24.0%              |   1881    774  29.4%
+      4 |     -162.8,   412       |    684    318  26.8%              |   5301   2012  31.0%
+      8 |     -325.6,   824       |   1368    582  28.7%              |  12141   4417  31.8%
+     16 |     -651.2,  1648       |   2736   1089  30.1%              |  25821   9144  32.3%
+   fold at a FIXED quorum of 0.8 over N seats: lg P[unsafe]
+     N=  171:    -40.7 (cut 103)
+     N=  342:    -78.4 (cut 206)
+     N=  684:   -153.4 (cut 412)
+     N= 1368:   -299.6 (cut 822)
+     N= 1881:   -408.3 (cut 1129)
+
+== G. The same tiers when seat counts are Poisson (private lottery: each member wins independently)
+   corrupt ~ Poisson(N/3), honest ~ Poisson(2N/3); absolute threshold T; unsafe iff honest + 2*corrupt >= 2T.
+   Check against Algorand (2,000 expected seats, 80% honest, T = 0.685*2000): lg P = -28.7 (their 5e-9 is 2^-27.6)
+   expected N | T for 2^-40 | T/N   | largest silent share with P[live] >= 0.99 | fixed-count tier (section A): T/N, tolerated
+        171   |      186    | 1.088 |        none (T above the expected count)                        |   0.801, 19.9%
+        342   |      327    | 0.956 |        none (T above the expected count)                        |   0.760, 24.0%
+        513   |      462    | 0.901 |        none (T above the expected count)                        |   0.743, 25.7%
+        855   |      723    | 0.846 |              7.9%                        |   0.725, 27.5%
+       1710   |     1354    | 0.792 |             15.7%                        |   0.708, 29.2%
+       3420   |     2579    | 0.754 |             21.0%                        |   0.696, 30.4%
+       8037   |     5812    | 0.723 |             25.4%                        |   0.685, 31.5%
+      17100   |    12059    | 0.705 |             27.9%                        |   0.679, 32.1%
+   single assembly, expected 171 seats, T = 137: lg P[unsafe] = -6.9
+   expected seats needed for 2^-40 at threshold ratio rho (Poisson counts), with P[live] at 5% / 10% / 15% silent:
+     rho=0.80: about  1493 seats;  P[live] = 1.000 / 1.000 / 0.983
+     rho=0.85: about   818 seats;  P[live] = 0.999 / 0.934 / 0.494
+     rho=0.90: about   518 seats;  P[live] = 0.876 / 0.491 / 0.107
+     rho=0.95: about   358 seats;  P[live] = 0.488 / 0.154 / 0.020
+   single assembly, expected 171 seats, T = 137, Poisson counts: P[live] at 5% / 10% / 15% silent = 0.981 / 0.922 / 0.767
+
+== H. Same-slot fold: one signer body of N seats per slot names the digests of all J shards (one vote per seat)
+   per-tag double-signer cut m(N) at 2^-40, quorum T/N, tolerated missing; votes per shard-batch = N/J
+        N  |  cut  |  T/N  | tolerated | votes per batch at J = 1 / 10 / 47 | D1 today: 171 per batch, cut 103, tolerated 19.9%
+       171 |   103 | 0.801 |   19.9%   |     171 /    17.1 /     3.6
+       342 |   178 | 0.760 |   24.0%   |     342 /    34.2 /     7.3
+       855 |   385 | 0.725 |   27.5%   |     855 /    85.5 /    18.2
+      1710 |   711 | 0.708 |   29.2%   |    1710 /   171.0 /    36.4
+      8037 |  2980 | 0.685 |   31.5%   |    8037 /   803.7 /   171.0
+   per-position certificate: T x (1660 + 32*ceil(log2 J)) B:
+     N=  171, J=10:      245 kB for one tag; the same 137 signatures serve all 10 tags
+     N=  171, J=47:      254 kB for one tag; the same 137 signatures serve all 47 tags
+     N= 1710, J=10:     2165 kB for one tag; the same 1211 signatures serve all 10 tags
+     N= 8037, J=47:    10203 kB for one tag; the same 5509 signatures serve all 47 tags
+
+== I. Two rules for one tag: when is a larger, later window allowed to finish what a smaller one could not?
+   rule a: T_a of the N_a seats. rule b: T_b of N_b (N_a inside N_b) AND at least k of the N_a seats.
+   a-final d and b-final d' need at least  T_a + k - N_a  double signers among the N_a seats.
+   Without a quota (k = what counting forces): N_a = 1710, T_a = 1211; N_b = 3420, T_b = 2379 -> 170 double signers suffice (cut 711 falls to 170)
+   own assembly c = 171, fast quorum q_A, healing quota k_own = 171 + 103 - q_A (cross cut 103, 2^-40.7):
+     q_A  k_own | fast-fast cut | P[fast final] a=3% 5% 10% 15% | P[own quota met] a=15% 20% 25% 30%
+     137   137  |     103       |   1.000 1.000 1.000 0.967     |   0.967 0.530 0.070 0.002
+     146   128  |     121       |   1.000 1.000 0.979 0.497     |   1.000 0.959 0.558 0.095
+     154   120  |     137       |   1.000 0.998 0.554 0.035     |   1.000 0.999 0.937 0.518
+     162   112  |     153       |   0.966 0.648 0.020 0.000     |   1.000 1.000 0.998 0.913
+     171   103  |     171       |   0.005 0.000 0.000 0.000     |   1.000 1.000 1.000 0.997
+
+== J. Announce-then-vote (roster fixed one step earlier; silent-at-announce seats leave the denominator)
+   corrupt seats ~ Poisson(57) all announce; honest ~ Poisson(114 (1-a)); quorum 0.8 of the certified roster;
+   unsafe iff corrupt >= 0.6 * roster.  lg P[unsafe] by long-term offline share a of honest members:
+     a=0.00: -37.9  a=0.10: -30.1  a=0.20: -22.8  a=0.30: -16.3  a=0.40: -10.5  a=0.50: -5.8
+   same with 3x the seats (171/342/513 expected):
+     expected 171: a=0.00: -37.9  a=0.10: -30.1  a=0.20: -22.8  a=0.30: -16.3  a=0.40: -10.5
+     expected 342: a=0.00: -72.4  a=0.10: -56.9  a=0.20: -42.6  a=0.30: -29.7  a=0.40: -18.5
+     expected 513: a=0.00: -106.7  a=0.10: -83.5  a=0.20: -62.2  a=0.30: -42.9  a=0.40: -26.3
