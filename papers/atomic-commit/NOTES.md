@@ -56,7 +56,7 @@ When the rewrite was made, two pieces of work were present in the tree and not c
 
 This section supersedes section 1 and item 3 of section 2. The sections above use the old vocabulary; `TERMS.md` maps it to the paper's.
 
-- **Folded in:** the round-5 repairs (`CHANGES-ROUND-5.md`), the mechanization as of commit 14d9675 (`MECHANIZED.md`), and the prior-art corrections (`PRIOR-ART.md`). `refs-extra.bib` is merged into `refs.bib`.
+- **Folded in:** the round-5 repairs (`CHANGES-ROUND-5.md`), the mechanization as of commit 14d9675 (`MECHANIZED.md`), and the prior-art corrections (`PRIOR-ART.md`). The added references are merged into `refs.bib`.
 - **Defect 5 of `MECHANIZED.md` (commit d4b5bd8) is repaired in B.2.** Part (d) of the theorem on cooperative termination now assumes a canonical checkpoint and (S2) for every arbiter, and the text after it gives the countermodel. The old draft still has the false statement.
 - **Defect 6 (commit 14d9675) is repaired.** The termination of a commit now assumes a canonical checkpoint and (S2) for every other participant: abstract, problem statement, Section 5 with Table 3, Section 6.5, Result 7, Limitations, Theorem A.14 with the countermodel after it, A.21(b), and the third cost in B.2. The old draft still has the false statement.
   The bound in A.14 counts the handovers that an instance has to record (g), with a proof. The old bound did not mention them.
@@ -67,3 +67,9 @@ This section supersedes section 1 and item 3 of section 2. The sections above us
 - **Read at the source for this pass:** the count in Zeno and in ZLB, Gasper Section 8.6, Theorems 1 and 2 of Tas, Tse and Wang, Definition 19 and the same-epoch condition of ePrint 2022/1205, Heterogeneous Paxos 9.1, Charlotte 6.3, abstracts of the other new entries. The IBC specification was not reopened; its
   three client parameters are as `PRIOR-ART.md` reports them.
 - **Open:** the title still asks a question and says "atomic step", which the text no longer does.
+
+## 6. The confirmation step (22 December 2026, later)
+
+This section supersedes the two items on defects 5 and 6 in section 5. `TERMINATION.md` shows that a change of the rules keeps the promise of termination: a participant verifies all lock receipts before the arbiters decide and certifies `Confirmed(T)`; the first arbiter commits on the confirmations;
+the later arbiters do not verify them; an outcome certificate contains statements of arbiters only; the exit takes self-contained proofs of the arbiters' statements. Its section 6 was applied to the whole paper: abstract, Sections 1, 3 (Table 1, Table 2, Figure 1, a paragraph on verification before the decision), 4, 5 (Table 3), 6.5, 9, 11, A.9 to A.17, A.22, B.1 to B.7,
+and Table 11. Changes beyond that list: Table 3 now says "is unsafe or has crashed" for the arbiters, as runs M1 and M2 have it; the remark after A.14 on unsafe arbiters says what an unsafe first arbiter that commits without confirmations does. Statements from the old A.15 on have moved by one.

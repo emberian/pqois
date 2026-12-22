@@ -139,6 +139,26 @@ K5 & leaves inserted beyond the stated number of blocks & <K5.n> & & $\com$ and 
 \end{table*}
 
 \begin{table*}[p]
+\caption{Runs of the model, continued: verification of the locks before the decision (M). An unsafe instance may show each verifier a different handover. Columns as in Table~\ref{tab:runs}.}\label{tab:runsm}
+\centering\small
+\begin{tabularx}{\textwidth}{@{}l>{\RR}p{0.39\textwidth}rr>{\RR}X@{}}
+\toprule
+Row & Configuration & Assignments & States & Result \\
+\midrule
+M1 & without confirmations, $(k, m) = (2,1), (2,2), (3,1)$ & <M1.n> & <M1.s> & A1 fails iff every arbiter is unsafe and two participants are safe; A3 fails iff an arbiter is unsafe or has crashed, or
+  another participant is unsafe; A2 never \\
+M2 & with confirmations, the same & <M2.n> & <M2.s> & A1 as M1; A3 fails iff an arbiter is unsafe or has crashed; A2 never \\
+M3 & as M2, the later arbiter verifies the confirmations too; $m = 2$, one participant unsafe & <M3.n> & <M3.s> & A3 \\
+M4 & without confirmations, the arbiters' $\com$ replaces the lock receipts; the arbiter unsafe & <M4.n> & <M4.s> & A1, A2, A3 \\
+M5 & without confirmations, a lock receipt that conflicts with the recorded handover counts after $\com$ of the arbiters; one participant unsafe & <M5.n> & <M5.s> & none \\
+M6 & as M5, the arbiter unsafe, a retired validator set of a safe participant corrupted after all have recorded its handover & <M6.n> & <M6.s> & A1, A2, A3 \\
+M7 & as M6, the protocol with confirmations & <M7.n> & <M7.s> & A1, A3 \\
+M8 & without confirmations, a participant that sees the conflict applies $\fail$; $k = 3$, one participant unsafe & <M8.n> & <M8.s> & A1 \\
+\bottomrule
+\end{tabularx}
+\end{table*}
+
+\begin{table*}[p]
 \caption{Runs of the model, continued: the liveness trade-off and the view protocol (T). Columns as in Table~\ref{tab:runs}. For runs that are not state spaces the first number counts cases or schedules.}\label{tab:runsd}
 \centering\small
 \begin{tabularx}{\textwidth}{@{}l>{\RR}p{0.39\textwidth}rr>{\RR}X@{}}

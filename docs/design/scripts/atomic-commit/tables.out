@@ -138,6 +138,22 @@ K5.each             3,584   section 14: blocks planted beyond the stated number,
 K5.n                7,168   section 14: sum over 2 lines
 L1.n                    1   section 5a: states 52, longest shortest path 6; violated: A1, NO-EVIDENCE
 L1.s                   52   section 5a: states 52, longest shortest path 6; violated: A1, NO-EVIDENCE
+M1.n                   93   section 18: sum over 3 lines
+M1.s              288,612   section 18: sum over 3 lines
+M2.n                   93   section 18: sum over 3 lines
+M2.s            1,574,299   section 18: sum over 3 lines
+M3.n                    1   section 18: confirm, later arbiters check the confirmations, P1 unsafe, m=2: 6500 states; violated: termination
+M3.s                6,500   section 18: confirm, later arbiters check the confirmations, P1 unsafe, m=2: 6500 states; violated: termination
+M4.n                    1   section 18: the arbiters' word replaces the lock receipts, R1 unsafe: 950 states; violated: agreement, termination, validity
+M4.s                  950   section 18: the arbiters' word replaces the lock receipts, R1 unsafe: 950 states; violated: agreement, termination, validity
+M5.n                    1   section 18: a conflicting lock receipt counts after a commit, P1 unsafe: 162 states; violated: none
+M5.s                  162   section 18: a conflicting lock receipt counts after a commit, P1 unsafe: 162 states; violated: none
+M6.n                    1   section 18: the same, R1 unsafe, P1 safe, its retired set corrupted after all recorded the handover: 3200 states; violated: agreement, termination, validity
+M6.s                3,200   section 18: the same, R1 unsafe, P1 safe, its retired set corrupted after all recorded the handover: 3200 states; violated: agreement, termination, validity
+M7.n                    1   section 18: confirm in the same situation: 6750 states; violated: agreement, termination
+M7.s                6,750   section 18: confirm in the same situation: 6750 states; violated: agreement, termination
+M8.n                    1   section 18: a participant that sees the conflict gives up, P1 unsafe, k=3: 1212 states; violated: agreement
+M8.s                1,212   section 18: a participant that sees the conflict gives up, P1 unsafe, k=3: 1212 states; violated: agreement
 N.n                     5   section 2: sum over 5 lines
 N.s                    65   section 2: sum over 5 lines
 O.n                   224   section 1: sum over 5 lines

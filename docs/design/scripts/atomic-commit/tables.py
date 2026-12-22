@@ -205,6 +205,18 @@ def compute(text):
     for row, ls in (("T7", enough), ("T8", tight)):
         tot(row + ".n", "17", r"(\d+) orders of", ls)
         tot(row + ".s", "17", r"(\d+) states", ls)
+
+    # Verification of the locks before the decision
+    st("M1", "18", r"^   receipts, k=", count=3, n="sum")
+    st("M2", "18", r"^   confirm, k=", count=3, n="sum")
+    for row, pattern in dict(
+            M3="later arbiters check the confirmations",
+            M4="the arbiters' word replaces",
+            M5="a conflicting lock receipt counts",
+            M6="the same, R1 unsafe, P1 safe",
+            M7="confirm in the same situation",
+            M8="a participant that sees the conflict gives up").items():
+        st(row, "18", pattern, count=1)
     return t
 
 

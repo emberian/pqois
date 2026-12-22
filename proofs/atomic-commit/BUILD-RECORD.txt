@@ -1,12 +1,15 @@
-Session Atomic_Commit_Rosters, built once from the theories below (the tree of commit 14d9675), Isabelle2026, 22 December 2026:
-    isabelle build -b -v -d . Atomic_Commit_Rosters
+Sessions Atomic_Commit_Rosters and Atomic_Commit_Confirmed, built once from the sources below (the tree of commit 25b6194), Isabelle2026, 22 December 2026:
+    isabelle build -b -v -d . Atomic_Commit_Rosters Atomic_Commit_Confirmed
 
 Building Atomic_Commit_Rosters ...
-Timing Atomic_Commit_Rosters (4 threads, 172.504s elapsed time, 151.207s cpu time, 11.528s GC time, factor 0.88)
-Finished Atomic_Commit_Rosters (0:03:12 elapsed time, 0:02:49 cpu time, factor 0.88)
+Timing Atomic_Commit_Rosters (4 threads, 259.483s elapsed time, 161.302s cpu time, 12.248s GC time, factor 0.62)
+Finished Atomic_Commit_Rosters (0:04:59 elapsed time, 0:02:59 cpu time, factor 0.60)
+Building Atomic_Commit_Confirmed ...
+Timing Atomic_Commit_Confirmed (4 threads, 190.732s elapsed time, 90.998s cpu time, 8.703s GC time, factor 0.48)
+Finished Atomic_Commit_Confirmed (0:04:06 elapsed time, 0:01:48 cpu time, factor 0.44)
 
 sha256 of the sources:
-2d004d99f6fe227d2ddd0866a813c8e1cc7dc400da6c0403713caed5ef3c59fa  ROOT
+09c0ed8a8a6b56303f46be78a03faffd9e381199ba5d14d1617de486cab96a61  ROOT
 7ee36b185b4e6477a804b4b441589f20293b00b6fe96deffb8017c94aac98df3  Agreement.thy
 65b7be36f70db38cd87b03357b6263340f5821fd2f70af6dad0468684b7cd6b3  Commit_Blocked.thy
 90569cbd3450a33a0dd0e24b06f8e1dd01b450bc210c057dcd502f76b6c7a8c3  Countermodels.thy
@@ -27,3 +30,14 @@ ccdc9227781dbe0014b9d45b9cc3d4c2cf394001b1edb81ef86cb95397463bb3  Rules.thy
 b2210811ee4e527fdd9a4866de48f315cdef6ea8b3db99cbd0bd94c245e3d686  View_Protocol.thy
 942d36c7e123e8f7fc3d4170e15fbbf47b6834a8d9cee359aac272879a9dbba8  View_Termination.thy
 b1b16438b3c96eaa762925217be0802bbe7910ea91d91e04e666bbdb505dfb02  Witness.thy
+1da437797677e335e43878d83f87912566fb32cec527c8436ed6bc346a6b2c02  confirmed/All_Safe_Commit.thy
+2f78de22a46c277ebcc10cfad22fdfb301d3961cd68463fd00875c88d006140c  confirmed/Confirm_Agreement.thy
+5a1fbeabdfbdab3cb27eb0aeac70a12911207120d2f22c2301f4dbdcd10990e0  confirmed/Confirm_Exit.thy
+01a0f9e0f070b23c95aefd931a0529c72a59b12db80a40e611ea194b0c340752  confirmed/Confirm_Leave.thy
+5c0ce492176e0ff44f9efc437b154d8d0ad7c07240cf59c34c57629763f61b5e  confirmed/Confirm_Machine.thy
+b79b98cfa9aabfae19c42886088cde96fd8bc6ef52587a373bc4229ab197f507  confirmed/Confirm_Rules.thy
+76f532bee7c38bfc8d6260369dad961daf42a0dee498e387ec327297888ba5ea  confirmed/Confirm_Sales.thy
+2ab1a6065b9cbb96220d918784d34c7fec9fcee41fa1a303b5fa4dce8b7d2543  confirmed/Confirm_Termination.thy
+55a6f26ff3c772f1134d0d2cead0a7fea440e570bd3cfedaa324a6e605d5a1e0  confirmed/Fork_After_Confirm.thy
+6a750ffb3c9bd44b0ccf4f345cc8d5bed8ea72222c4bef39b5f9946fa2effadc  confirmed/Fork_At_Arbiter.thy
+1ee56407ebca38117f82ec7245cfbc95a2378cf16523a231c66e60b55ddb126a  confirmed/Fork_Before_Confirm.thy

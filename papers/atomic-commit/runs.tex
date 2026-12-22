@@ -140,6 +140,26 @@ K5 & leaves inserted beyond the stated number of blocks & 7,168 & & $\com$ and $
 \end{table*}
 
 \begin{table*}[p]
+\caption{Runs of the model, continued: verification of the locks before the decision (M). An unsafe instance may show each verifier a different handover. Columns as in Table~\ref{tab:runs}.}\label{tab:runsm}
+\centering\small
+\begin{tabularx}{\textwidth}{@{}l>{\RR}p{0.39\textwidth}rr>{\RR}X@{}}
+\toprule
+Row & Configuration & Assignments & States & Result \\
+\midrule
+M1 & without confirmations, $(k, m) = (2,1), (2,2), (3,1)$ & 93 & 288,612 & A1 fails iff every arbiter is unsafe and two participants are safe; A3 fails iff an arbiter is unsafe or has crashed, or
+  another participant is unsafe; A2 never \\
+M2 & with confirmations, the same & 93 & 1,574,299 & A1 as M1; A3 fails iff an arbiter is unsafe or has crashed; A2 never \\
+M3 & as M2, the later arbiter verifies the confirmations too; $m = 2$, one participant unsafe & 1 & 6,500 & A3 \\
+M4 & without confirmations, the arbiters' $\com$ replaces the lock receipts; the arbiter unsafe & 1 & 950 & A1, A2, A3 \\
+M5 & without confirmations, a lock receipt that conflicts with the recorded handover counts after $\com$ of the arbiters; one participant unsafe & 1 & 162 & none \\
+M6 & as M5, the arbiter unsafe, a retired validator set of a safe participant corrupted after all have recorded its handover & 1 & 3,200 & A1, A2, A3 \\
+M7 & as M6, the protocol with confirmations & 1 & 6,750 & A1, A3 \\
+M8 & without confirmations, a participant that sees the conflict applies $\fail$; $k = 3$, one participant unsafe & 1 & 1,212 & A1 \\
+\bottomrule
+\end{tabularx}
+\end{table*}
+
+\begin{table*}[p]
 \caption{Runs of the model, continued: the liveness trade-off and the view protocol (T). Columns as in Table~\ref{tab:runs}. For runs that are not state spaces the first number counts cases or schedules.}\label{tab:runsd}
 \centering\small
 \begin{tabularx}{\textwidth}{@{}l>{\RR}p{0.39\textwidth}rr>{\RR}X@{}}
