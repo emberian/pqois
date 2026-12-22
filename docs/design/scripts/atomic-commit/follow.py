@@ -1,7 +1,7 @@
 """Following an instance across changes of its roster.
 
 Part 1, `explore`. The lane of roster.py: participants P1, P2 and one arbiter
-R. One of them, X, hands off up to twice. Every roster is safe by its own
+R, with confirmations before the commit. One of them, X, hands off up to twice. Every roster is safe by its own
 quorum for ever: of n members at most f = (n - 1) // 3 are Byzantine, and the
 quorum is n - f. An entry is an epoch with its roster and the closing digest
 before it. ("true", e) is an entry of X; ("false", e) is one that a stranger
@@ -31,7 +31,7 @@ from itertools import combinations, combinations_with_replacement, product
 
 from roster import search
 
-C, F = "commit", "fail"
+C, F, K = "commit", "fail", "confirmed"
 
 
 def f_of(n):
@@ -85,10 +85,10 @@ def explore(x, start, sizes=(4, 4, 4), threshold=None, anchor=1,
 
     def succ(s):
         ep, known, part, dec, late, said = s
-        K, P, out = dict(known), dict(part), []
+        N, P, out = dict(known), dict(part), []
 
-        def mk(ep=ep, K=K, P=P, dec=dec, late=late, said=said):
-            return (ep, tuple(sorted(K.items())), tuple(sorted(P.items())),
+        def mk(ep=ep, N=N, P=P, dec=dec, late=late, said=said):
+            return (ep, tuple(sorted(N.items())), tuple(sorted(P.items())),
                     dec, late, said)
 
         def accepts(v, y, what):
@@ -96,7 +96,7 @@ def explore(x, start, sizes=(4, 4, 4), threshold=None, anchor=1,
             made = dict(said).get((y, what))
             if y != x:
                 return made is not None
-            kind, e = entry(K[v])
+            kind, e = entry(N[v])
             if kind == "false" or forges(e):
                 return True
             return made is not None and (
@@ -110,35 +110,36 @@ def explore(x, start, sizes=(4, 4, 4), threshold=None, anchor=1,
                         False))
         for v in verifiers:
             def note(link):
-                return {**K, v: tuple(sorted(set(K[v]) | {link}))}
+                return {**N, v: tuple(sorted(set(N[v]) | {link}))}
             for e in range(1, ep):
-                if ("true", e) not in K[v] and certifies(e):
+                if ("true", e) not in N[v] and certifies(e):
                     out.append((f"{v} records X's hand-off of epoch {e}",
-                                mk(K=note(("true", e))), e >= anchor))
+                                mk(N=note(("true", e))), e >= anchor))
             if stranger:
-                have = [e for k, e in K[v] if k == "false"]
+                have = [e for k, e in N[v] if k == "false"]
                 for e in range(1, last + 1) if not have else \
                         [max(have) + 1] * (max(have) < last):
                     out.append((f"{v} records a false entry of epoch {e} in a "
-                                f"stranger's lane", mk(K=note(("false", e))),
+                                f"stranger's lane", mk(N=note(("false", e))),
                                 False))
         for p, q in (("P1", "P2"), ("P2", "P1")):
             locked, applied = P[p]
             if not locked:
                 out.append((f"{p} locks", mk(P={**P, p: (True, "")},
                                              said=state(p, "lock")), False))
-            if locked and not applied:
+            if locked and not applied and accepts(p, q, "lock"):
+                out.append((f"{p} confirms", mk(P={**P, p: (True, K)},
+                                                said=state(p, K)), True))
+            if locked and applied in ("", K):
                 for o in (C, F):
-                    if accepts(p, "R", o) and (o == F
-                                               or accepts(p, q, "lock")):
+                    if accepts(p, "R", o) and (o == F or applied == K):
                         out.append((f"{p} applies {o}",
                                     mk(P={**P, p: (True, o)}), True))
         if not late:
             out.append(("the deadline passes", mk(late=True), True))
         if not dec:
             if not late and all(
-                    p == x and P[p][0] or p != "R" and accepts("R", p, "lock")
-                    for p in ("P1", "P2")):
+                    accepts("R", p, K) for p in ("P1", "P2")):
                 out.append(("R decides commit",
                             mk(dec=C, said=state("R", C)), True))
             if late:
@@ -148,12 +149,12 @@ def explore(x, start, sizes=(4, 4, 4), threshold=None, anchor=1,
 
     def check(s, quiet):
         P = dict(s[2])
-        got = {o for _, o in P.values() if o}
+        got = {o for _, o in P.values() if o in (C, F)}
         if len(got) > 1:
             yield "A1"
         if C in got and not all(k for k, _ in P.values()):
             yield "A2"
-        if quiet and any(k and not o for k, o in P.values()):
+        if quiet and any(k and o not in (C, F) for k, o in P.values()):
             yield "A3"
 
     s0 = (anchor, tuple((v, ()) for v in verifiers),
@@ -373,7 +374,7 @@ def report(runs=6000):
 
     print("   A stranger's lane names X with a false anchor. Every roster is "
           "safe for ever; three epochs")
-    for x, broken in (("R", {"A1"}), ("P1", {"A2", "A3"})):
+    for x, broken in (("R", {"A1"}), ("P1", {"A2"})):
         for anchor in (1, 2):
             for start in ("newest", "number", "entry"):
                 show(f"X = {x}, anchor at epoch {anchor}, start from "

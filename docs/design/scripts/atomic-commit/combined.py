@@ -27,7 +27,7 @@ serving=False  X = P1 has an unsafe second roster while it serves, and no
 """
 from roster import search
 
-C, F = "commit", "fail"
+C, F, K = "commit", "fail", "confirmed"
 LAST = 3
 
 
@@ -45,7 +45,8 @@ def explore(x, anchor=1, fence=True, bind=True, numbers=True, serving=True,
 
     # State: epoch of X; corrupted rosters; per later roster "", "true" or
     # "false": the history its honest members have joined; per verifier the
-    # recorded successors; per participant (locked, applied); the decisions of
+    # recorded successors; per participant (locked, confirmed or the outcome
+    # applied); the decisions of
     # R; statements with the epoch in which they were made.
     def forged(s, entry):
         """Can the forger have any certificate that counts under the entry?"""
@@ -146,18 +147,21 @@ def explore(x, anchor=1, fence=True, bind=True, numbers=True, serving=True,
             if not locked:
                 add(f"{p} locks", parts=put(parts, j, (True, "")),
                     said=said | {(("lock", p), when(p))})
-            elif not applied:
+            elif not applied and shown(p, ("lock", q)):
+                add(f"{p} confirms", parts=put(parts, j, (True, K)),
+                    said=said | {((K, p), when(p))})
+            if locked and applied in ("", K):
                 for o in (C, F):
-                    if shown(p, o) and (o == F or shown(p, ("lock", q))):
+                    if shown(p, o) and (o == F or applied == K):
                         add(f"{p} applies {o}", parts=put(parts, j, (True, o)))
         if not dec and (x != "R" or works(now)):
-            if all(shown("R", ("lock", p)) for p in ("P1", "P2")):
+            if all(shown("R", (K, p)) for p in ("P1", "P2")):
                 add("R decides commit", dec=C, said=said | {(C, when("R"))})
             add("R decides fail", dec=F, said=said | {(F, when("R"))})
         return out
 
     def check(s, quiet):
-        got = {o for _, o in s[4] if o}
+        got = {o for _, o in s[4] if o in (C, F)}
         if len(got) > 1 and not arbiter_unsafe:
             yield "A1"
         if C in got and not all(locked for locked, _ in s[4]):

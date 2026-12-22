@@ -24,6 +24,11 @@ Rules:
              handover if every arbiter certified commit
   give up    receipts, but a participant that sees such a conflict after a
              commit applies fail
+
+`exit` allows cooperative termination, with all participants safe and live.
+"recorded": the arbiters' certificates for an outcome taken from another
+participant are checked against the handovers that the verifier has recorded.
+"own proof": they are checked from the checkpoint in the descriptor.
 """
 from itertools import chain, combinations
 
@@ -37,7 +42,7 @@ def subsets(xs):
         combinations(xs, r) for r in range(len(xs) + 1))]
 
 
-def run(rule, k, m, unsafe=(), dead=(), late=()):
+def run(rule, k, m, unsafe=(), dead=(), late=(), exit=""):
     """(violated properties, number of states)"""
     P = [f"P{i}" for i in range(1, k + 1)]
     R = [f"R{i}" for i in range(1, m + 1)]
@@ -46,6 +51,7 @@ def run(rule, k, m, unsafe=(), dead=(), late=()):
     own = {**{p: ("lock", "conf") if confirms else ("lock",) for p in P},
            **{r: (C, F) for r in R}}
     safe = [x for x in P + R if x not in unsafe]
+    assert not exit or not set(P) & (unsafe | dead)
 
     # pool: statements issued. st: per safe instance, "free", "locked",
     # "confirmed", or an outcome. rec: (verifier, unsafe instance) -> subset.
@@ -98,6 +104,27 @@ def run(rule, k, m, unsafe=(), dead=(), late=()):
                 yield go(False, [(p, "lock")], p, "locked")
             if S[p] == "locked" and confirms and every(p, "lock"):
                 yield go(live, [(p, "conf")], p, "confirmed")
+            if exit:
+                asked = any((q, "out") in pool for q in P)
+                if S[p] == "free":
+                    yield go(asked, [(p, "out")], p, "refused")
+                elif S[p] in ("locked", "confirmed"):
+                    yield go(asked, [(p, "out")], p, S[p] + ", frozen")
+                elif S[p].endswith("frozen"):
+                    sound = S[p].startswith("confirmed")
+                    if not sound and every(p, "lock"):
+                        yield go(True, [(p, "conf")], p, "confirmed, frozen")
+                    rest = [q for q in P if q != p]
+                    if all((q, "out") in pool for q in rest):
+                        yield go(True, (), p, F)
+                    elif all(any((q, x) in pool for x in ("out", C, F))
+                             for q in rest):
+                        for o in (C, F):
+                            if any((q, o) in pool for q in rest) and all(
+                                    acc(p, r, o) if exit == "recorded"
+                                    else (r, o) in pool for r in R) \
+                                    and (o == F or sound):
+                                yield go(True, (), p, o)
             if S[p] not in ("locked", "confirmed"):
                 continue
             for o in (C, F):
@@ -117,7 +144,7 @@ def run(rule, k, m, unsafe=(), dead=(), late=()):
                             conflict(p, q) for q in P)
                         out = F
                 if ok:
-                    yield go(live, (), p, out)
+                    yield go(live, [(p, out)] if exit else (), p, out)
         for i, r in enumerate(R):
             if r in unsafe:
                 continue
@@ -146,12 +173,13 @@ def run(rule, k, m, unsafe=(), dead=(), late=()):
         if len(done) == 2:
             bad.add("agreement")
         if C in done and (
-                any(S.get(p) == "free" for p in P)
+                any(S.get(p) in ("free", "refused") for p in P)
                 or any((p, "lock") not in s[0] for p in P)):
             bad.add("validity")
+        stuck = {"locked", "confirmed", "locked, frozen", "confirmed, frozen"}
         if not any(must for _, must in nexts) and any(
-                S.get(p) in ("locked", "confirmed") and p not in dead
-                for p in P):
+                S.get(p) in stuck and p not in dead for p in P) and (
+                not exit or any((p, "out") in s[0] for p in P)):
             bad.add("termination")
         for t, _ in nexts:
             if t not in seen:
@@ -210,6 +238,39 @@ def report():
          "confirm", 2, 1, {"R1"}, (), {"P1"})
     show("a participant that sees the conflict gives up, P1 unsafe, k=3",
          {"agreement"}, "give up", 3, 1, {"P1"})
+    n = states = miss = 0
+    for u in subsets({"P1", "P2", "R1"}):
+        for d in subsets({"P1", "P2", "R1"} - u):
+            bad, size = run("give up", 2, 1, u, d)
+            want = {"agreement"} if u == {"R1"} else set()
+            if {"P1", "P2"} - u - d and "R1" in u | d:
+                want.add("termination")
+            n, states, miss = n + 1, states + size, miss + (bad != want)
+    good &= not miss
+    print(f"   the same, k=2, m=1: {n} assignments, {states} states; "
+          f"mismatches {miss} (as confirm)")
+    print("   Cooperative termination, participants safe and live, every "
+          "assignment of the arbiters;\n"
+          "     termination of all that have locked once one has frozen:")
+    for mode in ("recorded", "own proof"):
+        for k, m in ((2, 1), (3, 1), (2, 2)):
+            R = {f"R{i}" for i in range(1, m + 1)}
+            n = states = miss = 0
+            for u in subsets(R):
+                for d in subsets(R - u):
+                    bad, size = run("confirm", k, m, u, d, exit=mode)
+                    want = {"agreement"} if R <= u else set()
+                    if u and mode == "recorded":
+                        want.add("termination")
+                    n, states, miss = (n + 1, states + size,
+                                       miss + (bad != want))
+            good &= not miss
+            print(f"     certificates checked by {mode}, k={k}, m={m}: {n} "
+                  f"assignments, {states} states; mismatches {miss}")
+    print("     Prediction. Agreement fails iff every arbiter is unsafe. "
+          "Termination fails iff an arbiter\n"
+          "     is unsafe and its certificates are checked against the "
+          "recorded handovers.")
     return good
 
 

@@ -2,7 +2,7 @@
 
 It differs from model.py where that one abstracts: the first arbiter has
 heights; an object may have several holders, and then every statement about it
-counts only with a receipt from each; `exited` is a statement of its own; what
+counts only with a receipt from each, the confirmation included; `exited` is a statement of its own; what
 a participant remembers is explicit; freezing is voluntary unless another
 participant is seen to be out. With `last`, each participant has a last height
 for a record, after which it takes no lock for it and applies no fail to a free
@@ -54,9 +54,12 @@ def locks(c, certs, T):
     return all(counts(certs, hs, "lock", T, v) for hs, v in c.lanes[T][0])
 
 
+def confirmed(c, certs, T):
+    return all(counts(certs, hs, "conf", T) for hs, _ in c.lanes[T][0])
+
+
 def prefix(c, certs, T, o, n):
-    return (o == F or locks(c, certs, T)) and all(
-        (r, "dec", T, o) in certs for r in c.lanes[T][1][:n])
+    return all((r, "dec", T, o) in certs for r in c.lanes[T][1][:n])
 
 
 def final(c, certs, T, o):
@@ -86,6 +89,7 @@ def successors(c, S):
             for h in hs:
                 if h in c.unsafe:
                     emit([(h, "lock", T, v)], False)
+                    emit([(h, "conf", T)], False)
                     if c.exit:
                         emit([(h, "out", T)], False)
                         for o in (C, F):
@@ -117,14 +121,19 @@ def successors(c, S):
                     emit([(h, "lock", T, v)], False,
                          h={h: (ver, T, False, own, mem, hist)})
 
+                ready = ("confirmed", T) in mem
+                if lk == T and not ready and locks(c, certs, T):
+                    emit([(h, "conf", T)], live, h={h: (ver, lk, frozen, own,
+                         mem | {("confirmed", T)}, hist)})
+
                 def leave(o, statement):
-                    m = mem | {("settled", T)} if c.settled else frozenset()
+                    m = mem - {("confirmed", T)} | {("settled", T)} if c.settled else frozenset()
                     emit([statement], live,
                          h={h: (ver + 1, None, False, own and o != C, m,
                                 hist + ((T, o),))})
                 if lk == T and not frozen:
                     for o in (C, F):
-                        if final(c, certs, T, o):
+                        if final(c, certs, T, o) and (o == F or ready):
                             leave(o, (h, "in", T, o))
                 if c.void and lk is None and ver == v and own \
                         and not refused \
@@ -155,19 +164,22 @@ def successors(c, S):
                     if all(left):
                         leave(F, (h, "exited", T, F))
                     if all(a or b for a, b in zip(left, into)):
-                        for o in {o for b in into for o in b}:
+                        for o in {o for b in into for o in b
+                                  if o == F or ready}:
                             leave(o, (h, "exited", T, o))
         for i, r in enumerate(arbs):
             for o in (C, F):
                 if i:
                     enabled = prefix(c, certs, T, o, i)
                 elif o == C:
-                    enabled = G[r] < c.deadline and locks(c, certs, T)
+                    enabled = G[r] < c.deadline and confirmed(c, certs, T)
                 else:
                     enabled = G[r] >= c.deadline
                 if r in c.unsafe:
                     said = any((r, "dec", T, x) in certs
-                               and prefix(c, certs, T, x, i) for x in (C, F))
+                               and prefix(c, certs, T, x, i)
+                               and (i or x == F or confirmed(c, certs, T))
+                               for x in (C, F))
                     emit([(r, "dec", T, o)],
                          enabled and not said and r not in c.dead)
                     continue
@@ -294,7 +306,8 @@ def report():
                     want = set()
                     if len(P - u) > 1 and (R <= u or exit and k > 2 and P & u):
                         want.add("A1")
-                    if not exit and R & d and P - u - d:
+                    if not exit and P - u - d and (
+                            R & d or m > 1 and "R1" in u):
                         want.add("A3")
                     if exit and not u and d and P - d:
                         want.add("A3")
@@ -308,7 +321,8 @@ def report():
                   f"A1 without evidence {bare}")
     print("   Prediction. Chain: A1 fails iff every arbiter is unsafe and two "
           "participants are safe,\n"
-          "     A3 iff an arbiter is dead. Exit: A1 fails iff two "
+          "     A3 iff an arbiter is dead, or the first of several is unsafe. "
+          "Exit: A1 fails iff two "
           "participants are safe and every arbiter\n"
           "     is unsafe, or k = 3 and a participant is; with all safe and "
           "nobody obliged to begin the\n"
@@ -329,6 +343,20 @@ def report():
     show("jointly held object, fail applied only to a locked one, all safe",
          Cfg(pair, void=False), {"HALVES APART"})
     show("jointly held object, all safe", Cfg(pair), ())
+    n = states = miss = 0
+    for u in subsets({"I", "E", "P2", "R1"}):
+        for d in subsets({"I", "E", "P2", "R1"}):
+            bad, _, size = run(Cfg(pair, u, d))
+            left = {"I", "E", "P2"} - u
+            want = {"A1"} if len(left) > 1 and "R1" in u else set()
+            if "R1" in d and left - d:
+                want.add("A3")
+            if {"I", "E"} <= left and {"I", "E"} & d:
+                want.add("HALVES APART")
+            n, states, miss = n + 1, states + size, miss + (bad != want)
+    good &= not miss
+    print(f"   jointly held object, every unsafe and dead set: {n} "
+          f"assignments, {states} states; mismatches {miss}")
     show("jointly held object with the exit, all safe and live",
          Cfg(pair, exit=True), {"A1", "A3", "HALVES APART"})
     miss = n = states = 0
@@ -339,7 +367,7 @@ def report():
             for d in subsets(P | R):
                 bad, _, size = run(Cfg(L, u, d, last=True))
                 want = {"A1"} if not P & u and R <= u else set()
-                if R & d and P - u - d:
+                if P - u - d and (R & d or m > 1 and "R1" in u):
                     want.add("A3")
                 n, states, miss = n + 1, states + size, miss + (bad != want)
     good &= not miss

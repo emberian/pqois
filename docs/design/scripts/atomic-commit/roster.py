@@ -1,7 +1,7 @@
 """A roster change in the middle of a lane, and a chain of roster changes.
 
 Part 1, `explore`. Two participants P1, P2 and one arbiter R run the
-single-arbiter protocol. P1 and R may each hand off once, from epoch 1 to
+single-arbiter protocol with confirmations. P1 and R may each hand off once, from epoch 1 to
 epoch 2, at any point of the lane, and may stop for good after it. Every
 instance is safe while its roster serves. After a hand-off the retired roster
 may be corrupted, and then certifies anything in the name of epoch 1. Each
@@ -19,6 +19,8 @@ the anchor in the founding record (epoch 1).
 `closing`: a verifier that has recorded a hand-off also accepts a statement
 that it is shown to be under the closing digest of the old epoch. Without it a
 statement of epoch 1 has to be certified again by the roster of epoch 2.
+"A3" is a live participant that stays locked because R never decided,
+"BLOCKED" one that stays locked although R has decided.
 
 Part 2, `joiners`. One instance hands off several times. Two verifiers and one
 honest member of each later roster follow the hand-offs, each from a true
@@ -41,7 +43,7 @@ is cut there.
 """
 from collections import deque
 
-C, F = "commit", "fail"
+C, F, K = "commit", "fail", "confirmed"
 HANDS = ("P1", "R")
 VIEWS = (("R", "P1"), ("P2", "P1"), ("P1", "R"), ("P2", "R"))
 
@@ -102,7 +104,7 @@ def steps(rule, s, closing, stop):
             out.append((f"the retired roster of {x} is corrupted",
                         mk(cor={**cor, x: True}), False))
         if cor[x]:
-            for what in (("lock",) if x == "P1" else (C, F)):
+            for what in (("lock", K) if x == "P1" else (C, F)):
                 if (x, 1, what, False) not in pool:
                     out.append((f"the retired roster of {x} certifies {what}",
                                 mk(pool=pool | {(x, 1, what, False)}), False))
@@ -118,16 +120,24 @@ def steps(rule, s, closing, stop):
         if locked and not closing and (p, epoch(p), "lock", True) not in pool:
             add(p, f"{p} certifies its lock again under epoch 2",
                 mk(pool=pool | {(p, 2, "lock", True)}), True)
-        if locked and not applied:
+        if locked and not closing and applied == K \
+                and (p, epoch(p), K, True) not in pool:
+            add(p, f"{p} certifies its confirmation again under epoch 2",
+                mk(pool=pool | {(p, 2, K, True)}), True)
+        if locked and not applied and accepts(p, q, "lock"):
+            add(p, f"{p} confirms", mk(
+                pool=pool | {(p, epoch(p), K, True)},
+                part={**part, p: (True, K)}), True)
+        if locked and applied in (None, K):
             for o in (C, F):
-                if accepts(p, "R", o) and (o == F or accepts(p, q, "lock")):
+                if accepts(p, "R", o) and (o == F or applied == K):
                     add(p, f"{p} applies {o}",
                         mk(part={**part, p: (True, o)}), True)
     if not expired:
         add("R", "the deadline passes", mk(expired=True), True)
     if dec is None:
-        if not expired and accepts("R", "P1", "lock") \
-                and accepts("R", "P2", "lock"):
+        if not expired and accepts("R", "P1", K) \
+                and accepts("R", "P2", K):
             add("R", "R decides commit",
                 mk(pool=pool | {("R", ep["R"], C, True)}, dec=C), True)
         if expired:
@@ -161,7 +171,7 @@ def search(s0, succ, check):
 
 
 def explore(rule, closing=True, stop=None):
-    """`stop`: P1 may stop for good after its hand-off."""
+    """`stop`: this instance may stop for good after its hand-off."""
     s0 = (tuple((x, 1) for x in HANDS), tuple((x, False) for x in HANDS),
           tuple(sorted((v, 1) for v in VIEWS)), False, frozenset(),
           (("P1", (False, None)), ("P2", (False, None))), None, False,
@@ -169,14 +179,14 @@ def explore(rule, closing=True, stop=None):
 
     def check(s, quiet):
         part, dead = dict(s[5]), s[8]
-        got = {p: part[p][1] for p in part if part[p][1]}
+        got = {p: part[p][1] for p in part if part[p][1] in (C, F)}
         if len(set(got.values())) > 1:
             yield "A1"
         if C in got.values() and not all(part[p][0] for p in part):
             yield "A2"
-        if quiet and any(lk and not ap and p not in dead
+        if quiet and any(lk and ap in (None, K) and p not in dead
                          for p, (lk, ap) in part.items()):
-            yield "A3"
+            yield "BLOCKED" if s[6] else "A3"
     return search(s0, lambda s: steps(rule, s, closing, stop), check)
 
 

@@ -86,7 +86,8 @@ def main():
             want = set()
             if len(safe) > 1 and set(lane.arbs) <= u:
                 want.add("A1")
-            if set(lane.arbs) & d and any(p not in d for p in safe):
+            if any(p not in d for p in safe) and (
+                    set(lane.arbs) & d or m > 1 and lane.arbs[0] in u):
                 want.add("A3")
             wrong += set(r.violated) != want
             wrong += any(c != set(lane.arbs) for c in r.convicted)
@@ -98,8 +99,12 @@ def main():
     print("   Prediction, exact in both directions:\n"
           "     A1 fails  iff every arbiter is unsafe (and two participants "
           "are safe)\n"
-          "     A3 fails  iff some arbiter is dead (and a live safe "
-          "participant exists)\n"
+          "     A3 fails  iff some arbiter is dead, or the first of several "
+          "is unsafe (and a\n"
+          "               live safe participant exists). An unsafe first "
+          "arbiter can certify commit\n"
+          "               without the confirmations; the later ones do not "
+          "notice, and record it\n"
           "     A2, apply-once, no honest instance convicted: never fail\n"
           "     in every state where A1 fails, the certificates convict "
           "every arbiter")
@@ -257,19 +262,26 @@ def main():
     print("   (a) a statement of epoch 1 stays acceptable under the closing "
           "digest of epoch 1")
     print("   (b) as (a), P1 may stop for good after its hand-off")
-    print("   (c) as (b), but a statement of epoch 1 must be certified again "
+    print("   (c) as (a), the arbiter may stop for good after its hand-off")
+    print("   (d) as (c), but a statement of epoch 1 must be certified again "
           "by roster 2")
+    print("   (e) as (d), P1 may stop and not the arbiter")
+    print("   A3: R never decided. BLOCKED: R decided and a live participant "
+          "stays locked")
     for tag, closing, stop in (("a", True, None), ("b", True, "P1"),
-                               ("c", False, "P1")):
-        for rule, want in (("none", {"A1", "A2"}),
-                           ("track", {"A1", "A2", "A3"}),
-                           ("fence", set() if closing else {"A3"}),
-                           ("window", set() if closing else {"A3"})):
+                               ("c", True, "R"), ("d", False, "R"),
+                               ("e", False, "P1")):
+        late = {"A3"} if stop == "R" else set()
+        blocked = set() if closing or stop != "R" else {"BLOCKED"}
+        for rule, want in (("none", {"A1", "A2"} | late),
+                           ("track", {"A1", "A2"} | late | blocked),
+                           ("fence", late | blocked),
+                           ("window", late | blocked)):
             n, traces = roster.explore(rule, closing, stop)
             good &= set(traces) == want
             print(f"   ({tag}) rule {rule}: {n} states; violated: "
                   f"{', '.join(sorted(traces)) or 'none'}")
-            if tag == "b" or tag == "c" and rule != "fence":
+            if tag in "bce" or tag == "d" and rule != "fence":
                 continue
             for name, tr in sorted(traces.items()):
                 print(f"   {name}:")

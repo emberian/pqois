@@ -11,6 +11,11 @@ the scheduler says so.
 The reachable state space of every configuration is finite and is enumerated
 completely, with no depth bound. The bounds are the configuration's: number of
 instances, lanes and object versions.
+
+A participant that has locked verifies the lock receipts of all participants
+and certifies "conf". The first arbiter commits on the confirmations. An
+outcome certificate has the arbiters' receipts only, and a participant applies
+a commit only if it has confirmed.
 """
 from collections import deque
 from dataclasses import dataclass, field
@@ -47,7 +52,8 @@ class Config:
     unordered: bool = False             # every arbiter decides by itself
     last_only: bool = False             # only the last arbiter is checked
     quorum: int = 0                     # with `unordered`: this many suffice
-    no_receipts: bool = False           # commit accepted without lock receipts
+    no_receipts: bool = False           # participants confirm without checking
+                                        # the lock receipts
     unversioned: bool = False           # founding record omits the version
     output_only: frozenset = frozenset()  # instances that apply with no lock
     forget: bool = False                # an arbiter prunes its outcomes
@@ -66,8 +72,8 @@ class Config:
         return i not in self.dead
 
 
-# Local state of a participant: (version, lock, frozen, history). `history` is
-# the tuple of (lane, outcome) applied. Unsafe participants have none.
+# Local state of a participant: (version, lock, frozen, history, confirmed).
+# `history` is the tuple of (lane, outcome) applied. Unsafe ones have none.
 @dataclass(frozen=True)
 class State:
     certs: frozenset
@@ -82,7 +88,7 @@ def participants(cfg):
 
 
 def initial(cfg):
-    return State(frozenset(), tuple((p, (0, None, False, ())) for p in
+    return State(frozenset(), tuple((p, (0, None, False, (), False)) for p in
                  participants(cfg) if cfg.safe(p)), (), frozenset())
 
 
@@ -102,10 +108,18 @@ def locks_ok(cfg, certs, l):
     return all(lock_ok(cfg, certs, l, p) for p in l.parts)
 
 
+def confirmed_ok(cfg, certs, l):
+    """Every participant has confirmed. One that only creates an output has
+    no lock and confirms nothing."""
+    return all(p in cfg.output_only or ("conf", p, l.name) in certs
+               for p in l.parts)
+
+
 def prefix_ok(cfg, certs, l, o, upto):
-    """The first `upto` arbiters certified o, and commit has its locks."""
-    if o == C and not cfg.no_receipts and not locks_ok(cfg, certs, l):
-        return False
+    """The first `upto` arbiters certified o. An arbiter that decides itself
+    (`upto` = 0) needs the confirmations for a commit."""
+    if upto == 0:
+        return o == F or confirmed_ok(cfg, certs, l)
     arbs = l.arbs[:upto]
     if cfg.last_only:
         arbs = arbs[-1:]
@@ -114,7 +128,7 @@ def prefix_ok(cfg, certs, l, o, upto):
 
 def final_ok(cfg, certs, l, o):
     if cfg.quorum:
-        return prefix_ok(cfg, certs, l, o, 0) and cfg.quorum <= sum(
+        return cfg.quorum <= sum(
             ("dec", r, l.name, o) in certs for r in l.arbs)
     return prefix_ok(cfg, certs, l, o, len(l.arbs))
 
@@ -164,7 +178,7 @@ def steps(cfg, s):
         for j, p in enumerate(l.parts):
             v0 = l.versions[j]
             if cfg.safe(p):
-                ver, lock, frozen, hist = parts[p]
+                ver, lock, frozen, hist, conf = parts[p]
                 live = cfg.live(p)
                 right = ver == v0 or cfg.unversioned
                 refused = (T, "refused") in hist
@@ -174,14 +188,18 @@ def steps(cfg, s):
                         and (p, T) not in s.expired \
                         and p not in cfg.output_only:
                     go(f"{p} locks its object at v{ver} for {T}", cfg.a4,
-                       [("lock", p, T, v0)], part=(p, (ver, T, False, hist)))
+                       [("lock", p, T, v0)], part=(p, (ver, T, False, hist, False)))
+                if lock == T and not conf and (
+                        cfg.no_receipts or locks_ok(cfg, s.certs, l)):
+                    go(f"{p} confirms {T}", live, [("conf", p, T)],
+                       part=(p, (ver, lock, frozen, hist, True)))
                 for o in (C, F):
                     label = None
                     if p in cfg.output_only:
                         if o == C and final_ok(cfg, s.certs, l, o) \
                                 and len(hist) < 2:
                             label = f"{p} creates its output on {T}'s commit"
-                    elif lock == T:
+                    elif lock == T and (o == F or conf):
                         if not frozen and final_ok(cfg, s.certs, l, o):
                             label = f"{p} applies {o} for {T}"
                         elif frozen and escape_ok(cfg, s.certs, l, o):
@@ -192,17 +210,18 @@ def steps(cfg, s):
                             add.append(("left", p, T))
                         go(label, live, add,
                            part=(p, (ver + 1, None, False,
-                                     hist + ((T, o),))))
+                                     hist + ((T, o),), False)))
                 if cfg.escape and lock == T and not frozen:
                     go(f"{p} freezes {T}", live, [("frozen", p, T)],
-                       part=(p, (ver, lock, True, hist)))
+                       part=(p, (ver, lock, True, hist, conf)))
                 settled = any(t == T for t, _ in hist)
                 if cfg.escape and cfg.refusal and lock != T and not refused \
                         and (not settled or cfg.lose_settled):
                     # Its certificate reads as "frozen": T is over here.
                     asked = any(("frozen", q, T) in s.certs for q in l.parts)
                     go(f"{p} refuses {T}", live and asked, [("frozen", p, T)],
-                       part=(p, (ver, lock, frozen, hist + ((T, "refused"),))))
+                       part=(p, (ver, lock, frozen, hist + ((T, "refused"),),
+                                 conf)))
                 if lock is None and ver == v0 and not refused and not gone \
                         and p not in cfg.output_only \
                         and (p, T) not in s.expired \
@@ -211,16 +230,16 @@ def steps(cfg, s):
                     if cfg.escape:
                         add.append(("left", p, T))
                     go(f"{p} applies fail for {T} without a lock", False, add,
-                       part=(p, (ver + 1, None, False, hist + ((T, F),))))
+                       part=(p, (ver + 1, None, False, hist + ((T, F),), False)))
                 if cfg.lock_by and (p, T) not in s.expired:
                     go(f"{p} passes the last height at which it locks for {T}",
                        False, expire=(p, T))
                 if cfg.lock_timeout and lock == T:
                     go(f"{p} times out and unlocks {T}", False,
                        [("applied", p, T, F)],
-                       part=(p, (ver + 1, None, False, hist + ((T, F),))))
+                       part=(p, (ver + 1, None, False, hist + ((T, F),), False)))
             else:
-                say = [("lock", p, T, v0)]
+                say = [("lock", p, T, v0), ("conf", p, T)]
                 if cfg.escape:
                     say += [("frozen", p, T), ("left", p, T)]
                 for c in say:
