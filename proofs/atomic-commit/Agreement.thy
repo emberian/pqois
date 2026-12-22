@@ -231,6 +231,14 @@ definition S2 :: "('x, 'm, 'd, 'o, 'w) founding \<Rightarrow> 'x \<Rightarrow> b
 definition safe_for :: "('x, 'm, 'd, 'o, 'w) founding \<Rightarrow> 'x \<Rightarrow> bool" where
   "safe_for F X \<longleftrightarrow> S1 F X \<and> S2 F X"
 
+text \<open>What others need of an instance: its anchor in \<open>F\<close> is true and (S2) holds. It need not be steady.\<close>
+
+definition anchored_for :: "('x, 'm, 'd, 'o, 'w) founding \<Rightarrow> 'x \<Rightarrow> bool" where
+  "anchored_for F X \<longleftrightarrow> true_of X (rule F X) (anchor F X) \<and> S2 F X"
+
+lemma safe_for_iff: "safe_for F X \<longleftrightarrow> steady_in F X \<and> anchored_for F X"
+  unfolding safe_for_def S1_def anchored_for_def by blast
+
 lemma relied_timely:
   assumes "S2 F X" "V \<in> in_lane F" "steady_in F V" "relies F V t X E c"
     and "true_of X (rule F X) E" "epoch (anchor F X) \<le> epoch E" "counts' (rule F X) E c"
@@ -313,7 +321,7 @@ next
   then show ?thesis using E' c prestate_walks[OF assms(1,2) E'(1)] unfolding backed_def mach.holds_at_def by auto
 qed
 
-text \<open>For a safe instance the walk visits true entries, and what is accepted is on its one valid chain
+text \<open>For an instance with a true anchor and (S2) the walk visits true entries, and what is accepted is on its one valid chain
   (Proposition 22(b)).\<close>
 
 lemma recorded_relied:
@@ -327,23 +335,23 @@ proof -
 qed
 
 lemma walked_true:
-  assumes X: "safe_for F X" and V: "V \<in> in_lane F" "steady_in F V" "on_chain V (rule F V) D"
+  assumes X: "anchored_for F X" and V: "V \<in> in_lane F" "steady_in F V" "on_chain V (rule F V) D"
   shows "inst.walked (recorded_on D X (rule F X)) (anchor F X) E \<Longrightarrow>
     true_of X (rule F X) E \<and> epoch (anchor F X) \<le> epoch E"
 proof (induction rule: inst.walked_induct)
-  case base then show ?case using X unfolding safe_for_def S1_def by simp
+  case base then show ?case using X unfolding anchored_for_def by simp
 next
   case (step E c E')
   obtain t where t: "relies F V t X E c" using recorded_relied[OF V(3) step.hyps(2)] by blast
   have c: "counts' (rule F X) E c" "closes' c E'" using step.hyps(2) unfolding recorded_on_def by auto
   obtain t0 where t0: "inst.timely X (rule F X) t0 E c"
-    using relied_timely[OF _ V(1,2) t] step.IH c X unfolding safe_for_def by blast
+    using relied_timely[OF _ V(1,2) t] step.IH c X unfolding anchored_for_def by blast
   have "epoch E' = Suc (epoch E)" using c unfolding mach.closes_def mach.counts_def by simp
   then show ?case using inst.entries_next[where K = "inst.timely X (rule F X)" and t = t0, OF _ t0 c(2)] step.IH by simp
 qed
 
 theorem proposition_22b_accepted:
-  assumes X: "safe_for F X" and V: "V \<in> in_lane F" "steady_in F V" "on_chain V (rule F V) D"
+  assumes X: "anchored_for F X" and V: "V \<in> in_lane F" "steady_in F V" "on_chain V (rule F V) D"
     and r: "i < length (chain D)" "r \<in> set (requests (chain D ! i))" and b: "backed D V r F X E c h st"
   shows "on_chain X (rule F X) (cdig c)"
 proof -
@@ -359,7 +367,7 @@ proof -
   qed
   then obtain t where "relies F V t X E c" by blast
   from relied_timely[OF _ V(1,2) this E] X b show ?thesis
-    unfolding safe_for_def backed_def on_chain_def using E(1) by blast
+    unfolding anchored_for_def backed_def on_chain_def using E(1) by blast
 qed
 
 theorem proposition_22b_own:
@@ -481,15 +489,16 @@ qed
 
 section \<open>Theorem 3 (agreement) and Corollary 4\<close>
 
-text \<open>Two final certificates for different outcomes, at two steady instances of the lane, leave no safe arbiter.\<close>
+text \<open>Two final certificates for different outcomes, at two steady instances of the lane, leave no arbiter
+  with a true anchor and (S2).\<close>
 
 lemma no_safe_arbiter:
   assumes "on_chain I (rule F I) D" "steady_in F I" "I \<in> in_lane F" "h < length (chain D)" "r \<in> set (requests (chain D ! h))"
     and "on_chain J (rule F J) D'" "steady_in F J" "J \<in> in_lane F" "h' < length (chain D')" "r' \<in> set (requests (chain D' ! h'))"
     and "rests_on_final D I r F oc" "rests_on_final D' J r' F oc'" "oc \<noteq> oc'" "R \<in> set (arbs F)"
-  shows "\<not> safe_for F R"
+  shows "\<not> anchored_for F R"
 proof
-  assume R: "safe_for F R"
+  assume R: "anchored_for F R"
   obtain E c k where b: "backed D I r F R E c k (says F R oc)" using assms(11,14) unfolding rests_on_final_def by blast
   obtain E' c' k' where b': "backed D' J r' F R E' c' k' (says F R oc')" using assms(12,14) unfolding rests_on_final_def by blast
   have o: "on_chain R (rule F R) (cdig c)" "on_chain R (rule F R) (cdig c')"
@@ -507,7 +516,7 @@ proof
 qed
 
 theorem theorem_3_agreement:
-  assumes "\<not> may_exit F" "R \<in> set (arbs F)" "safe_for F R"
+  assumes "\<not> may_exit F" "R \<in> set (arbs F)" "anchored_for F R"
     and "steady_in F I" "applies F I oc" "steady_in F J" "applies F J oc'"
   shows "oc = oc'"
 proof (rule ccontr)
@@ -540,7 +549,7 @@ proof -
   next
     case False
     then have "I \<in> set (arbs F) \<or> J \<in> set (arbs F)" using assms(2-4) by blast
-    then show ?thesis using theorem_3_agreement[OF assms(1) _ _ s(1) assms(6) s(2) assms(8)] assms(5,7) by blast
+    then show ?thesis using theorem_3_agreement[OF assms(1) _ _ s(1) assms(6) s(2) assms(8)] assms(5,7) unfolding safe_for_iff by blast
   qed
 qed
 
@@ -582,7 +591,7 @@ theorem theorem_6_validity:
   assumes "steady_in F I" "applies F I Com"
   shows "\<forall>J \<in> set (parts F). (\<exists>E c h t. counts' (rule F J) E c \<and> inst.exists_at J t c
              \<and> length (chain (start E)) \<le> h \<and> mach.holds_at (cdig c) h (carries (Locked F)))
-           \<and> (safe_for F J \<longrightarrow> has_locked F J)"
+           \<and> (anchored_for F J \<longrightarrow> has_locked F J)"
 proof
   fix J assume J: "J \<in> set (parts F)"
   obtain D h where D: "on_chain I (rule F I) D" "mach.holds_at D h (carries (In F Com)) \<or> mach.holds_at D h (carries (Exited F Com))"
@@ -593,10 +602,10 @@ proof
   have "\<exists>t. relies F I t J E c"
     using b recorded_relied[OF D(1)] on_chain_executes[OF D(1) r(2,1)] unfolding backed_def relies_def by blast
   then have ex: "\<exists>t. inst.exists_at J t c" unfolding relies_def using executes_exists by blast
-  have "has_locked F J" if s: "safe_for F J"
+  have "has_locked F J" if s: "anchored_for F J"
   proof -
     have o: "on_chain J (rule F J) (cdig c)"
-      using proposition_22b_accepted[OF s _ assms(1) D(1) r(2,1) b] r(3) unfolding in_lane_def by blast
+      using proposition_22b_accepted[OF _ _ assms(1) D(1) r(2,1) b] r(3) s unfolding in_lane_def by blast
     moreover have "lock (objects s' (obj F J)) = Some F"
       if L: "rseq J (genesis J) (l @ [(k, Lock F)]) s" "rseq J s l1 s'"
         "\<forall>(h, r) \<in> set l1. \<forall>oc. emits r \<noteq> Some (In F oc) \<and> emits r \<noteq> Some (Exited F oc)" for l l1 s s'
@@ -609,7 +618,7 @@ proof
   qed
   then show "(\<exists>E c h t. counts' (rule F J) E c \<and> inst.exists_at J t c
              \<and> length (chain (start E)) \<le> h \<and> mach.holds_at (cdig c) h (carries (Locked F)))
-           \<and> (safe_for F J \<longrightarrow> has_locked F J)"
+           \<and> (anchored_for F J \<longrightarrow> has_locked F J)"
     using b ex unfolding backed_def by blast
 qed
 
@@ -753,10 +762,28 @@ proof -
       (use that in auto)
 qed
 
+text \<open>\<open>roster_convicted R\<close>: at least \<open>f + 1\<close> members of one roster of \<open>R\<close> are corrupt and signed what convicts them.\<close>
+
+definition roster_convicted :: "'x \<Rightarrow> bool" where
+  "roster_convicted R \<longleftrightarrow> (\<exists>t (E :: ('m, 'd) entry) S. S \<subseteq> members (roster E) \<and> bound (roster E) + 1 \<le> card S \<and> S \<subseteq> corrupt R t (epoch E)
+     \<and> (\<forall>m \<in> S. mach.guilty R (epoch E) (set (sent R t (epoch E) m))))"
+
+lemma convicted_roster:
+  assumes "convicted_on F X D D' (carries p) rp (carries q) rq d" "mach.contradictory X (carries p) (carries q)"
+  shows "roster_convicted X"
+proof -
+  obtain t E M S where o: "inst.signed_by X t E (bound (roster E) + 1) M S"
+    "mach.judged X (carries p) rp (carries q) rq d (epoch E) M" "S \<subseteq> corrupt X t (epoch E) \<inter> members (roster E)"
+    using assms(1) unfolding convicted_on_def by blast
+  have "mach.guilty X (epoch E) M" using mach.judged_guilty[OF o(2) mach.contradictory_in_epochI[OF assms(2)]] .
+  then have "mach.guilty X (epoch E) (set (sent X t (epoch E) m))" if "m \<in> S" for m
+    using o(1) that mach.guilty_mono unfolding inst.signed_by_def by blast
+  then show ?thesis using o(1,3) unfolding roster_convicted_def inst.signed_by_def by blast
+qed
+
 corollary theorem_10_iii:
   assumes "\<not> may_exit F" "steady_in F I" "applies F I Com" "steady_in F J" "applies F J Fail"
-  shows "\<forall>R \<in> set (arbs F). \<exists>t (E :: ('m, 'd) entry) S. S \<subseteq> members (roster E) \<and> bound (roster E) + 1 \<le> card S \<and> S \<subseteq> corrupt R t (epoch E)
-     \<and> (\<forall>m \<in> S. mach.guilty R (epoch E) (set (sent R t (epoch E) m)))"
+  shows "\<forall>R \<in> set (arbs F). roster_convicted R"
 proof
   fix R assume R: "R \<in> set (arbs F)"
   obtain D h where D: "on_chain I (rule F I) D" "mach.holds_at D h (carries (In F Com)) \<or> mach.holds_at D h (carries (Exited F Com))"
@@ -767,16 +794,8 @@ proof
     using application_rests[OF D] assms(1) unfolding rests_on_out_def by metis
   obtain r' where r': "r' \<in> set (requests (chain D' ! h'))" "h' < length (chain D')" "rests_on_final D' J r' F Fail"
     using application_rests[OF D'] assms(1) unfolding rests_on_out_def by metis
-  obtain t E M S where o: "inst.signed_by R t E (bound (roster E) + 1) M S"
-    "mach.judged R (carries (says F R Com)) (\<lambda>_. record_of F R Com) (carries (says F R Fail)) (\<lambda>_. record_of F R Fail) (deadline F) (epoch E) M"
-    "S \<subseteq> corrupt R t (epoch E) \<inter> members (roster E)"
-    using lemma_24[OF r(3) R D(1) r(2,1,4) D'(1) r'(2,1,3)] unfolding convicted_on_def by blast
-  have "mach.guilty R (epoch E) M" using mach.judged_guilty[OF o(2) mach.contradictory_in_epochI[OF says_contradictory]] .
-  then have "mach.guilty R (epoch E) (set (sent R t (epoch E) m))" if "m \<in> S" for m
-    using o(1) that mach.guilty_mono unfolding inst.signed_by_def by blast
-  then show "\<exists>t (E :: ('m, 'd) entry) S. S \<subseteq> members (roster E) \<and> bound (roster E) + 1 \<le> card S \<and> S \<subseteq> corrupt R t (epoch E)
-     \<and> (\<forall>m \<in> S. mach.guilty R (epoch E) (set (sent R t (epoch E) m)))"
-    using o(1,3) unfolding inst.signed_by_def by blast
+  show "roster_convicted R"
+    using convicted_roster[OF lemma_24[OF r(3) R D(1) r(2,1,4) D'(1) r'(2,1,3)] says_contradictory] .
 qed
 
 end

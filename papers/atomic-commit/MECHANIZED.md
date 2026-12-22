@@ -1,12 +1,12 @@
 # What is machine-checked, and what the proofs found
 
-Isabelle2026 development in `proofs/atomic-commit/` (session `Atomic_Commit_Rosters`, plain HOL), against `main.tex` at commit 2461f1f and
-`CHANGES-ROUND-4.md`. Numbers are those of that text. Everything listed as proved builds without `sorry`, axioms or oracles.
+Isabelle2026 development in `proofs/atomic-commit/` (session `Atomic_Commit_Rosters`, plain HOL), first against `main.tex` at commit 2461f1f and
+`CHANGES-ROUND-4.md`, now against bce22f3 and `CHANGES-ROUND-5.md`. The numbers of the statements are the same in both. Everything listed as proved builds without `sorry`, axioms or oracles.
 
 **Result.** The rules as repaired in round 4 are right: Lemma 20, Proposition 22 (both parts), Theorem 3, Corollary 4, Theorem 6 and Lemma 24 go through, with rosters
 corrupted at any time after they retire, strangers' records with any anchor, numbers and rule, members misled by old anchors, and unsafe rosters that sign any digest with any
-claimed state. Several hold under less than the paper asks. No rule had to be changed for a proof. Four sentences need repair or precision (below), of which the
-first is a real gap for an implementer.
+claimed state. Several hold under less than the paper asks. No rule had to be changed for a proof. Four sentences needed repair or precision (below; the paper has the repairs since bce22f3), of which the
+first was a real gap for an implementer.
 
 ## Statements
 
@@ -30,18 +30,22 @@ first is a real gap for an implementer.
 | A digest adds a block (3a) | countermodel | `proper_extension_needed` | |
 | Proposition 23(a), (b) | not reached | | the positive side, that strangers' records do no harm, is in Proposition 22 |
 | Theorem 3, no two outcomes at one participant | proved under a weaker hypothesis | `theorem_3_one_outcome` | the participant is steady; nothing about (S2) |
-| Theorem 3, agreement | proved under a weaker hypothesis | `theorem_3_agreement` | the two participants steady, one arbiter safe. Of the arbiter the proof uses its true anchor and (S2), and not that it is steady |
+| Theorem 3, agreement | proved as stated since bce22f3 | `theorem_3_agreement` | two steady participants; of one arbiter only a true anchor and (S2) (`anchored_for`). That it need not be steady is now part of the theorem |
 | Corollary 4 | proved as stated | `corollary_4` | uses one anchor and one rule for both roles |
-| Theorem 6 (validity) | proved as stated | `theorem_6_validity` | the applying participant only steady; a receipt from every participant; a safe one has the lock on its chain and holds it until an application |
+| Theorem 6 (validity) | proved under a weaker hypothesis | `theorem_6_validity` | the applying participant only steady; a receipt from every participant; one with a true anchor and (S2) has the lock on its chain and holds it until an application, also if it is not steady |
 | Theorem 10(iii) | proved, wider | `theorem_10_iii` | for each arbiter some roster loses at least f + 1 members, whether one roster made both statements or two did; for lanes without the exit, and `lemma_24` for any two final certificates |
 | Lemma 24 (evidence across rosters) | **proved**, wider | `lemma_24`, `evidence_across_rosters`, `judged_guilty` | the judge's nine tests are listed in `judged`; none executes a block. See "Evidence" |
 | Theorem 13(b) (count) | proved for certificates of one roster | `theorem_13b` | the step from "a participant applies" to "a lock receipt exists" is Theorem 6 and is not joined to it |
-| Theorem 25(a) | proved as stated | `theorem_25a` | "safe" in the sense of (S1), (S2) for the participants too |
-| Theorem 25(b) | proved as stated | `theorem_25b_safe`, `theorem_25b` | with participants that are only steady there is one more case, see defect 4 |
+| Theorem 11 (liveness trade-off) | proved as stated | `theorem_11_tradeoff` in the locale `commit_protocol` | see "The trade-off" |
+| Theorem 12, agreement and validity | proved as stated | `theorem_12_agreement`, `theorem_12_validity` in the locale `view_protocol` | up to m − s arbiters unsafe, any schedule; the clause for two outcomes of one view included |
+| Theorem 12, non-triviality and termination | in progress | | |
+| Theorem 25(a) | proved under a weaker hypothesis | `theorem_25a` | the two that apply are safe; of the arbiter and of the other participants only a true anchor and (S2) are used |
+| Theorem 25(b), the two cases | proved as stated | `theorem_25b_safe`, `theorem_25b` | with participants that are only steady there is one more case, see defect 4 |
+| Theorem 25(b), the conviction, one roster or two | proved as stated | `theorem_25b_convicts` | at least f + 1 members of one roster of every arbiter, or of one roster of a third participant; nothing assumed about either |
 | Refusals may be dropped when the object has passed v_j or the height has reached a_j | proved | `out_in_contradictory` (request `Forget`) | from every inherited state |
 | Fail on a free object | proved as part of the machine | `exec` (`Apply`), `out_in_contradictory` | that it cannot cancel a later use of the version is the guard and has no separate theorem |
 | Dictionaries placed by key; a planted tree of blocks (7.3) | assumed | | records are functions of the key and a path is a fact about the chain; the encoding is not modelled |
-| Theorems 7, 9, 12, 13(a), (c), 15, 25(c), (d); Propositions 5, 8, 14, 16 to 19, 21, 26; Theorem 11 | not reached | | `S2_needed` is the execution inside Proposition 21 |
+| Theorems 7, 9, 13(a), (c), 15, 25(c), (d); Propositions 5, 8, 14, 16 to 19, 21, 26 | not reached | | `S2_needed` is the execution inside Proposition 21 |
 
 The assumptions can be met: `Witness` is a lane with two participants and one arbiter in which every instance is safe and both participants apply commit;
 `proposition_22_satisfiable` has a hand-off whose retired roster is corrupted right afterwards. No single run combines a whole lane with a hand-off.
@@ -58,6 +62,17 @@ later of the two uses (`linked`). (S2) gives this by counting. Compared with (S2
 
 (S2) as written cannot be dropped, and neither can (S1): both countermodels keep everything else.
 
+## The trade-off
+
+**Model** (`Tradeoff`). An instance is a function from its history (requests, statements shown to it, ticks) to the statements it certifies. Statements may contain statements. In an execution every statement that a safe instance is said to have made, also inside another
+statement, must have been certified by it; an unsafe arbiter says anything at any time. `live L β g`: the members of L tick for ever, and what one of them certifies is consumed by each of them before any instance has taken more than β ticks since the later of the certification and the moment g.
+NT, V, AG and IT are the paper's four properties; V and AG allow any set of unsafe arbiters that leaves s safe ones, and IT has everybody safe.
+
+**Theorem 11.** For at least two participants and s, l ≤ m: NT, V, AG and IT give m < 2l and s ≥ 2(m − l) + 1. In Lamport's form, with F = m − l arbiters that may be silent and M = m − s that may lie, this is m > 2F + M. One lemma (`sides_agree`) covers Claim 1 and the step at an unsafe Y: if one side commits when it
+continues alone from E₂, the other commits when it continues alone from E₁, provided E₁ and E₂ differ only in the histories of arbiters common to both sides. The proof then needs no case for l ≤ m/2 beyond an empty Q.
+
+**Theorem 12** (`View_Protocol`). The five rules are a machine that acts at once on each input: enter, start the timer, propose, prepare, accept, in that order. Agreement and validity hold in every execution, stable or not.
+
 ## Evidence
 
 Lemma 24 is true, and more is. For any instance, whatever its rosters did, let two verifiers with one anchor and one rule accept statements p and q. If p leaves a record that no rule removes and that blocks q,
@@ -71,7 +86,12 @@ and q leaves such a record against p or the two are separated by a height, then 
   dropped at the height a_j, the judge also reads the height of the digest.
 - What stays open is what the paper says: a state that nobody opens.
 
+**The wording of bce22f3 against the theorem.** The definition of "leaves a record against" and of "separated by a height" are `leaves` and `apart_at`. The five kinds of records are, in the paper's order, `commit_leaves` with `decided_apart`; `endorsed_fail_leaves` and `commit_leaves`; `past_leaves`; `out_leaves` and `in_leaves`
+(`gone`, `applied_here`); `locked_leaves` (`held`). Each property is word for word the one in the list. One difference: that the judge opens only the closing digests H_j to H_{j'-1} is read off the proof (`ordered_convicts`, `later_epoch_convicts`) and is not part of the theorem's statement.
+
 ## Defects
+
+All four are repaired in the paper since bce22f3.
 
 **1. The size of a roster must be counted (2.1, 7.4). Gap.** The rule says that a roster is "a list of members with signature keys, and three numbers, which are its size n, its quorum q, and the number f", and that the numbers are sound if q ≤ n and 2q − n ≥ f + 1.
 Nothing makes a follower compare n with the list, or the listed keys with each other. An unsafe roster can hand off to a list of seven members with the stated numbers n = 4, q = 3, f = 1. These are sound, and two

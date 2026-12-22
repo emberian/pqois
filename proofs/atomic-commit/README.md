@@ -10,6 +10,8 @@ Build:
 
 | Theory | Content |
 |---|---|
+| `Outcomes`, `Tradeoff` | instances as deterministic machines, executions, the properties NT, V, AG, IT; Theorem 11 |
+| `View_Protocol` | the protocol with views of Theorem 12; agreement and validity |
 | `Instances` | rosters with their numbers, entries, certificates, digests, (F1) to (F4), (V1); executions in which the corrupt set of each epoch grows; Lemmas 1, 2, 20 |
 | `Fence` | true entries, timely certificates, steady instances; the walk and (V2); Proposition 22, its weakest form and the sufficient condition after it |
 | `Evidence` | two walks from one anchor; the judge; evidence across rosters for any pair of statements that leave records or are separated by a height |
@@ -34,5 +36,5 @@ Build:
 
 ## What is not modelled
 
-Relays, liveness and termination; the encoding of the dictionaries and of the tree of blocks (records are functions of the key, and a path is
-the fact it proves); owners' requests as such; sealed payloads; joint holding; the view protocol of Theorem 12.
+Relays, liveness and termination of the chain protocol; the encoding of the dictionaries and of the tree of blocks (records are functions of the key, and a path is
+the fact it proves); owners' requests as such; sealed payloads; joint holding.

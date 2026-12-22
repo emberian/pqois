@@ -4,6 +4,8 @@ session Atomic_Commit_Rosters = HOL +
   sessions
     "HOL-Library"
   theories
+    Tradeoff
+    View_Protocol
     Instances
     Fence
     Evidence

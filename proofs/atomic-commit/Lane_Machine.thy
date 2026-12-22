@@ -1,12 +1,10 @@
 (* The state machine of a lane (Table 1 and the exit): requests, guards, effects, statements.
    Every pair that the paper calls contradictory is contradictory from every inherited state. *)
 theory Lane_Machine
-  imports Evidence
+  imports Evidence Outcomes
 begin
 
 section \<open>Founding records, statements, requests, states\<close>
-
-datatype outcome = Com | Fail
 
 text \<open>The founding record. Hashes are collision-free, so a lane is its record. An instance has one anchor and one
   threshold rule, also if it is a participant and an arbiter.\<close>

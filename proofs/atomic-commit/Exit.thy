@@ -35,7 +35,7 @@ definition of_chain :: "'d \<Rightarrow> 'x \<Rightarrow> ('x, 'm, 'd, 'o, 'w) f
   "of_chain D I F K st \<longleftrightarrow> (\<exists>h r E c k. h < length (chain D) \<and> r \<in> set (requests (chain D ! h)) \<and> backed D I r F K E c k st)"
 
 lemma of_chain_on:
-  assumes "of_chain D I F K st" "safe_for F K" "I \<in> set (parts F)" "steady_in F I" "on_chain I (rule F I) D"
+  assumes "of_chain D I F K st" "anchored_for F K" "I \<in> set (parts F)" "steady_in F I" "on_chain I (rule F I) D"
   shows "\<exists>D' k. on_chain K (rule F K) D' \<and> mach.holds_at D' k (carries st)"
   using assms proposition_22b_accepted[OF assms(2) _ assms(4,5)] unfolding of_chain_def in_lane_def backed_def by blast
 
@@ -98,7 +98,7 @@ corollary theorem_25b_safe:
     \<or> (\<exists>K D D'. K \<in> set (parts F) - {I, J} \<and> on_chain I (rule F I) D \<and> on_chain J (rule F J) D'
         \<and> of_chain D I F K (Out F) \<and> of_chain D' J F K (In F Com))"
 proof -
-  have s: "steady_in F I" "steady_in F J" using I J unfolding safe_for_def S1_def by auto
+  have s: "steady_in F I" "steady_in F J" and a: "anchored_for F I" "anchored_for F J" using I J unfolding safe_for_iff by auto
   show ?thesis
     using s(1) I(2) s(2) J(2)
   proof (cases rule: theorem_25b)
@@ -106,7 +106,7 @@ proof -
   next
     case (itself D D' h')
     obtain D2 k where "on_chain J (rule F J) D2" "mach.holds_at D2 k (carries (Out F))"
-      using of_chain_on[OF itself(2) J(1) itself(5) s(1) itself(1)] by blast
+      using of_chain_on[OF itself(2) a(2) itself(5) s(1) itself(1)] by blast
     then have False using on_chain_contradictory[OF _ itself(3) out_in_contradictory _ itself(4)] by blast
     then show ?thesis ..
   next
@@ -115,20 +115,55 @@ proof -
     proof
       assume k: "K = I"
       obtain D2 j where "on_chain I (rule F I) D2" "mach.holds_at D2 j (carries (In F Com))"
-        using of_chain_on[OF another(4) _ another(8) s(2) another(3)] I(1) k by blast
+        using of_chain_on[OF another(4) _ another(8) s(2) another(3)] a(1) k by blast
       then show False using on_chain_contradictory[OF another(2) _ exited_in another(6)] by blast
     qed
     then show ?thesis using another by blast
   qed
 qed
 
+text \<open>The conviction in Theorem 25(b), whether one roster made the two statements or two did: every arbiter has a convicted roster, or some
+  third participant has one. Nothing is assumed about the arbiters or that participant.\<close>
+
+theorem theorem_25b_convicts:
+  assumes "safe_for F I" "applies F I Fail" "safe_for F J" "applies F J Com"
+  shows "(\<forall>R \<in> set (arbs F). roster_convicted R) \<or> (\<exists>K \<in> set (parts F) - {I, J}. roster_convicted K)"
+proof -
+  have s: "steady_in F I" using assms(1) unfolding safe_for_iff by blast
+  obtain D0 h0 where D0: "on_chain I (rule F I) D0" "mach.holds_at D0 h0 (carries (In F Fail)) \<or> mach.holds_at D0 h0 (carries (Exited F Fail))"
+    using appliesE[OF s assms(2)] .
+  have wf: "wf_founding F" using application_rests[OF D0] by metis
+  from theorem_25b_safe[OF assms] show ?thesis
+  proof (elim disjE exE conjE)
+    fix D h r D' h' r'
+    assume a: "on_chain I (rule F I) D" "h < length (chain D)" "r \<in> set (requests (chain D ! h))"
+        "on_chain J (rule F J) D'" "h' < length (chain D')" "r' \<in> set (requests (chain D' ! h'))"
+        "rests_on_final D I r F Fail" "rests_on_final D' J r' F Com"
+    have "roster_convicted R" if "R \<in> set (arbs F)" for R
+      using convicted_roster[OF lemma_24[OF wf that a(4-6,8) a(1-3,7)] says_contradictory] .
+    then show ?thesis by blast
+  next
+    fix K D D'
+    assume a: "K \<in> set (parts F) - {I, J}" "on_chain I (rule F I) D" "on_chain J (rule F J) D'"
+        "of_chain D I F K (Out F)" "of_chain D' J F K (In F Com)"
+    obtain h r E c k where b: "h < length (chain D)" "r \<in> set (requests (chain D ! h))" "backed D I r F K E c k (Out F)"
+      using a(4) unfolding of_chain_def by blast
+    obtain h' r' E' c' k' where b': "h' < length (chain D')" "r' \<in> set (requests (chain D' ! h'))" "backed D' J r' F K E' c' k' (In F Com)"
+      using a(5) unfolding of_chain_def by blast
+    have w: "wf_roster (roster (anchor F K))" "proper_rule (rule F K)" using wf a(1) unfolding wf_founding_def by auto
+    have "roster_convicted K"
+      using convicted_roster[OF participant_pairs_across_rosters(1)[OF w a(2) b a(3) b'] out_in_contradictory] .
+    then show ?thesis using a(1) by blast
+  qed
+qed
+
 lemma theorem_25a_ordered:
-  assumes arb: "R \<in> set (arbs F)" "safe_for F R"
-    and k: "card (set (parts F)) = 2 \<or> (\<forall>K \<in> set (parts F). safe_for F K)"
+  assumes arb: "R \<in> set (arbs F)" "anchored_for F R"
+    and k: "card (set (parts F)) = 2 \<or> (\<forall>K \<in> set (parts F). anchored_for F K)"
     and I: "safe_for F I" "applies F I Fail" and J: "safe_for F J" "applies F J Com"
   shows False
 proof -
-  have s: "steady_in F I" "steady_in F J" using I J unfolding safe_for_def S1_def by auto
+  have s: "steady_in F I" "steady_in F J" and a: "anchored_for F I" "anchored_for F J" using I J unfolding safe_for_iff by auto
   show False
     using s(1) I(2) s(2) J(2)
   proof (cases rule: theorem_25b)
@@ -139,18 +174,18 @@ proof -
   next
     case (itself D D' h')
     obtain D2 k where "on_chain J (rule F J) D2" "mach.holds_at D2 k (carries (Out F))"
-      using of_chain_on[OF itself(2) J(1) itself(5) s(1) itself(1)] by blast
+      using of_chain_on[OF itself(2) a(2) itself(5) s(1) itself(1)] by blast
     then show False using on_chain_contradictory[OF _ itself(3) out_in_contradictory _ itself(4)] by blast
   next
     case (another K D D' h)
-    have K: "safe_for F K"
+    have K: "anchored_for F K"
     proof (cases "K = I")
       case False
       have "I \<noteq> J" using theorem_3_one_outcome[OF s(1) I(2)] J(2) by blast
       then have "{I, J, K} \<subseteq> set (parts F)" "card {I, J, K} = 3" using another(1,7,8) False by auto
       then have "card (set (parts F)) \<noteq> 2" using card_mono[of "set (parts F)" "{I, J, K}"] by simp
       then show ?thesis using k another(1) by blast
-    qed (use I in simp)
+    qed (use a in simp)
     obtain D2 j where i: "on_chain K (rule F K) D2" "mach.holds_at D2 j (carries (In F Com))"
       using of_chain_on[OF another(4) K another(8) s(2) another(3)] by blast
     show False
@@ -166,12 +201,12 @@ proof -
   qed
 qed
 
-text \<open>Theorem 25(a): with one safe arbiter, and two participants or all participants safe, safe participants apply one outcome, also in a
+text \<open>Theorem 25(a): with one arbiter that has a true anchor and (S2), and two participants or the same for all participants, safe participants apply one outcome, also in a
   lane with the exit.\<close>
 
 theorem theorem_25a:
-  assumes "R \<in> set (arbs F)" "safe_for F R"
-    and "card (set (parts F)) = 2 \<or> (\<forall>K \<in> set (parts F). safe_for F K)"
+  assumes "R \<in> set (arbs F)" "anchored_for F R"
+    and "card (set (parts F)) = 2 \<or> (\<forall>K \<in> set (parts F). anchored_for F K)"
     and "safe_for F I" "applies F I oc" "safe_for F J" "applies F J oc'"
   shows "oc = oc'"
   using theorem_25a_ordered[OF assms(1-3)] assms(4-7) by (cases oc; cases oc') blast+
