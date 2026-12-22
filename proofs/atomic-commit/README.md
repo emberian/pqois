@@ -6,7 +6,7 @@ has the table that matches the statements of the paper with the theorems here.
 
 Build:
 
-    isabelle build -d . Atomic_Commit_Rosters
+    isabelle build -d . Atomic_Commit_Rosters Atomic_Commit_Confirmed
 
 | Theory | Content |
 |---|---|
@@ -28,6 +28,18 @@ Build:
 | `Sales` | Theorem 13(b) for lanes |
 | `Witness`, `Handoff_Witness` | a lane that commits, without and with hand-offs: every assumption of the locale `lanes` and of the lane theorems holds |
 
+The session `Atomic_Commit_Confirmed` (directory `confirmed`) has the same protocol with one more step: a participant certifies that it has verified all lock receipts, and the first
+arbiter commits on these confirmations. It builds on `Instances`, `Fence`, `Evidence` and `Thresholds` of the first session.
+
+| Theory | Content |
+|---|---|
+| `Confirm_Machine`, `Confirm_Rules` | the state machine with `Confirm`; contradictory pairs; the life of a confirmation; one object, stale records, refusals |
+| `Confirm_Agreement`, `Confirm_Sales` | Theorem 3, Corollary 4, Theorem 6, Lemma 24, Theorem 10(iii), Theorem 13(b) |
+| `Confirm_Exit`, `Confirm_Leave` | Theorem 25; Theorem 10(i); what one participant accepted can be shown to another |
+| `Confirm_Termination` | live instances; termination of a safe participant whatever the other participants do |
+| `Fork_Before_Confirm`, `Fork_After_Confirm`, `Fork_At_Arbiter` | the runs of `Commit_Blocked` and `Exit_Blocked` under these rules |
+| `All_Safe_Commit` | a run in which everybody is safe and both participants commit |
+
 ## What is modelled
 
 - A digest fixes a chain of blocks and a state (locale `machine`, assumption `collision_free`). An unsafe roster may sign any digest,
@@ -42,5 +54,5 @@ Build:
 
 ## What is not modelled
 
-Relays, liveness and termination of the chain protocol; the encoding inside the lane's machine (records are functions of the key, and a path is the fact it proves;
+Relays and time bounds of the chain protocol (`Confirm_Termination` has liveness without a clock); the encoding inside the lane's machine (records are functions of the key, and a path is the fact it proves;
 `Dictionaries` proves this of the encoding, and no theorem joins the two); owners' requests as such; sealed payloads; joint holding.

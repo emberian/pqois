@@ -8,6 +8,9 @@ corrupted at any time after they retire, strangers' records with any anchor, num
 claimed state. Several hold under less than the paper asks. No rule had to be changed for a proof. **Theorems 7 (termination) and 25(d) are false as stated** when an instance forks at a hand-off (defects 5 and 6: countermodels and repaired versions). Four other sentences needed repair or precision (below; the paper has the repairs since bce22f3), of which the
 first was a real gap for an implementer.
 
+**Both have since been repaired by a change of the rules, not of the promise.** A participant verifies the lock receipts before the arbiters decide and certifies `Confirmed`. Then Theorem 7 holds whatever the other participants do, and 25(d) whatever the arbiters do.
+`TERMINATION.md` has the rules, the alternatives and the changes that the paper needs. The table below is about the old rules (session `Atomic_Commit_Rosters`); the table after it is about the new ones.
+
 ## Statements
 
 "Stronger", "weaker" and "wider" compare with the paper.
@@ -61,6 +64,25 @@ first was a real gap for an implementer.
 | A sorted list of leaves is not enough (row K1) | countermodel | `sorted_list_fails`, `sorted_list_honest` | the paper's example; without overlapping leaves the list is right |
 | A position beyond the number of blocks proves nothing (row K5) | proved, with a countermodel to the rule without the check | `blocks_shown`, `position_must_be_checked`, `planted_block` | from the inherited length on, only the roster's own blocks can be shown |
 | Theorems 9, 13(a), (c), 15; Propositions 5, 8(a), 14, 16 to 19, 21, 26 | not reached | | `S2_needed` is the execution inside Proposition 21 |
+
+### Under the rules with confirmations
+
+Session `Atomic_Commit_Confirmed`, in `proofs/atomic-commit/confirmed/`. Theorems keep their names. Lemmas 1, 2, 20 and the fence do not mention the state machine and are used from the first session.
+
+| Paper | Status | Theorem | Remark |
+|---|---|---|---|
+| Lemma 24, the pairs of a participant | proved | `lemma_24`, `participant_pairs_across_rosters` | also for the self-contained proofs of a cooperative termination (`proven`, `cited_proven`) |
+| Theorem 3, Corollary 4 | proved, same hypotheses | `theorem_3_one_outcome`, `theorem_3_agreement`, `corollary_4` | |
+| Theorem 6 (validity) | proved, same hypotheses | `theorem_6_validity` | the receipts are those of `Confirm` |
+| **Theorem 7 (termination)** | **proved for all behaviours of the other participants** | `termination_whatever_others_do` | with the induction over the arbiters; eventual, the time bound is on paper. Hypotheses `live_for` and `fresh` are explained in `TERMINATION.md` |
+| Theorem 10 | proved, same hypotheses | `theorem_10_i`, `theorem_10_ii_one_object`, `theorem_10_ii_given_up`, `theorem_10_ii_signed`, `theorem_10_iii` | |
+| Proposition 8(b), refusals | proved | `proposition_8b_stale`, `refusal_invariant`, `refusal_kept_while_needed`, `refusal_dropped_early` | |
+| Theorem 13(b) | proved | `theorem_13b_lanes` | |
+| Theorem 25(a) | proved as stated | `theorem_25a` | for k ≥ 3 all participants safe for the lane; under the old rules a true anchor and (S2) were enough |
+| Theorem 25(b), (c) | proved | `theorem_25b`, `theorem_25b_safe`, `theorem_25b_convicts`, `theorem_6_validity` | |
+| **Theorem 25(d)**, the guards | **proved without any assumption on the arbiters** | `freeze_enabled`, `cooperative_termination_enabled` | |
+| The runs of defects 5 and 6 | Q's lock ends in each | `Fork_At_Arbiter`: `both_apply_commit`; `Fork_Before_Confirm`: `Q_applies_fail`; `Fork_After_Confirm`: `Q_applies_commit` | the last two meet all premises of the theorem on termination |
+| Everybody safe, both commit | execution | `All_Safe_Commit`: `everybody_safe`, `both_apply_commit` | |
 
 The assumptions can be met, all at once: `Handoff_Witness` is a lane of two participants and one arbiter that commits across a hand-off of the arbiter and one of a participant. One participant applies on a certificate of the arbiter's first roster, the other after it
 has recorded the hand-off, on a path. The retired roster of the arbiter is then corrupted and signs a fail that counts under F's anchor. Every instance is safe for the lane (`all_safe`), and both apply commit (`both_apply_commit`, `attacked`). `Witness` is the same without hand-offs.
@@ -146,7 +168,7 @@ R_1 accepted need not be acceptable to the participant.
 for the lane (`others_safe`). A later arbiter that has recorded the hand-off is blocked in the same way when it is asked to endorse. So one unsafe participant can lock the others' objects for ever, without the exit and with safe and live arbiters; the lock receipt and the hand-off receipt convict it.
 *Repair, proved for the last step* (`theorem_7_apply_enabled`): "the other participants may be dead. If the outcome is com, F's anchor is true and (S2) holds for each of them. For fail nothing is asked of them." Participants that keep their roster may be unsafe as the theorem says, since all verifiers then count their certificates under one entry.
 A3 of Section 2.3, the row "outside chain" of Table 2 ("the lane blocks if any of them is dead") and the remark in 8.1 that recalls "its promise that the other participants may be unsafe or dead" need the same condition. The count of Theorem 12 is not affected: its model has no rosters.
-We looked for a change of the rules that keeps the old promise and have none to propose: to accept the lock on the word of the arbiter gives up Theorem 6, and to accept it under a retired roster gives up Proposition 21(b).
+*Better repair, proved:* the change of the rules in `TERMINATION.md`, which keeps the old promise. To accept the lock on the word of the arbiter gives up Theorem 6, and to accept it under a retired roster gives up Proposition 21(b); to check it before the arbiters decide gives up neither.
 
 **Smaller points.**
 - Lemma 24 asks for the record under "every closing digest on the two walks". Those from the epoch of the earlier statement up to the one before the later statement suffice.
