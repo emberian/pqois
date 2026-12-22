@@ -23,15 +23,17 @@ Instances I₁, …, I_k, each a classical BFT set with its own roster, f_j and 
 
 Find a protocol, with a stated set of deciding instances, that gives:
 
-- **A1 Agreement.** No two instances apply different outcomes of T.
+- **A1 Agreement.** No two safe participants apply different outcomes of T, and none applies two. (Corrected 2026-12-22: what an unsafe instance "applied" has no meaning.)
 - **A2 Validity.** Commit is applied only if every participant locked its object for T.
 - **A3 Termination.** After GST, if the deciding instances are live, every live participant applies an outcome within the deadline plus a bounded delay.
 - **A4 Non-triviality.** If every participant locks before the deadline and nothing fails, the outcome is commit.
 - **A5 Containment.** If a set U of instances is unsafe:
   - (i) a safe participant applies at most one outcome;
-  - (ii) the parties who can lose anything are named in advance: those who accepted an object witnessed by an instance in U, or who chose an arbiter in U;
-  - (iii) what they can lose is bounded by what they put into T;
-  - (iv) every violation of A1 or A2 leaves evidence, checkable from descriptors alone, that convicts at least f_u + 1 members of some u ∈ U, and never an honest member.
+  - (ii) the parties who can lose anything are named in advance: those whose object, or whose promised object, is held by an instance in U, and everyone in T if all its arbiters are in U;
+  - (iii) what each can lose *in T* is bounded by what they put into T (corrected: there is no such bound across steps; an unsafe instance with b corrupt members can sell one object in up to ⌊(n − b)/(κ − b)⌋ steps while b < κ, and in any number from b = κ on);
+  - (iv) every violation of A1 leaves two contradictory receipts of some u ∈ U, checkable from descriptors alone. If they are of one roster they convict at least f_u + 1 of its members, and never an honest member. (Corrected: across a roster change this is open.)
+
+**Status, 2026-12-22.** `atomic-commit.md` and `../../papers/atomic-commit/` answer the sub-questions below with a protocol, proofs on paper and an exhaustive small model. A-i: one arbiter suffices, and the participants can be the arbiters. A-ii: a chain of m arbiters needs one safe and all live, and s ≥ 2(m − l) + 1 is the exact trade-off. A-iii: a double lock is prevented exactly when the object is held jointly by two instances of which one is safe. Still open: machine-checked proofs, evidence across rosters, and the run of A.5 item 4.
 
 Then three sub-questions:
 
@@ -68,17 +70,17 @@ Then three sub-questions:
 `[INFERRED throughout]`
 
 1. **One arbiter (the baseline).** As above. Agreement rests on R alone.
-2. **Arbiters in sequence (endorsement chains, without sampling).** The founding record names arbiters R₁, …, R_m in order. R₁ decides the outcome, including fail at the deadline. Each R_i (i > 1) orders an endorsement of exactly one outcome certificate of R_{i−1}, checked against R_{i−1}'s descriptor, and never endorses a second. The outcome is final when R_m's endorsement exists.
+2. **Arbiters in sequence (endorsement chains, without sampling).** The founding record names arbiters R₁, …, R_m in order. R₁ decides the outcome, including fail at the deadline. Each R_i (i > 1) endorses exactly one outcome, on receipts for it from *all* of R₁, …, R_{i−1}, and never endorses a second. The outcome is final when all m receipts agree, and each participant checks all m. (Corrected 2026-12-22: checking only the last arbiter lets R_m alone break agreement.)
    - Agreement: if any R_i is safe, it endorses one certificate, and every later arbiter can only endorse what it endorsed; earlier arbiters' equivocations stop at it. So two final outcomes need every R_i unsafe. This holds however badly the other arbiters fail, because an endorsement must carry its predecessor's certificate.
    - Cost: m decisions in sequence, and liveness needs every R_i live. Safety goes from "R safe" to "one of m safe"; liveness goes from "R live" to "all m live".
    - It is SpiralShard's endorsement with the group named by the parties, and it answers A-ii with a trade the parties choose.
 3. **The participants as the decider.** A composite quorum system: a quorum is q_j members of every participant instance. Alpos et al.'s rules say when it supports consensus. One Dovetail aggregate certifies such a composite quorum in one proof `[READ via aggregation.md §5.4]`. Costs: one agreement among the union of the participants' validators per transaction, which is the price B's base was meant to avoid; good for repeated dealings between the same instances.
 4. **A participant as the decider.** Two-phase commit with one participant instance as coordinator, which moves last and holds the timeout. Agreement rests on that instance.
-5. **Lock endorsement, for A-iii.** A participant's lock counts only with an endorsement by a second instance named in the object's rule policy (the asset's home, or its witnesses). A double lock then needs both unsafe. Without it, A-iii has containment only: an issuer-witnessed asset, a home's conservation rule, or the receiver's acceptance policy (participant-trust.md §5.2).
+5. **Joint holding, for A-iii.** (Corrected 2026-12-22: this item proposed that a second instance endorse each lock. That is not enough. The unsafe instance lets one step commit and then locks the object's next version for another buyer.) A second instance, fixed by the object's identifier, runs the object's state machine too, and every statement about the object counts only with a receipt from both. A double sale then needs both unsafe. Such an object cannot use the cooperative exit. Without it, A-iii has containment only: an issuer-witnessed asset, a home's conservation rule, or the receiver's acceptance policy (participant-trust.md §5.2).
 
 ### A.5 The first experiment
 
-**An exhaustive check of the composition over abstract instances, then one concrete run.** `[INFERRED design; nothing here has been run]`
+**An exhaustive check of the composition over abstract instances, then one concrete run.** `[Items 1 to 3 are done: atomic-commit.md §6. Item 4 is not.]`
 
 1. Model each instance as an abstract certifying log, the same abstraction as the consensus locales in the release paper: a safe instance certifies at most one statement per slot; an unsafe one may certify any set of statements; each certificate names a signer set, and two conflicting certificates name an intersection of at least f + 1 members of an unsafe instance.
 2. Model the protocols of A.4 items 1, 2 (m = 2) and 3 as transition systems over these logs, with a deadline and an adversary that controls the network before GST and every member of the unsafe instances.

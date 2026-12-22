@@ -28,3 +28,22 @@ def check(n, k1, k2, lost=0):
                     framed |= not hit <= byz
         out[b] = (fewest is not None, fewest, framed)
     return out
+
+
+def most(n, k, b):
+    """The most pairwise contradictory certificates one roster can issue with
+    b Byzantine members: every honest member signs for one of them at most.
+    None if there is no limit. Every way to divide the honest members among
+    the certificates is enumerated."""
+    if b >= k:
+        return None
+
+    def divide(left, slots):
+        if not slots:
+            yield ()
+            return
+        for x in range(left + 1):
+            for rest in divide(left - x, slots - 1):
+                yield (x,) + rest
+    return max((c for c in range(1, n - b + 1)
+                if any(min(d) + b >= k for d in divide(n - b, c))), default=0)

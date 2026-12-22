@@ -21,7 +21,7 @@
 1. **The unit is a classical BFT instance.** A roster of n members, n ≥ 3f + 2c + 1 (f Byzantine, c crashed on top), quorum q = n − f − c, running a Simplex- or Tendermint-family protocol. Every member is counted on every decision. An instance can be four friends, a venue's thirty operators or a hundred-member chain. Nothing below this level is probabilistic except the cryptography.
 2. **Every instance releases after deciding, and the release is proved.** A sealed item opens only once the instance's decision on it is final, by the rule PAPER proves in Isabelle for a Tendermint model and composes with the random-oracle release game into one bound. The two-layer round key (RK) lets the share ride on the precommit without the six-round exposure that sinks height-only keys.
 3. **Scale comes from composition, never from sampling.** Instances do not get bigger to serve more users; there get to be more of them. They connect through receipts, cuts and resolution lanes carried as signer-naming certificates: a list of signatures inside a small instance, one Dovetail aggregate over the quorums of many instances where certificates travel (AG §5). Every certificate still names every signer, so forensics survive.
-4. **Cross-instance steps go through one arbiter lane per step.** A step that touches several instances is an atomic commit: locks in each, one decision at an arbiter instance all parties accept, apply in each. Atomic when every instance involved is safe; what happens when one is not is open problem (a).
+4. **Cross-instance steps go through one arbiter lane per step.** A step that touches several instances is an atomic commit: locks in each, one decision at an arbiter instance all parties accept, apply in each. Atomic among the safe participants when the arbiter is safe, or one arbiter of a chain; what an unsafe instance can still do is in `atomic-commit.md` §3.5.
 5. **Sealing is a policy the sender writes.** Construction A encrypts to a monotone formula over authorities, which never coordinate. The authorities range from the sender's friends to a large instance's chain-owned pool of jointly generated ML-KEM keys, the widest authority on offer: 1,088 B to seal to it, 4.5 kB per validator to make one key at n = 100, 943 B at n = 2000, a 9-byte vote to open it (PK). A pool atom is one atom among others, not the system's key.
 6. **Tickets give non-inclusion privacy.** A sender seals to a ticket, not to a slot; a ticket that was not included is never opened, even after every member is corrupted (TK). The Ethereum mapping shows the same machinery serving a foreign chain's mempool (EF).
 7. **Markets are native and release only a function.** A venue instance clears sealed orders and releases the clearing price, nothing about volume or depth (FR). The venue is an instance, its freeze is a lane, its price certificate is a receipt.
@@ -140,7 +140,7 @@ Anyone holding an instance's descriptor can check its certificates. Nothing is s
 - A break of the proof system forges certificates for everything at once and frames honest validators; the defences (self-audit of every certificate naming you; penalties only on raw signatures or undenied aggregates) detect and do not prevent `[READ via AG §6.2, §8]`.
 - Dovetail does not support FIPS 204 context strings, so domain separation must move into the signed bytes `[READ via AG §1.1]`.
 
-**Costs.** Per cross-instance transaction, with lists for small instances and an aggregate per arbiter block: 3.1 kB for the arbiter to check when 100 receipts share a head at k = 2 participants of 31 members, 141 kB when none share; participants check 1.5–70 kB `[RAN via AG §5.4]`. Sharing a head matters more than the certificate format.
+**Costs.** Per cross-instance transaction, with lists for small instances and an aggregate per arbiter block: 3.1 kB for the arbiter to check when 100 receipts share a head at k = 2 participants of 31 members, 141 kB when none share; participants check 1.5–70 kB for R's receipt `[RAN via AG §5.4]`, and for commit the k − 1 other lock receipts as well. Sharing a head matters more than the certificate format.
 
 ### 2.4 Cross-instance atomic steps
 
@@ -148,13 +148,13 @@ Anyone holding an instance's descriptor can check its certificates. Nothing is s
 1. *Found*: the parties fix an arbiter instance R, a lane, outcomes {commit, fail}, a deadline in R's time, and the participant instances' descriptors. R certifies the founding record.
 2. *Lock*: each participant instance orders a lock on its object that fixes the successor under each outcome.
 3. *Resolve*: anyone relays the lock receipts to R; R orders commit, or fail at the deadline.
-4. *Apply*: each participant orders the outcome on presentation of R's receipt.
+4. *Apply*: each participant orders the outcome on presentation of R's receipt and, for commit, of every participant's lock receipt, which it checks itself. An unsafe R then cannot make anyone commit against a missing lock. (Corrected 2026-12-22, `atomic-commit.md` §3.2.)
 
-Release attaches directly: an item sealed to R's commit atom opens only if the step commits, and the fail branch's key is erased (A2's branch sealing) `[READ via PT §4.6]`. That is sealed delivery with proof of delivery for free.
+Release attaches directly: an item sealed to R's commit atom opens only if R commits, and the fail branch's key is erased (A2's branch sealing) `[READ via PT §4.6]`. An unsafe R can open it and certify fail, so the default is to seal to the paying instance's own statement that it applied commit (`atomic-commit.md` §2.6). That is sealed delivery with proof of delivery.
 
-**Proved.** Nothing. **Built.** minidregg's joint-decision files cover the participant side for domains inside one system `[READ via LIM §2]`; pqtr-sched's `Resolver` is the lane `[READ via A2]`.
+**Proved.** On paper, for one arbiter and for a chain: agreement with one safe arbiter, validity with none, termination with all live, and the exact trade-off between the two (`atomic-commit.md`, `../../papers/atomic-commit/`). Checked on an exhaustive small model. Nothing is machine-checked. **Built.** minidregg's joint-decision files cover the participant side for domains inside one system `[READ via LIM §2]`; pqtr-sched's `Resolver` is the lane `[READ via A2]`.
 
-**Open.** Everything about the case where an instance involved is unsafe, the arbiter-free variant, and a proof. This is open problem (a).
+**Open.** Machine-checked proofs, evidence across a roster change, and a run over real instances. What is left of open problem (a).
 
 ### 2.5 Sealing as participant-chosen policy
 
@@ -255,7 +255,7 @@ The gap: no published shuffle is at once post-quantum, linear in M·L, constant-
 | Release after decision | pqtr-sched, pqtr-tske, pqtr-mpc | Theorem 7 end to end for Tendermint with the ROM; Theorem 8 for key generation | composition of 7 with 8; Simplex instantiation; concrete KEM | one share per member per slot; 4.6 kB signed release at n = 100, 144 B packed vote |
 | Round-key layer | pqtr-tske, 13 tests | rule (b) at consensus level only | ROM lift; privacy of the hash-based sharing | 8.4 kB precommit and 3.3 MB of pads per 1,024 rounds at n = 100 |
 | Composition by aggregates | Dovetail measured on our certificate shapes | Dovetail's soundness (ROM, Module-SIS) | hand-offs; merging cuts; a proof-system break | 107 kB per aggregate; cut of 100 × 31 in 0.96 s |
-| Cross-instance atomic step | lane and joint-decision parts | none | unsafe instances; arbiter-free; proof | 2k + 1 receipts; 3–141 kB for the arbiter per transaction |
+| Cross-instance atomic step | lane and joint-decision parts | on paper; small model | machine-checked proof; evidence across rosters | 2k + 1 receipts; 3–141 kB for the arbiter per transaction |
 | Construction A policies | pqtr-sched, 26 tests | none | proof | 1,120 B per named member |
 | Packed pool | pqtr-mpc packed, 68 tests | none | 2f secrecy; release liveness under f wrong votes; audit | 4.5 kB per validator per key at n = 100, 943 B at 2000; 1,088 B to seal |
 | Tickets | pqtr-sched, EF prototype | none | anonymity layer around them | 192 B release per member for a prefix |

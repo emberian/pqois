@@ -51,6 +51,12 @@ class Config:
     unversioned: bool = False           # founding record omits the version
     output_only: frozenset = frozenset()  # instances that apply with no lock
     forget: bool = False                # an arbiter prunes its outcomes
+    refuse_old: bool = False            # an arbiter may stop answering for a
+                                        # lane whose deadline has passed
+    lock_by: bool = False               # a participant stops taking locks for
+                                        # a lane at a height of its own chain
+    lose_settled: bool = False          # in the exit, a participant does not
+                                        # remember which lanes it settled
     max_version: int = 1
 
     def safe(self, i):
@@ -67,7 +73,8 @@ class State:
     certs: frozenset
     parts: tuple
     arbs: tuple            # ((arbiter, lane), outcome) decided and remembered
-    expired: frozenset     # lanes whose deadline has passed
+    expired: frozenset     # lanes whose deadline has passed, and pairs
+                           # (participant, lane) past the last lock height
 
 
 def participants(cfg):
@@ -164,6 +171,7 @@ def steps(cfg, s):
                 gone = cfg.owned and any(o == C for _, o in hist)
                 if lock is None and right and ver < cfg.max_version \
                         and not refused and not gone \
+                        and (p, T) not in s.expired \
                         and p not in cfg.output_only:
                     go(f"{p} locks its object at v{ver} for {T}", cfg.a4,
                        [("lock", p, T, v0)], part=(p, (ver, T, False, hist)))
@@ -188,11 +196,24 @@ def steps(cfg, s):
                 if cfg.escape and lock == T and not frozen:
                     go(f"{p} freezes {T}", live, [("frozen", p, T)],
                        part=(p, (ver, lock, True, hist)))
-                if cfg.escape and cfg.refusal and lock != T and not hist:
+                settled = any(t == T for t, _ in hist)
+                if cfg.escape and cfg.refusal and lock != T and not refused \
+                        and (not settled or cfg.lose_settled):
                     # Its certificate reads as "frozen": T is over here.
                     asked = any(("frozen", q, T) in s.certs for q in l.parts)
                     go(f"{p} refuses {T}", live and asked, [("frozen", p, T)],
                        part=(p, (ver, lock, frozen, hist + ((T, "refused"),))))
+                if lock is None and ver == v0 and not refused and not gone \
+                        and p not in cfg.output_only \
+                        and final_ok(cfg, s.certs, l, F):
+                    add = [("applied", p, T, F)]
+                    if cfg.escape:
+                        add.append(("left", p, T))
+                    go(f"{p} applies fail for {T} without a lock", False, add,
+                       part=(p, (ver + 1, None, False, hist + ((T, F),))))
+                if cfg.lock_by and (p, T) not in s.expired:
+                    go(f"{p} passes the last height at which it locks for {T}",
+                       False, expire=(p, T))
                 if cfg.lock_timeout and lock == T:
                     go(f"{p} times out and unlocks {T}", False,
                        [("applied", p, T, F)],
@@ -263,6 +284,10 @@ def steps(cfg, s):
                 n = tuple((k, v) for k, v in s.arbs if k != (r, T))
                 out.append((f"{r} prunes its record of {T}",
                             State(s.certs, s.parts, n, s.expired), False))
+            if cfg.refuse_old and cfg.safe(r) and decided is None \
+                    and T in s.expired:
+                go(f"{r} stops answering for {T}", False,
+                   arb=((r, T), "closed"))
             # Release of the payload key sealed to this arbiter's commit.
             if cfg.seal in ("own", "final"):
                 if not cfg.safe(r):

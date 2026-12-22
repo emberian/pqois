@@ -1,5 +1,7 @@
 # Referee report: "Who Must Be Safe for an Atomic Step?" (draft v0.1.0)
 
+This report is about the first draft, commit dec3966. `OUTLINE-NOTES.md` maps its statement numbers to the current ones.
+
 22 December 2026. Read: `main.tex` at dec3966, then the design file, the notes and the model. Line numbers are lines of
 `main.tex`. Statement numbers are those of the PDF (one counter for all statements).
 
@@ -132,7 +134,8 @@ This is a sketch and uses tick inputs. Theorem 1 of Tas, Tse and Wang gives the 
 **Relation to known bounds.** Put F = m − l (arbiters that may be silent) and M = m − s (arbiters that may lie). Then
 s ≥ 2(m−l)+1 is exactly **m > 2F + M**.
 
-- Lamport, *Lower Bounds for Asynchronous Consensus* (note of 30 September 2002; journal version 2006),
+- Lamport, *Lower Bounds for Asynchronous Consensus* (note of 30 September 2002; the 2006 journal version covers
+  non-Byzantine failures only),
   Approximate Theorem 1: N > 2F + M, with M the failures under which safety holds and F those under which liveness
   holds, set independently. I read the 2002 note. It calls the results approximate and defers precise proofs.
 - UpRight (Clement et al., SOSP 2009) uses 2u + r + 1 nodes to order requests, with u failures for liveness and r

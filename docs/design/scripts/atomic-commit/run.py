@@ -1,10 +1,20 @@
-"""Run every configuration and write the results. Usage: python3 run.py"""
+"""Run every configuration and write the results.
+
+Usage: python3 -I run.py > run.out
+"""
 import sys
 import time
 from itertools import chain, combinations
+from pathlib import Path
 
+# Isolated mode leaves the script's own directory off the path.
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import cross
 import roster
 import signers
+import tradeoff
 from model import Config, Lane, explore
 
 
@@ -199,6 +209,16 @@ def main():
                  Config((two,), R1, no_receipts=True), {"A1", "A2"})
     good &= show("5g. The arbiter forgets a settled lane",
                  Config((two,), forget=True), {"A1", "FRAMED"})
+    good &= show("5h. The arbiter stops answering for an old lane",
+                 Config((two,), refuse_old=True), {"A3"})
+    good &= show("5i. As 5h, participants stop taking the lock at a height of "
+                 "their own chain",
+                 Config((two,), refuse_old=True, lock_by=True), {"A3"})
+    good &= show("5j. As 5i, the arbiter always answers",
+                 Config((two,), lock_by=True), ())
+    good &= show("5k. With the exit, participants forget which lanes they "
+                 "settled", Config((two,), escape="vector", lose_settled=True),
+                 {"A1", "FRAMED"})
 
     print("\n6. Replay across steps")
     good &= show("6a. Record omits object versions; the object locks again",
@@ -227,14 +247,34 @@ def main():
 
     print("\n8. A roster change of P1 or of the arbiter in the middle of a "
           "lane")
-    for rule, want in (("none", {"A1", "A2"}), ("track", {"A1", "A2", "A3"}),
-                       ("fence", set()), ("window", set())):
-        n, traces = roster.explore(rule)
+    print("   (a) a statement of epoch 1 stays acceptable under the closing "
+          "digest of epoch 1")
+    print("   (b) as (a), P1 may stop for good after its hand-off")
+    print("   (c) as (b), but a statement of epoch 1 must be certified again "
+          "by roster 2")
+    for tag, closing, stop in (("a", True, None), ("b", True, "P1"),
+                               ("c", False, "P1")):
+        for rule, want in (("none", {"A1", "A2"}),
+                           ("track", {"A1", "A2", "A3"}),
+                           ("fence", set() if closing else {"A3"}),
+                           ("window", set() if closing else {"A3"})):
+            n, traces = roster.explore(rule, closing, stop)
+            good &= set(traces) == want
+            print(f"   ({tag}) rule {rule}: {n} states; violated: "
+                  f"{', '.join(sorted(traces)) or 'none'}")
+            if tag == "b" or tag == "c" and rule != "fence":
+                continue
+            for name, tr in sorted(traces.items()):
+                print(f"   {name}:")
+                for i, step in enumerate(tr, 1):
+                    print(f"    {i}. {step}")
+    print("   Two hand-offs; members of roster 3 follow them from epoch 1")
+    for rule, want in (("next", {"TWO CHAINS"}), ("later", set())):
+        n, traces = roster.joiners(rule)
         good &= set(traces) == want
         print(f"   rule {rule}: {n} states; violated: "
               f"{', '.join(sorted(traces)) or 'none'}")
         for name, tr in sorted(traces.items()):
-            print(f"   {name}:")
             for i, step in enumerate(tr, 1):
                 print(f"    {i}. {step}")
 
@@ -255,6 +295,20 @@ def main():
     res = signers.check(4, 3, 3, lost=1)
     print(f"   n=4 k=3, one honest member restored an old record: honest "
           f"member convictable at b=1: {res[1][2]}")
+    print("   Most pairwise contradictory certificates, by Byzantine count b "
+          "(- for no limit):")
+    for n, k in ((4, 3), (5, 4), (7, 5), (8, 6), (10, 7)):
+        row = {b: signers.most(n, k, b) for b in range(2 * k - n, n + 1)}
+        good &= all(x == ((n - b) // (k - b) if b < k else None)
+                    for b, x in row.items())
+        print(f"   n={n} k={k}: " + ", ".join(
+            f"b={b}: {x or '-'}" for b, x in row.items()))
+
+    print("\n10. The second model")
+    good &= cross.report()
+
+    print("\n11. The liveness trade-off")
+    good &= tradeoff.report()
 
     print(f"\nall as predicted: {good}")
     print(f"{time.time() - t0:.0f} s", file=sys.stderr)
