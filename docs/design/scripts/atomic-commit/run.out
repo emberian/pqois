@@ -737,4 +737,21 @@
    m=3 l=2 beta=1 tau=1, stable by view 1, 6 orders of coordinators, target view 5 or 6: 2858356 states; all live accept in it in every run for 6 of 6 orders; stuck states 0
    m=3 l=2 beta=1 tau=2, stable by view 1, 6 orders of coordinators, target view 2: 460504 states; all live accept in it in every run for 0 of 6 orders; stuck states 0   (v * tau = 4 * beta)
 
+18. Termination when another participant forks at a handover
+   receipts, k=2, m=1: 27 assignments, 6484 states; mismatches 0
+   receipts, k=2, m=2: 33 assignments, 171595 states; mismatches 0
+   receipts, k=3, m=1: 33 assignments, 110533 states; mismatches 0
+   confirm, k=2, m=1: 27 assignments, 23808 states; mismatches 0
+   confirm, k=2, m=2: 33 assignments, 635572 states; mismatches 0
+   confirm, k=3, m=1: 33 assignments, 914919 states; mismatches 0
+   Prediction. Agreement fails iff every arbiter is unsafe and two participants are safe.
+     Termination of a live safe participant fails iff an arbiter is unsafe or dead or,
+     with the lock receipts checked at Apply, another participant is unsafe. Validity never fails.
+   confirm, later arbiters check the confirmations, P1 unsafe, m=2: 6500 states; violated: termination
+   the arbiters' word replaces the lock receipts, R1 unsafe: 950 states; violated: agreement, termination, validity
+   a conflicting lock receipt counts after a commit, P1 unsafe: 162 states; violated: none
+   the same, R1 unsafe, P1 safe, its retired set corrupted after all recorded the handover: 3200 states; violated: agreement, termination, validity
+   confirm in the same situation: 6750 states; violated: agreement, termination
+   a participant that sees the conflict gives up, P1 unsafe, k=3: 1212 states; violated: agreement
+
 all as predicted: True
