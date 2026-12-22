@@ -8,7 +8,15 @@ modelled as terms: two are equal only if they were made from the same parts.
 `linked`: leaves in the order of their keys, each with the next key. A leaf
 (a, b) with a < k < b shows that k is absent.
 `placed`: a binary tree in which the bits of the key say where its leaf is.
+
+`inherited`: one participant with one object, three lanes that name it (T and U
+on version 1, V on version 2), the exit, and every final certificate at hand.
+An honest roster starts from every state that an unsafe one may have left. Is a
+contradictory pair ever on its chain?
+`blocks`: the tree of the blocks, inherited with leaves planted beyond the
+stated number of blocks.
 """
+from collections import deque
 from itertools import combinations, product
 
 EMPTY, HERE = "empty", "here"
@@ -110,6 +118,104 @@ def refusals(strangers, rule):
     return 1, all(up(t, HERE, path(t))[-1] == root for t in range(strangers))
 
 
+OF = {"T": 1, "U": 1, "V": 2}
+
+
+def contradictory(said):
+    for t in OF:
+        ins = {o for k, u, o in said if k == "In" and u == t}
+        if len(ins) > 1 or ins and ("Out", t, "") in said:
+            return True
+        if ins and any(k == "Exited" and u == t for k, u, _ in said):
+            return True
+    return ("Locked", "T", "") in said and ("Locked", "U", "") in said
+
+
+def inherited(overwrite=True, always=True, exact=True):
+    """overwrite: an application writes its lane over whatever entry its
+    version has. always: a freeze that is no freeze of a lock records the
+    refusal, also if another operation is recorded for the version. exact: an
+    application needs the object at the version that the lane names; without
+    this check it adds one to the version it finds. Returns (inherited states,
+    states, a contradictory pair occurs, inherited states in which T has a
+    lock and nobody can order an application or an exit)."""
+    todo, seen = deque(), set()
+    for ver, lock, frozen, c1, c2, r1, r2 in product(
+            range(4), (None, "T", "U", "V"), (False, True),
+            (None, "T", "U", "other"), (None, "V", "other"),
+            (False, True), (False, True)):
+        refused = frozenset(t for t, r in (("T", r1), ("U", r2)) if r)
+        s = (ver, lock, frozen, (c1, c2), refused, True, frozenset())
+        seen.add(s)
+        todo.append(s)
+    first, bad, stuck = len(seen), False, 0
+
+    def consume(used, v, t):
+        if v not in (1, 2) or used[v - 1] and not overwrite:
+            return used
+        return used[:v - 1] + (t,) + used[v:]
+    while todo:
+        s = todo.popleft()
+        ver, lock, frozen, used, refused, low, said = s
+        if contradictory(said):
+            bad = True
+            continue
+        out = [(ver, lock, frozen, used, refused, False, said)]
+        ends = False
+        if lock is None and ver < 3:
+            out.append((ver + 1, None, False, consume(used, ver, "other"),
+                        refused, low, said))
+        for t, v in OF.items():
+            free = lock is None and ver == v and low and t not in refused
+            if free:
+                out.append((ver, t, False, used, refused, low,
+                            said | {("Locked", t, "")}))
+                out.append((v + 1, None, False, consume(used, v, t), refused,
+                            low, said | {("In", t, "fail")}))
+            if lock == t and (ver == v or not exact) \
+                    and (frozen or t not in refused):
+                for o in ("commit", "fail"):
+                    ends = True
+                    out.append((ver + 1, None, False, consume(used, v, t),
+                                refused, low, said | {
+                                    ("Exited" if frozen else "In", t, o)}))
+            if lock == t:
+                ends |= ver == v
+                out.append((ver, t, True, used, refused, low,
+                            said | {("Out", t, "")}))
+            elif used[v - 1] != t:
+                note = always or used[v - 1] is None
+                out.append((ver, lock, frozen, used,
+                            refused | {t} if note else refused, low,
+                            said | {("Out", t, "")}))
+        stuck += lock is not None and not ends and not said and low
+        for u in out:
+            if u not in seen:
+                seen.add(u)
+                todo.append(u)
+    return first, len(seen), bad, stuck
+
+
+def blocks(size=8, counted=True):
+    """An unsafe roster closes with a tree of blocks that states `start` of
+    them and holds "fail" at any later positions. An honest roster adds one
+    block after the other, the first with "commit". `counted`: a path to a
+    position that the digest does not count proves nothing. Returns (cases,
+    cases in which paths under one digest show both, after the start)."""
+    cases = wrong = 0
+    for start in range(size - 1):
+        later = range(start, size)
+        for planted in product((False, True), repeat=len(later)):
+            tree = {p: "fail" for p, x in zip(later, planted) if x}
+            for n in range(start + 1, size + 1):
+                tree[n - 1] = "commit" if n == start + 1 else "-"
+                shown = {tree.get(p) for p in range(start, size)
+                         if p < n or not counted}
+                cases += 1
+                wrong += {"commit", "fail"} <= shown
+    return cases, wrong
+
+
 def report():
     good = True
     for text, (cases, wrong), want in (
@@ -126,6 +232,25 @@ def report():
                     for n, x in sizes.items())
         print(f"   refusals of a stranger's lanes, kept as a {rule}: hashes "
               f"in the state { {n: x[0] for n, x in sizes.items()} }")
+    for text, kw, want in (
+            ("the rules", {}, False),
+            ("an application leaves an entry that is there",
+             {"overwrite": False}, True),
+            ("no refusal kept if another operation has the version",
+             {"always": False}, True),
+            ("an application at whatever version the object has",
+             {"exact": False}, True)):
+        first, states, bad, stuck = inherited(**kw)
+        good &= bad == want
+        print(f"   an object from every inherited state, {text}: {first} "
+              f"inherited, {states} states; a contradictory pair: {bad}"
+              + f"; locked for good in {stuck} of the inherited" * (not kw))
+    for counted in (False, True):
+        cases, wrong = blocks(counted=counted)
+        good &= bool(wrong) != counted
+        print(f"   blocks planted beyond the stated number, positions "
+              f"{'checked' if counted else 'not checked'} against it: {cases} "
+              f"digests, commit and fail both shown under {wrong}")
     return good
 
 

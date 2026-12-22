@@ -32,6 +32,11 @@ A third reader (`READER-3.md` there) added these. The paper has the proofs.
 20. **Two hand-offs of one epoch at different digests convict**, also if they name the same successor (§1.3).
 21. **A dictionary places each entry by its key alone.** Otherwise a root inherited from an unsafe roster can make honest members certify commit and fail (§1.2). Refusals and recorded hand-offs go into dictionaries too.
 22. Only the owner that F names may freeze (§2.5). Reuse of a version of a jointly held object needs both holders safe (§3.5). If two outcomes were prepared in the highest view reported, either may be proposed (§3.6).
+23. **An entry contains the numbers of its roster** (size, quorum, fault bound), and a successor is kept per entry *and rule*. Otherwise a stranger's lane that names the arbiter's true epoch, members and closing digest with a quorum of one lets a single Byzantine member put a false roster in the arbiter's place, with every instance safe (§1.4).
+24. **A verifier records a successor only if its numbers are sound**, 2q − n ≥ f + 1. An unsafe roster can otherwise name four members with quorum two, and two contradictory receipts convict nobody (§1.3, §1.4).
+25. ***Safe* across epochs has two parts** (§4.3): every roster is safe while it serves, and no roster is corrupted while the lane may still act on its certificates. The second alone says nothing about a participant after its lock.
+26. **A digest of an epoch adds at least one block to the closing digest it carries**, and a path to a position beyond the length of a chain proves nothing (§1.3).
+27. **Evidence across rosters** (§1.3): the closing digests and the record of the lane under them convict some roster without executing anything, if the old states can be opened. The earlier text blamed the later roster, which may be innocent.
 
 **Tags.** `[READ x]`: read in this lane, at the place named; §9 says how much of each source. `[READ via X]`: another file says so and I did not open the source. `[RAN n]`: section n of `scripts/atomic-commit/run.out`. `[MEMORY]`: recall, unchecked. `[INFERRED]`: my reasoning.
 
@@ -64,7 +69,7 @@ One canonical record F, hashed to **T = H(F)**. T names the lane, and every mess
 
 | Field | Content |
 |---|---|
-| participants, j = 1…k | instance id; anchor (an entry: epoch, roster, closing digest of the epoch before); threshold rule κ_j(·); object id x_j; **object version v_j**; last height a_j of I_j at which this record may still lock; effect on commit. On fail the owner stays the owner |
+| participants, j = 1…k | instance id; anchor (an entry: epoch, roster with its size, quorum and fault bound, closing digest of the epoch before); threshold rule κ_j(·); object id x_j; **object version v_j**; last height a_j of I_j at which this record may still lock; effect on commit. On fail the owner stays the owner |
 | arbiters, i = 1…m, in order | instance id; anchor; threshold rule κ_i(·) |
 | deadline d | a height of the first arbiter R₁ |
 | payloads | per payload: hash of the ciphertext, custodian, sealing policy (§2.6) |
@@ -72,7 +77,7 @@ One canonical record F, hashed to **T = H(F)**. T names the lane, and every mess
 | owners' authorisations | signatures over all of the above |
 
 Rules for a valid record:
-- A threshold rule gives κ(e) for the roster of each epoch from its size and quorum, with q(e) ≤ κ(e) ≤ n(e); the hand-off names both. A fixed number fails when rosters change size: at κ = 21, a roster that grew from 31 to 100 with 21 corrupt members, well within its f = 33, certifies both outcomes, and one that shrank below 21 certifies nothing `[RAN 13]`. κ, n and f below are those of the epoch in question.
+- A threshold rule gives κ(e) for the roster of each epoch from its size and quorum, with q(e) ≤ κ(e) ≤ n(e); the hand-off names both and the fault bound f(e). The numbers are sound if q ≤ n and 2q − n ≥ f + 1; F's anchors must have sound ones. A fixed number fails when rosters change size: at κ = 21, a roster that grew from 31 to 100 with 21 corrupt members, well within its f = 33, certifies both outcomes, and one that shrank below 21 certifies nothing `[RAN 13]`. κ, n and f below are those of the epoch in question.
 - An instance that is both participant and arbiter has one anchor and one rule: safe at κ as a participant does not imply safe at a lower κ′ as an arbiter.
 - Participants are distinct instances, and so are arbiters. Several objects at one instance are one entry with one lock.
 - Every instance the step touches is a participant with an object to lock, including one that only creates an output (§4.1).
@@ -93,9 +98,13 @@ It must also never stop answering. Anyone may submit a signed record at any time
 
 A later arbiter has no height at which its record is final. It keeps one outcome per lane as long as the lane can be asked about.
 
-Anyone can add to these records by founding lanes, so they must not grow in the state. Each kind (committed lanes by deadline, endorsed outcomes by lane, consumed versions by object, refusals by lane, recorded hand-offs by the entry they follow) is an authenticated dictionary. The instance stores the root; a request brings the path that shows an entry present or absent. The entries are on the chain, and someone has to serve them.
+Anyone can add to these records by founding lanes, so they must not grow in the state. Each kind (committed lanes by deadline, endorsed outcomes by lane, consumed versions by object, refusals by lane, recorded hand-offs by the entry they follow and the threshold rule) is an authenticated dictionary. The instance stores the root; a request brings the path that shows an entry present or absent. The entries are on the chain, and someone has to serve them.
 
 The key alone must determine where an entry is, as in a sparse Merkle tree. A roster inherits its roots, and an unsafe predecessor may have built anything under them. In a sorted list of linked leaves it can plant two that overlap; an honest successor inserts a lane by splitting one, the other still shows the lane absent, and the honest members certify commit and later fail `[RAN 14]`.
+
+Three details keep a participant's honest members out of trouble when the inherited state contradicts itself `[RAN 14]`: an application checks that the object is at version v_j; it overwrites whatever entry the version has; and a refusal is recorded even if another operation is recorded for the version. The tree of blocks is inherited too: a leaf planted beyond the stated number of blocks proves nothing, and every reader of a path compares the position with that number `[RAN 14]`.
+
+None of this makes the instance answer. An unsafe roster can leave a root that nobody can open at T, or a lock at the wrong version, and then the lane waits although the present roster is honest.
 
 ### 1.3 What a certificate proves, and whom two of them convict
 
@@ -113,14 +122,16 @@ A **receipt** is a statement leaf, its path to a chain digest, and κ RATIFY sig
 - Signer by signer, for n = 4, 6 and 7: a contradictory pair exists exactly when at least k + k′ − n members are Byzantine, and no honest member is ever in the intersection `[RAN 9]`.
 - It needs durable ratify records. One honest member restored from an old backup can be convicted `[RAN 9]`.
 - **Receipts with f + 1 signatures are not enough.** They prove that some honest member signed, if the instance is safe. If it is not, two of them need not share a signer and convict nobody `[RAN 9]`. Herlihy–Liskov–Shrira accept f + 1 `[READ HLS §6.5]`; that is sound for their use and gives no accountability.
-- Across epochs the judge does need headers. Either the first digest is not under the epoch's closing digest, and the old roster is convicted, or it is, and the new roster's signers ratified a state contradicting the one they inherited.
+- Two certificates of one roster in one epoch also convict if neither digest extends the other, or if one goes on after the other's hand-off `[RAN 13]`. A digest must add a block to H, or an honest member that signed H itself could be convicted by a hand-off planted in H's last block.
+- With k, k′ ≥ q the count is f + 1 only for sound numbers (§1.1).
+- **Across rosters** the judge compares closing digests and the record of T under them, and executes nothing `[RAN 16]`. If the first statement is not under its epoch's closing digest, that roster forked. If it is, and the record it wrote is missing under some later closing digest before the second statement, the first roster whose closing digest lacks it is convicted. If the record is there throughout, the roster of the second statement is. A commit at a height of d or more, or a fail below d, convicts by itself. The proof is the paper's lemma on evidence across rosters. It needs somebody to open the old states at T; an unsafe roster can prevent that.
 
 ### 1.4 What a verifier checks on a foreign receipt
 
-1. The instance id is the one in F, and the epoch is reached from F's own anchor by hand-off certificates, each signed by the outgoing roster. The verifier stores each hand-off as the successor of the entry (epoch, roster, closing digest) that it follows, and walks from F's anchor along these. A hand-off recorded in another lane helps only if it is on that walk. Starting from the newest record of any lane, or matching the anchor by epoch number, lets a stranger's lane with a false anchor put a false roster in the arbiter's place `[RAN 13]`.
+1. The instance id is the one in F, and the epoch is reached from F's own anchor by hand-off certificates, each signed by the outgoing roster. The verifier stores each hand-off as the successor of the entry (epoch, roster with its numbers, closing digest) that it follows, under the threshold rule by which it was counted, and only if the new roster's numbers are sound. It walks from F's anchor along these. A hand-off recorded in another lane helps only if it is on that walk. Starting from the newest record of any lane, or matching the anchor by epoch number, or leaving the numbers out of the entry, lets a stranger's lane with a false anchor put a false roster in the arbiter's place `[RAN 13, 15]`.
 2. Every signer is in that epoch's roster, with no duplicates, there are at least κ(e) of them, and the message carries the closing digest of the entry.
 3. A statement made in the epoch of the newest entry on the walk needs a certificate of that epoch. One made in an earlier epoch of the walk needs a path to the closing digest of that epoch, and no signature beyond the recorded hand-off. So a lock or an outcome certified before a hand-off stays usable, also if its instance has died since `[RAN 8, (b) and (c)]`.
-4. The path is correct and the leaf names T, the object and the version.
+4. The path is correct, its position is within the length that the digest states, and the leaf names T, the object and the version.
 5. The bytes signed include the domain tag, the instance id, the epoch, the height and the closing digest of the epoch before.
 
 §4.3 gives the freshness rule that goes with step 3.
@@ -341,7 +352,7 @@ Any one of these closes it:
 2. **A window.** Each side accepts receipts only while its anchor is younger than a stated period, and rosters stay accountable for that long after retiring. For lock receipts this is automatic if the period exceeds W, since the arbiter takes them only before d. A participant still waiting after the window must fetch a fresh anchor from a source it trusts.
 3. **Erasure.** Honest retiring members destroy their ratify keys. It cannot be audited.
 
-So *safe*, in every theorem above, covers each epoch's roster for as long as someone in the lane may still accept its receipts. The recommendation is 3 together with 2.
+So *safe*, in every theorem above, means two things for an instance that changes rosters: each roster is safe while it serves, and it stays safe for as long as someone in the lane may still act on its certificates. The first is needed for a participant: after its lock nobody in the lane looks at its certificates, and a corrupt next roster could apply either outcome `[RAN 15]`. The recommendation is 3 together with 2.
 
 The same argument applies to a participant's old roster forging a lock receipt. The harmed parties are those who anchored F in that epoch, so parties should anchor at the newest one.
 
@@ -370,7 +381,7 @@ I found no prior protocol that combines a chain of deciders, participants checki
 
 ## 6. The model
 
-`scripts/atomic-commit/`: `model.py` (protocol, exit, sealing, removed rules), `roster.py` (a roster change in mid-lane, and members who join after two), `signers.py` (Lemma 1 member by member, and how many contradictory receipts one roster can issue), `cross.py` (a second formulation of the protocol, with heights and joint holding of every statement), `tradeoff.py` (the proof of the liveness trade-off run on random protocols, and agreement of the protocol that meets the bound), `views.py` (termination of that protocol: one view with every schedule, and whole runs by sampling), `follow.py` (false anchors, rosters that change size, and whom a judge convicts across a hand-off), `dictionary.py` (dictionaries under an inherited root), `run.py`, `run.out`. Run `python3 -I run.py`; it takes a few minutes on a laptop.
+`scripts/atomic-commit/`: `model.py` (protocol, exit, sealing, removed rules), `roster.py` (a roster change in mid-lane, and members who join after two), `signers.py` (Lemma 1 member by member, and how many contradictory receipts one roster can issue), `cross.py` (a second formulation of the protocol, with heights and joint holding of every statement), `tradeoff.py` (the proof of the liveness trade-off run on random protocols, and agreement of the protocol that meets the bound), `views.py` (termination of that protocol: one view with every schedule, and whole runs by sampling), `follow.py` (false anchors, rosters that change size, and whom a judge convicts across a hand-off), `dictionary.py` (dictionaries, an object and the tree of blocks in an inherited state), `combined.py` (false anchors, late corruption, late joiners and second hand-offs in one enumeration), `evidence.py` (the judge across rosters), `whole.py` (whole runs of the view protocol for two live arbiters), `run.py`, `run.out`. Run `python3 -I run.py`; it takes up to half an hour on a laptop.
 
 **Abstraction.** Each instance is one certifying log. A safe one emits only what its rules allow; an unsafe one emits any statement of its own at any time. Every certificate stays in a pool from which anyone may be shown anything, at any time or never. That covers loss, delay, reordering and replay. The deadline passes when the scheduler says so. Dead instances may stop at any point.
 

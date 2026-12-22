@@ -11,13 +11,16 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import combined
 import cross
 import dictionary
+import evidence
 import follow
 import roster
 import signers
 import tradeoff
 import views
+import whole
 from model import Config, Lane, explore
 
 
@@ -327,6 +330,16 @@ def main():
 
     print("\n14. Dictionaries under an inherited root")
     good &= dictionary.report()
+
+    print("\n15. False anchors, late corruption, late joiners and second "
+          "hand-offs together")
+    good &= combined.report()
+
+    print("\n16. Evidence when two rosters certified the two outcomes")
+    good &= evidence.report()
+
+    print("\n17. Whole runs of the view protocol, every schedule")
+    good &= whole.report()
 
     print(f"\nall as predicted: {good}")
     print(f"{time.time() - t0:.0f} s", file=sys.stderr)

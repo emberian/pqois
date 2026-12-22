@@ -20,13 +20,14 @@ if they are enough.
 Part 2, `judge`. Whom do two receipts of an honest roster convict, when the
 roster before it was unsafe and closed with any chain it liked?
 
-Part 3, `closings`. An unsafe roster hands off twice to the same successor.
+Part 3, `closings`. Two forked or closing digests of one roster, with honest
+members that sign whatever their rules allow, in any order.
 
 Part 4, `members`. Hand-offs member by member under random schedules.
 """
 import random
 from collections import deque
-from itertools import combinations, product
+from itertools import combinations, combinations_with_replacement, product
 
 from roster import search
 
@@ -191,30 +192,66 @@ def judge(length=3):
     return cases, wrong
 
 
-def closings(n):
-    """Roster 1, n members, at quorum k: every number b of Byzantine members
-    and every pair of signer sets for two different closing digests, one over
-    commit and one over nothing, that name the same roster 2. Roster 2 is
-    honest, joined on the second and certifies fail. One participant accepts
-    commit, the other fail. Returns (pairs, fewest convicted by the two
-    closings, an honest member convicted, receipts of one roster for
-    contradictory statements)."""
-    k, pairs, few, framed = quorum(n), 0, n, False
+def orders(proper=True, record=True, closed=True):
+    """What one honest member of epoch 1 can have signed. The digest before is
+    ("Y",), whose last block holds a planted hand-off of this epoch. A digest
+    adds blocks to it: "c" a commit, "-" nothing, "X" the hand-off. The member
+    is offered digests in any order. It signs one if it extends the last one
+    signed (`record`), if no block follows a hand-off (`closed`), and if it
+    adds a block to the one before (`proper`). Returns the sets that cannot
+    grow."""
+    before = ("Y",)
+    digests = [before] + [before + t for r in (1, 2)
+                          for t in product("c-X", repeat=r)]
+    ends, todo, seen = set(), [(before, frozenset())], set()
+    while todo:
+        last, signed = todo.pop()
+        if (last, signed) in seen:
+            continue
+        seen.add((last, signed))
+        more = [d for d in digests if d not in signed
+                and (d[:len(last)] == last or not record)
+                and ("X" not in d[1:-1] or not closed)
+                and (d != before or not proper)]
+        if not more:
+            ends.add(signed)
+        todo += [(d, signed | {d}) for d in more]
+    return sorted(ends, key=sorted)
+
+
+def closings(n, **rules):
+    """Two certificates of one roster of n at quorum k, of which a judge says
+    that they convict: for digests that are not on one chain, or one ends with
+    the hand-off and the other extends it. Every number b of Byzantine
+    members, who sign everything, every choice of what each honest one has
+    signed, every pair of signer sets. Returns (pairs, fewest convicted, pairs
+    that convict an honest member)."""
+    k, pairs, few, framed = quorum(n), 0, n, 0
+
+    def ended(d):
+        return d[-1] in "XY"
+
+    def convicting(x, y):
+        x, y = sorted((x, y), key=len)
+        return x != y and (y[:len(x)] != x or ended(x))
+    choices = orders(**rules)
+    digests = sorted(set().union(*choices))
+    tests = [t for t in combinations(digests, 2) if convicting(*t)]
     for b in range(n + 1):
-        for x in product((0, 1), repeat=n - b):
-            one = set(range(b)) | {b + i for i, s in enumerate(x) if s == 0}
-            two = set(range(b)) | {b + i for i, s in enumerate(x) if s == 1}
-            for a in combinations(sorted(one), k):
-                for c in combinations(sorted(two), k):
-                    both = set(a) & set(c)
-                    pairs += 1
-                    few = min(few, len(both))
-                    framed |= any(i >= b for i in both)
-    # Statements by the roster that made them: commit by 1, fail by 2, and
-    # the hand-offs, which are equal as statements.
-    made = {(1, C), (2, F), (1, "hand-off to roster 2")}
-    same = sum((e, C) in made and (e, F) in made for e in (1, 2))
-    return pairs, few, framed, same
+        for honest in combinations_with_replacement(choices, n - b):
+            for x, y in tests:
+                one, two = (list(range(b)) + [b + i for i, h in
+                                              enumerate(honest) if d in h]
+                            for d in (x, y))
+                if min(len(one), len(two)) < k:
+                    continue
+                for a in combinations(one, k):
+                    for c in combinations(two, k):
+                        both = set(a) & set(c)
+                        pairs += 1
+                        few = min(few, len(both))
+                        framed += any(i >= b for i in both)
+    return pairs, few, framed
 
 
 def members(seed, sizes, threshold, bind=True, agree=False, steps=700):
@@ -365,13 +402,18 @@ def report(runs=6000):
     for way, n in wrong.items():
         good &= (n == 0) == way.startswith("the digest")
         print(f"     {way}: {n} of {cases}")
-    for n in (4, 5, 7):
-        pairs, few, framed, same = closings(n)
-        good &= few >= f_of(n) + 1 and not framed and not same
-        print(f"   n={n}: two closings of one epoch, same successor: {pairs} "
-              f"pairs of signer sets, convict at least {few}, an honest "
-              f"member {framed}; contradictory statements of one roster: "
-              f"{same}")
+    for n in (4, 5):
+        for text, rules in (
+                ("the rules", {}),
+                ("a digest that adds no block may be signed",
+                 {"proper": False}),
+                ("no record of the last digest", {"record": False}),
+                ("a chain may go on after its hand-off", {"closed": False})):
+            pairs, few, framed = closings(n, **rules)
+            good &= few >= f_of(n) + 1 and bool(framed) == bool(rules)
+            print(f"   n={n}, two certificates off one chain or past a "
+                  f"hand-off, {text}: {pairs} pairs of signer sets, convict "
+                  f"at least {few}, an honest member in {framed}")
     print(f"   Member by member, {runs} random schedules each")
     for text, sizes, k, kw, want in (
             ("rosters of 4", (4,) * 4, ruled((4,) * 4), {}, False),

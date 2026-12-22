@@ -656,9 +656,14 @@
      a hand-off that somebody supplies: 164 of 273
      heights are labels: 164 of 273
      the digest in the certificates: 0 of 273
-   n=4: two closings of one epoch, same successor: 26 pairs of signer sets, convict at least 2, an honest member False; contradictory statements of one roster: 0
-   n=5: two closings of one epoch, same successor: 37 pairs of signer sets, convict at least 3, an honest member False; contradictory statements of one roster: 0
-   n=7: two closings of one epoch, same successor: 849 pairs of signer sets, convict at least 3, an honest member False; contradictory statements of one roster: 0
+   n=4, two certificates off one chain or past a hand-off, the rules: 1359 pairs of signer sets, convict at least 2, an honest member in 0
+   n=4, two certificates off one chain or past a hand-off, a digest that adds no block may be signed: 13068 pairs of signer sets, convict at least 2, an honest member in 9228
+   n=4, two certificates off one chain or past a hand-off, no record of the last digest: 2400 pairs of signer sets, convict at least 2, an honest member in 1650
+   n=4, two certificates off one chain or past a hand-off, a chain may go on after its hand-off: 3543 pairs of signer sets, convict at least 2, an honest member in 402
+   n=5, two certificates off one chain or past a hand-off, the rules: 1751 pairs of signer sets, convict at least 3, an honest member in 0
+   n=5, two certificates off one chain or past a hand-off, a digest that adds no block may be signed: 24141 pairs of signer sets, convict at least 3, an honest member in 19551
+   n=5, two certificates off one chain or past a hand-off, no record of the last digest: 4500 pairs of signer sets, convict at least 3, an honest member in 3420
+   n=5, two certificates off one chain or past a hand-off, a chain may go on after its hand-off: 4647 pairs of signer sets, convict at least 3, an honest member in 699
    Member by member, 6000 random schedules each
      rosters of 4: two chains in 0; honest member convicted in 0; a verifier at epoch 3 or later in 5813; a joining member misled in 209
      the same, closing digest not checked: two chains in 41; honest member convicted in 0; a verifier at epoch 3 or later in 5816; a joining member misled in 349
@@ -670,5 +675,62 @@
    the key gives the place, any planted tree of depth 3: 24240 insertions, the key is shown absent afterwards in 0
    refusals of a stranger's lanes, kept as a table: hashes in the state {10: 10, 100: 100, 1000: 1000}
    refusals of a stranger's lanes, kept as a root: hashes in the state {10: 1, 100: 1, 1000: 1}
+   an object from every inherited state, the rules: 1536 inherited, 14264 states; a contradictory pair: False; locked for good in 864 of the inherited
+   an object from every inherited state, an application leaves an entry that is there: 1536 inherited, 28552 states; a contradictory pair: True
+   an object from every inherited state, no refusal kept if another operation has the version: 1536 inherited, 20033 states; a contradictory pair: True
+   an object from every inherited state, an application at whatever version the object has: 1536 inherited, 30510 states; a contradictory pair: True
+   blocks planted beyond the stated number, positions not checked against it: 3584 digests, commit and fail both shown under 2582
+   blocks planted beyond the stated number, positions checked against it: 3584 digests, commit and fail both shown under 0
+
+15. False anchors, late corruption, late joiners and second hand-offs together
+   X = R, anchor at epoch 1, the rules: 2010 states; violated: none
+   X = R, anchor at epoch 2, the rules: 746 states; violated: none
+   X = P1, anchor at epoch 1, the rules: 2081 states; violated: none
+   X = P1, anchor at epoch 2, the rules: 852 states; violated: none
+   X = P1, the arbiter unsafe, validity only: 4735 states; violated: none
+   X = R, entries without the numbers of the roster: 394590 states; violated: A1
+   A1:
+    1. P1 records (2, 'Z', 'x', 'q') after (1, 'N1', 'h0', 'q'), in a stranger's lane whose anchor has a false quorum
+    2. P2 records (2, 'Z', 'x', 'q') after (1, 'N1', 'h0', 'q'), in a stranger's lane whose anchor has a false quorum
+    3. P1 locks
+    4. P1 applies fail
+    5. P2 locks
+    6. P2 applies commit
+   X = P1, entries without the numbers of the roster: 221169 states; violated: A2
+   A2:
+    1. P2 records (2, 'Z', 'x', 'q') after (1, 'N1', 'h0', 'q'), in a stranger's lane whose anchor has a false quorum
+    2. R records (2, 'Z', 'x', 'q') after (1, 'N1', 'h0', 'q'), in a stranger's lane whose anchor has a false quorum
+    3. P2 locks
+    4. R decides commit
+    5. P2 applies commit
+   X = R, retired rosters corrupted at any time: 252041 states; violated: A1
+   X = R, closing digest not checked: 2456 states; violated: A1
+   X = P1, its second roster unsafe while it serves, nobody in the lane counts under it: 4115 states; violated: A1, A2
+   A1:
+    1. P1 hands off epoch 1
+    2. the unsafe serving roster of P1 applies commit
+    3. P2 locks
+    4. R decides fail
+    5. P2 applies fail
+   A2:
+    1. P1 hands off epoch 1
+    2. the unsafe serving roster of P1 applies commit
+
+16. Evidence when two rosters certified the two outcomes
+   Commit and fail of one lane, three rosters, each honest or unsafe: 30623445 pairs of receipts;
+   somebody convicted in each, an honest roster in 0. An honest roster certified fail after an
+   inherited chain with commit in 14318
+   Numbers of a roster, up to 13 members: two quorums can share f or fewer in 567 of 819 choices;
+   with 2q - n > f required, in 0 of 252
+
+17. Whole runs of the view protocol, every schedule
+   m=2 l=2 beta=1 tau=5, stable by view 1, 1 orders of coordinators, target view 2: 3404 states; all live accept in it in every run for 1 of 1 orders; stuck states 0
+   m=2 l=2 beta=1 tau=2, stable by view 2, 1 orders of coordinators, target view 3: 14436 states; all live accept in it in every run for 1 of 1 orders; stuck states 0
+   m=2 l=2 beta=1 tau=1, stable by view 2, 1 orders of coordinators, target view 5: 8440 states; all live accept in it in every run for 1 of 1 orders; stuck states 0
+   m=2 l=2 beta=2 tau=5, stable by view 1, 1 orders of coordinators, target view 2: 16149 states; all live accept in it in every run for 1 of 1 orders; stuck states 0
+   m=3 l=2 beta=1 tau=5, stable by view 1, 6 orders of coordinators, target view 2 or 3: 948708 states; all live accept in it in every run for 6 of 6 orders; stuck states 0
+   m=3 l=2 beta=1 tau=2, stable by view 2, 6 orders of coordinators, target view 3 or 4: 4751176 states; all live accept in it in every run for 6 of 6 orders; stuck states 0
+   m=3 l=2 beta=1 tau=1, stable by view 1, 6 orders of coordinators, target view 5 or 6: 2858356 states; all live accept in it in every run for 6 of 6 orders; stuck states 0
+   m=3 l=2 beta=1 tau=2, stable by view 1, 6 orders of coordinators, target view 2: 460504 states; all live accept in it in every run for 0 of 6 orders; stuck states 0   (v * tau = 4 * beta)
 
 all as predicted: True
