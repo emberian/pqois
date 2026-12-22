@@ -1,0 +1,196 @@
+\section{Secondary material}\label{app:secondary}
+
+\subsection{One object, several lanes}\label{app:double}
+
+Theorem~\ref{thm:contain} bounds what an owner loses in one lane. It does not bound the damage that an unsafe instance can do.
+
+\begin{thm}[one object, several lanes]\label{thm:double}
+Let lanes $T_1, \dots, T_N$ name the same object $x$ of an instance $I$ at the same version $v$, and let no other instance belong to two of them.
+\begin{enumerate}[label=(\alph*),leftmargin=2.1em]
+\item Let $I$ have $b \ge \kappa$ corrupt members, where $\kappa$ is its threshold in every lane. Take a commit protocol in the model of Appendix~\ref{app:price} that satisfies NT for every lane and is \emph{lane-local}: at every instance other than $I$ the events of a lane depend only on requests and statements of that lane. Then for every $N$
+  there is an execution in which every instance other than $I$ is safe and in every lane every participant other than $I$ applies $\com$.
+\item Let $2\kappa - n \le b < \kappa$, and let the lanes run the protocol of Section~\ref{sec:chain}, with all locks of $x$ for them made by one roster of $I$ in one epoch. Then the number of lanes in which some safe participant applies $\com$ is at most $\lfloor (n-b)/(\kappa-b) \rfloor$.
+\item The bound in (b) is reached if the agreement protocol inside $I$ lets a member decide on the votes of $q \le \kappa$ members and the lanes have safe and live arbiters.
+\end{enumerate}
+\end{thm}
+\begin{proof}
+(a) For each $a$ take an execution of $T_a$ alone in which all instances are safe and all participants apply $\com$. $I$ can certify anything. Let it run $N$ copies of its state machine from the state in which $x$ is free at version $v$, and let copy $a$ take part in execution $a$. The scheduler runs the $N$ executions one after another. By lane-locality every other instance acts as it did alone.
+(b) By Theorem~\ref{thm:valid} there is a receipt for $\st{Locked}(T_a, x, v)$ for each such lane. Its certificate has at least $\kappa - b$ honest signers. The locks of two lanes are contradictory, so by Lemma~\ref{lem:convict} no honest member signed for both. The sets of honest signers are disjoint subsets of $n - b$ members.
+(c) Divide the honest members into $\lfloor (n-b)/(\kappa-b) \rfloor$ groups of at least $\kappa - b$, which do not hear each other before stabilization. In group $a$ a corrupt member proposes the block that locks $x$ for $T_a$, and all $b$ corrupt members vote for it. The group decides it, its honest members sign one digest each, and $\kappa$ signatures make the receipt.
+\end{proof}
+
+The machine-checked part of (b) is the count, from receipts to their number. The step from an applied commit to a receipt is Theorem~\ref{thm:valid}, and the two are not joined in the development.
+
+\begin{figure}[t]
+\centering
+\input{../figures/double-sale}
+\caption{One object sold in two lanes, with $n = 31$, $\kappa = 21$ and $b = 11$. Time runs to the right. Every other instance is safe, and each lane is atomic by itself. The two receipts share eleven signers and
+convict them, but the protocol never brings the receipts together.}\label{fig:double}
+\end{figure}
+
+Figure~\ref{fig:double} shows (c) for Alice's instance. The bound is two for every classical roster with $f + 1$ corrupt members. A buyer who demands more signatures from the instance that holds the object therefore gets two things: more corrupt members are needed before the first double sale, and there are fewer victims after it. If the lanes ask for different thresholds $\kappa_a$, the count
+gives $\sum_a (\kappa_a - b) \le n - b$. It does not reach across rosters, since an unsafe roster can hand off to several.
+
+\para{A shared first arbiter} is a partial remedy.
+
+\begin{prop}[a shared first arbiter]\label{prop:index}
+Let the lanes that name $(I, x, v)$ have the same safe first arbiter, and let it refuse $\st{Commit}$ for a lane when it has recorded $\com$ for another lane with the same $(I, x, v)$. Then at most one of these lanes has a final certificate for $\com$.
+\end{prop}
+\begin{proof}
+A final certificate for $\com$ contains a receipt of $R_1$ for it, and on its one valid chain $R_1$ orders at most one such request.
+\end{proof}
+
+A later arbiter must not have this rule, since by refusing to endorse it would block the lane. Lanes with different first arbiters are not covered. Neither is the next version: after the first commit an unsafe $I$ certifies a lock of version $v + 1$ for the next buyer (run D8). $R_1$ has to keep the committed triples beside its lanes.
+
+\para{Co-signed locks} are a tempting general remedy. The identifier of the object fixes a second instance $E$, a lock counts only with $E$'s receipt for it, and $E$ co-signs one lock per version. This prevents the execution above and is not enough. $I$ lets the first lane commit and then certifies a lock of version $v+1$, with the seller still the owner. If $b < \kappa$ it uses a second valid chain, on which the
+first lane never locked and another operation of the seller moved $x$ to $v + 1$. $E$ sees a new version and co-signs. Both lanes commit, and \emph{no two receipts that were ever issued contradict each other} (run D3). The second instance has to follow the object and not count its locks.
+
+\begin{thm}[joint holding]\label{thm:joint}
+Let the identifier of $x$ commit to two instances $I$ and $E$, let each run the state machine of $x$ and validate every operation against its own copy, and let no instance accept a statement about $x$ without a receipt from each. If $I$ or $E$ is safe, all accepted statements about $x$ lie on one valid history of $x$. If two contradictory statements are accepted,
+their receipts convict at least $f + 1$ members of $I$ and of $E$ each, when each instance's two are of one roster.
+\end{thm}
+\begin{proof}
+Every accepted statement has receipts of the same two instances. If $E$ is safe, those of $E$ lie on one valid chain, whose operations on $x$ are a valid history. For contradictory statements each instance has a receipt for both, and Lemma~\ref{lem:convict} applies to each.
+\end{proof}
+
+The pair must be fixed by the identifier. If the record named the second holder, an unsafe $I$ would name $E$ to one buyer and $E'$ to the next. The pair is a participant that is safe if either holder is, and live only if both are. This is the serial composition of~\cite{tas2024circuit} for a single object, and double sale in the model then needs both holders unsafe, or all arbiters of the first lane, whose agreement has then
+failed already (runs D4 to D6, D9).
+
+The two holders order requests independently, and this has consequences.
+\begin{itemize}
+\item If only one holder locks $x$ and the lane fails, the other must move to the next version too, or the copies part for ever (run J0). Fail on a free object, the third row of Table~\ref{tab:rules}, does this.
+\item The second holder may learn of the first one's lock after its own last height. So the record has a last height per holder, and that row admits a height at or above it if the request shows the other holder's receipt for $\st{Locked}(T, x, v)$ or $\st{Applied}(T, \fail)$. Once both heights have passed and neither holder has locked or failed $x$ for $T$, neither can if both are safe, and the owner may reuse the version (run J3).
+  Without last heights an old fail shown to one holder parts the copies after such a reuse (run J4).
+\item An unsafe holder can still certify a lock after its last height. With the fail certificate the safe holder then moves on, and the owner's later operation is lost, though no false statement about $x$ is accepted (run J5). An owner that signs two operations on one version can leave the copies apart by its own doing.
+\item Joint holding does not go together with the exit below. One holder can order the freeze and the other the application, and then neither $\st{Out}(T)$ nor $\st{In}(T, \cdot)$ has both receipts (run J2). A record that names a jointly held object and allows the exit is not well formed.
+\end{itemize}
+For fungible assets a home instance that records how much of the asset lives at each instance bounds what an unsafe one can export by what was deposited in it.
+
+\subsection{Leaving together when an arbiter has died}\label{app:exit}
+
+By Theorem~\ref{thm:lower} no rule that ignores the other participants can free a participant from a dead arbiter. If the record allows it, they can settle among themselves. This is cooperative termination of two-phase commit, with certificates and an irrevocable first step.
+\begin{itemize}
+\item $\st{Freeze}(F)$ at $I_j$ is asked by the owner that $F$ names for $x_j$, or by anyone who shows $\st{Out}(T)$ of another participant. If $x_j$ is locked for $T$, the lock is marked frozen. If $I_j$ has neither locked nor applied for $T$, it records $T$ as refused, and neither $\st{Lock}(F)$ nor $\st{Apply}(F, \cdot)$ is valid from then on. In both cases it certifies
+  $\st{Out}(T)$. If it has applied an outcome of $T$, the request is invalid.
+\item $\st{Apply}$ also requires that the lock is not frozen and $T$ is not refused. Its statement is now called $\st{In}(T, o)$.
+\item $\st{Exit}(F, o, \Omega)$ at $I_j$ needs a frozen lock for $T$ on $x_j$ at version $v_j$. $\Omega$ has $\st{Out}(T)$ or $\st{In}(T, \cdot)$ from every other participant. If all are $\st{Out}$, then $o = \fail$. Otherwise $o$ is the outcome of an $\st{In}$ in $\Omega$, with a final certificate for it that $I_j$ checks. The effect is that of $\st{Apply}$, and the statement is $\st{Exited}(T, o)$.
+\end{itemize}
+A participant that leaves by the exit certifies $\st{Out}(T)$ and $\st{Exited}(T, \cdot)$, which is why the second has a name of its own.
+
+\begin{thm}[exit]\label{thm:exit}
+Let the lane allow the exit.
+\begin{enumerate}[label=(\alph*),leftmargin=2.1em]
+\item If some arbiter is safe for the lane, and $k = 2$ or every participant is safe for the lane, participants that are safe for the lane apply one outcome.
+\item If two participants that are safe for the lane apply different outcomes, then either their chains hold final certificates for both outcomes, or they hold receipts for $\st{Out}(T)$ and $\st{In}(T, \com)$ of one third participant. No assumption is made on the arbiters.
+\item Validity holds as in Theorem~\ref{thm:valid}.
+\item If every participant is safe and live, the lane has a correct relay, and one participant freezes, then after stabilization every participant that has locked applies an outcome, whether or not any arbiter is live.
+\end{enumerate}
+\end{thm}
+\begin{proof}
+Let $p$ apply $\fail$ and $p'$ apply $\com$. Then $p'$ has checked a final certificate for $\com$. If $p$ checked one for $\fail$, this is the first case of (b). Otherwise $p$ left on $\st{Out}$ statements only, among them one of $p'$. If $p'$ used $\st{Apply}$, it has $\st{In}(T, \com)$ on its chain, and since it is safe for the lane $p$ accepts no $\st{Out}(T)$ of it by Proposition~\ref{prop:fence}. So $p'$ used
+$\st{Exit}$ with an $\st{In}(T, \com)$ of some $p'' \ne p'$. Also $p'' \ne p$: the chain of $p$ has a frozen lock and never certifies $\st{In}$, and $p'$ accepts no other statement of $p$, again by the proposition. So $p''$ is a third participant, and $\Omega$ of $p$ holds its $\st{Out}(T)$. That is (b), and (a) follows, since then $k \ge 3$ and $p''$ is not safe. (c) An exit with $\com$ checks a final certificate, which
+contains $\Lambda$. (d) The relay shows $\st{Out}(T)$ to every other participant. Each has applied, so that its $\st{In}$ exists, or freezes, or refuses. Then $\Omega$ is complete for every frozen participant, and the final certificate for an $\st{In}$ is on the chain that certified it.
+\end{proof}
+
+By Lemma~\ref{lem:across} both cases of (b) convict, also across rosters.
+
+The exit has a price.
+\begin{itemize}
+\item A freeze is a commitment. Afterwards the lane needs every participant, even if the arbiter returns.
+\item With three or more participants agreement also rests on them. An unsafe one tells one neighbor that it froze and another that it committed (run E2).
+\item One unsafe participant can force the exit on everyone, although every arbiter is safe and live. If a further participant is dead, the others wait without bound, which without the exit they would not (run E6). Theorem~\ref{thm:term} does not hold for a lane that allows the exit.
+\item An owner can freeze after the arbiters have committed and before the others have applied, and turn the commit into a fail for all. Theorem~\ref{thm:nontriv} needs that nobody freezes.
+\end{itemize}
+Parties that trust their arbiters to stay up more than they trust each other should not allow it.
+
+Each clause of the rules is needed.
+\begin{itemize}
+\item \emph{A participant that has not locked refuses.} Otherwise a frozen one waits without bound for it, with all instances safe and live (run E0).
+\item \emph{A participant remembers which lane consumed each version.} Otherwise it certifies $\st{Out}(T)$ after $\st{In}(T, \com)$, the others leave with $\fail$, and its honest members are convicted (run E5).
+\item \emph{A refusal is kept} until the object has passed $v_j$ or the height has reached $a_j$. A record may name a version that the object has not reached. If the refusal goes when the version changes, the old record locks later, and the participant commits after the others have left with $\fail$ (runs E7, E8).
+\item \emph{A refusal is recorded even if another operation is recorded for the version}, and \emph{an application overwrites that entry}, because an inherited entry may be false. Without either there is an inherited state from which honest members certify $\st{Out}(T)$ and $\st{In}(T, o)$ (run K4).
+\item \emph{Only the owner that $F$ names may start a freeze.} While the object has not reached $v_j$, its present owner may have no part in the lane and could force it apart (runs E9, E10).
+\end{itemize}
+
+A variant adds a fallback arbiter that certifies the result of the exit from the same statements. Nothing is proved about it. In the model with one arbiter its agreement fails exactly when the arbiter is unsafe, or $k = 3$ and both the fallback and a participant are unsafe (run E4).
+
+\subsection{Payloads sealed to the outcome}\label{app:seal}
+
+A party may deliver a document with the step, encrypted to a key that an instance releases on a stated event. An instance $Y$ \emph{releases on} a statement of its own if each honest member publishes its share of the key only after the statement is on the chain it has decided, and erases the share when a contradictory one is. A companion paper treats this for one instance~\cite{arlynx2026when}. Used here is only
+its consequence that a safe $Y$ opens the key only if the statement is certified.
+
+\begin{prop}[sealing]\label{prop:seal}
+Let the sender of a payload be paid at participant $I_p$ when $T$ commits.
+\begin{enumerate}[label=(\alph*),leftmargin=2.1em]
+\item \emph{Sealed to the arbiter.} Let a single arbiter $R$ release on $\st{Commit}(T)$. If $R$ is safe, the payload opens only if $R$ certified $\com$. If $R$ is unsafe, it can open while $I_p$ applies $\fail$.
+\item \emph{Sealed to every arbiter.} Let all $m$ arbiters be needed for the key, and let each release on a statement of its own that it certifies only when shown a final certificate for $\com$. If one arbiter is safe, the payload opens only if such a certificate exists. If each releases on its own decision instead, the payload can open with $R_1$ safe while no final certificate ever exists.
+\item \emph{Sealed to the payment.} Let $I_p$ release on its own statement that it applied $\com$. If $I_p$ is safe, the payload opens only if $I_p$ applied $\com$, whatever the arbiters do.
+\end{enumerate}
+\end{prop}
+\begin{proof}
+The positive claims are the release rule at a safe instance. In (a) an unsafe $R$ certifies $\fail$ for $I_p$ and its members publish the key. In (b) $R_1$ commits and releases, and an unsafe $R_2$ releases and never endorses.
+\end{proof}
+
+The sender wants to know whether it was paid, and the instance that holds the payment answers that. Option (c) keeps the seal when agreement itself fails (run S6), costs one more decision before the payload opens, and goes together with the exit, which (a) and (b) do not (runs S4, S5). A custodian that stores the ciphertext can be a participant whose lock is its receipt of custody. Nothing shows that the content is what
+was promised.
+
+\subsection{Attacks from the literature}\label{app:attacks}
+
+\para{Replay.} Sonnino et al.\ replay messages of one run of a cross-shard commit into another, with every shard honest~\cite{sonnino2019replay}. They find two causes: messages are not bound to a session, and a shard that only creates outputs sees only the second phase. Their defense is a sequence number per transaction, which shards cache. Object versions in a hashed record do the same work
+without a cache (Table~\ref{tab:replay}). The model reproduces the first and the last attack when the rule is removed (runs Y1, Y3). The signed bytes of a finality message also carry a domain tag and the identifier of the instance, so a certificate of one instance is not one of another.
+
+\begin{table}[t]
+\caption{The replay attacks of~\cite{sonnino2019replay} and the rule that stops each.}\label{tab:replay}
+\centering\small
+\begin{tabularx}{\columnwidth}{@{}>{\RR}p{0.36\columnwidth}>{\RR}X@{}}
+\toprule
+Replayed message & Here \\
+\midrule
+an old pre-accept, in the first phase & a lock receipt names $T$, which fixes the version, and a version is locked once \\
+an old pre-abort, in the first phase & there is no vote to abort; fail is the arbiter's statement about its own chain \\
+an old accept or abort, in the second phase & $\st{Apply}$ needs $x_j$ at the version that $T$ names, which the first application consumed \\
+an accept, to a shard that only creates outputs & every instance that the step touches locks an object \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\para{Lock-up.} A party that signs the record and never locks makes the others wait until the deadline. The party that locks last holds a free option until then: it can watch the market and lock or not. Short deadlines shrink the option and nothing here removes it. Xue and Herlihy hedge such attacks with premiums, under synchrony~\cite{xue2021hedging}. A fail does not show who caused it, since a relay may have withheld
+a lock receipt or a leader of the arbiter may have left it out. So no penalty can be attached to it.
+
+\subsection{Cost}\label{app:cost}
+
+These figures are computed from the protocol and from published sizes. Nothing was measured.
+
+With one arbiter a commit takes a lock, a decision and an application with two relays between them, $3C + 2\delta$. Each further arbiter adds $C + \delta$. The messages are the instances' own traffic, $k$ locks, $m$ outcomes and $k$ applications. To apply an outcome a participant checks $m$ receipts, and $k - 1$ lock receipts more for $\com$.
+
+With ML-DSA-65 signatures of 3,309 bytes~\cite{nist2024fips204} a certificate of 21 signatures for a roster of 31 is 69\kB, and one of 67 for a roster of 100 is 222\kB. All receipts under one digest share its certificate, so an instance checks one certificate per block and not one per lane. An aggregate can replace the list as long as it proves signatures under a \emph{named} set of keys. Without the names
+there is nobody to convict. Dovetail reports about 114\kB{} for 32,768 ML-DSA-44 signatures, growing by about a kilobyte when the batch doubles~\cite{centelles2026dovetail}.
+
+\subsection{What an implementation needs}\label{app:impl}
+
+\begin{itemize}
+\item \emph{The finality message} of Section~\ref{sec:say}, one per member and height, after the decision. It works over any agreement protocol.
+\item \emph{Durable signing records.} At threshold $q$ with $f$ corrupt members there is no slack. One honest member that loses its record can complete a conflicting certificate.
+\item \emph{Statements under the digest.} Each block has a tree of its statements, and these trees hang under one append-only tree in which the height of a block determines its place and whose root commits to the number of blocks. Whoever holds a path under one digest can then extend it to any later one, in particular to a closing digest. Verifiers and judges compare the position in a path with that number (run K5).
+\item \emph{Authenticated dictionaries} for what is kept for ever, of which the instance stores only the root. $R_1$ keeps the lanes that it committed, by deadline and lane. A later arbiter keeps the outcome it endorsed, by lane. A participant keeps the lane that consumed each version, by object and version, and with the exit its refusals, by lane. A verifier keeps the successor of each entry of a foreign
+  instance, by entry and threshold rule. Anyone can found a lane and so add to these, which is why they must not grow in the state (run K3). A request carries the path that shows its entry present or absent, and somebody must serve the entries. In each dictionary, and in the tree that holds the objects, the key alone places the entry, for example by the bits of its hash (runs K1, K2).
+\item \emph{A lock table}: per object a version, a lock and, with the exit, a frozen flag. No timers.
+\item \emph{A hand-off discipline}: one of the three ways of Section~\ref{sec:roster} to meet (S2), stated by the instance, so that a relying party knows for how long an anchor is good. A new member should be given an anchor in the epoch before its own. A misled one harms nobody but does not help to certify the true chain.
+\item \emph{Blocks that keep the receipts of their requests}, so that a relay finds the locks on the arbiter's chain and an injured party the evidence on its own.
+\end{itemize}
+
+\subsection{The model and its runs}\label{app:model}
+
+The model is an explicit-state transition system in Python. Each instance is one certifying log. A safe instance emits only what the rules allow in its state, and an unsafe one may emit any statement of its own at any time. Every certificate stays in a pool, and any enabled step may come next. This covers delay, loss, reordering, duplication and replay. There is no clock: a deadline passes when the scheduler says so. A dead instance may stop at
+any point. Agreement (A1), validity (A2), single application and the evidence are evaluated in every reachable state, and termination (A3) in every state in which no live instance has a step left.
+
+State spaces are finite and enumerated completely, except where a row says that schedules are sampled. There are at most three participants, three arbiters, two lanes and two versions of an object. For the protocol, and for the exit with one arbiter, every assignment of unsafe and dead instances is run. For the exit with two arbiters, and with the fallback and three participants, every unsafe set is run with nobody dead and every dead set with nobody unsafe. In
+each case the assignments in which a property fails are exactly those that the theorems predict. Rows with a star are runs of a second formulation, written separately from Table~\ref{tab:rules}, with heights at $R_1$, explicit memory of a participant, and receipts of each holder for a jointly held object. On the plain protocol both reach the same number of states.
+
+\para{Signers.} A script enumerates Lemma~\ref{lem:convict} member by member for rosters of four, six and seven: every choice of corrupt members, of the chain that each honest one signs, and of two signer sets. A contradictory pair exists exactly when at least $\kappa + \kappa' - n$ members are corrupt, convicts at least that many, and never an honest one. For five shapes of roster from four to ten members the largest number of pairwise contradictory certificates is
+$\lfloor (n-b)/(\kappa-b) \rfloor$ for $b < \kappa$. With certificates of $f + 1$ signers a pair can share nobody. An honest member that signs twice after restoring an old record is in the intersection.
+
+\para{What the model leaves out.} Time, so the bound of Theorem~\ref{thm:term} is not checked. The inside of an instance. Effects, so Theorem~\ref{thm:contain}(i) and (ii) are not checked. The exit together with a hand-off. In the hand-off runs there are two participants and one arbiter, and at most one participant and the arbiter change rosters. False anchors and late corruption are combined for rosters of one size only (H17 to H20). The member-by-member runs combine late corruption with changes of size, without
+a lane (H16). Runs T4 use the reduction in the proof of Theorem~\ref{thm:tight} that it is enough to follow the first arbiter to leave a view and one that has yet to accept. Runs T7 and T8 do not, and leave out which outcome is accepted.
+
+\input{runs}

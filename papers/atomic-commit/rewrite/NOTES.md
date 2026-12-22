@@ -1,0 +1,51 @@
+# Notes for the rewrite of "Who Must Be Safe for an Atomic Step?"
+
+Working notes, not part of the paper. "Old draft" is `../main.tex`, untouched by the rewrite. "Theories" are in `proofs/atomic-commit/`.
+
+## 1. Sentences that depend on work in flight
+
+When the rewrite was made, two pieces of work were present in the tree and not committed: the repairs and status table in `../main.tex`, and the theories `Tradeoff.thy` and `Outcomes.thy`.
+
+| If this lands | Change |
+|---|---|
+| `theorem_11_tradeoff` (Theorem A.22 here). Its statement in the tree matches A.22, with s, l <= m | Table 5 row 8; Table 6 row A.22; PLAN row 8; Section 8, "Relays, time and liveness are not in the development"; the abstract may then say that the bound is machine-checked |
+| Theorem 12 of the old draft (A.23) | the same places, and the sentence before Result 1 if nothing is left on paper |
+| `Outcomes.thy` or other propositions | Table 6: A.8, A.11, A.13(i)(ii), A.14 to A.16, A.18 to A.21, B.1 to B.5; Table 5 rows 6 and 7 |
+| `theorem_3_agreement` restated with a true anchor and (S2) only | A.9 and Result 3 may weaken "safe for the lane" for the arbiter; the sentence after the proof of A.9 says today that steadiness is not used, by the paper proof |
+| the link from Theorem 6 to Theorem 13(b) | Table 6 row B.1 and the paragraph after the proof of B.1 |
+| run G9 (stated size not counted), whose output was not yet in the saved run record | Tables 4, 6 and 10. The three numbers 3,276, 448 and 252 were recomputed for this rewrite and agree |
+
+## 2. Where the rewrite and the old draft differ
+
+1. **IA-CCF** (arXiv 2105.13116) is cited and the old draft does not know it. It assigns blame to at least f + 1 replicas also across a change of configuration (its Section 5.3 and Lemmas 7 to 11), by obtaining the ledger and
+   executing it again. So "evidence across rosters" is not new as such. What the paper claims is evidence without execution, from one record. The entry is in `refs-extra.bib`, to be merged into `../refs.bib`.
+   Read for this: abstract, Section 5, Appendix B.2 in part.
+2. **Casper's validator change** (its Section 3, stitching) is mentioned for the same reason. The old draft cites Casper for a fixed set only.
+3. **Novelty.** "We have not seen elsewhere" covers three things: evidence without execution, the rules with a proof that they suffice, the count of double sales. The first was looked for in the local library only, because the web search refused requests. A search is owed before
+   deposit, above all among accountable light clients and reconfiguration.
+4. **Lemma 24** is stated as `evidence_across_rosters` has it: any contradictory pair that leaves records or is separated by a height, with the nine tests of `judged`. The participant's pairs, open in the draft of round 4, are covered.
+5. **Proposition 21** (retired roster) is part (c) of A.7, after the two countermodels `S2_needed` and `S1_needed`.
+6. **Proof of the price.** The case l <= m/2 is folded into the main case (Q empty) and not repeated. The two sides are then disjoint with union A.
+7. **Theorem 25(b)** carries the repair that the mechanization asked for: safe for the lane, with the citation of the fence for p and for p'.
+8. **Names.** D for a certify time is now C, since D is a digest. The view v of the view protocol is w, since v is a version. "Corrupt" is used throughout for "Byzantine" members. S1, S2 are conditions, and S1 to S6 are also rows of the model; rows are always called runs.
+   NT, V, AG, IT name the properties of the price. The run V1 and the rule (V1) share a name too.
+9. **A1 to A5** are named in words in the body. Only the tables of runs use A1 to A3, which B.7 defines.
+10. **Numbers in the example.** R grows from 31 to 100 with threshold 21, as in the old draft. That an arbiter shrinks from 100 to 31 under threshold 67 is the same arithmetic as run H14 (10 to 4 under 7).
+
+## 3. How statements were checked
+
+- Machine-checked statements: read as statements in the theory files (`Instances`, `Fence`, `Evidence`, `Lane_Machine`, `Agreement`, `Exit`, `Thresholds`, `Countermodels`). The session was not rebuilt.
+- Paper proofs: written out again from the old proofs and the reader reports. **The shortened proofs of A.8, A.11, A.14, A.22, A.23, B.1, B.3, B.4(c), (d) and B.5 have had no second reader.** First to read: A.22, because its two cases were merged.
+- Runs: Tables 8 to 11 are the tables of the old draft with cross-references changed, "corrupt" for "Byzantine" and w for v in the view protocol. Entries in Tables 2 and 4 were compared with the saved output of the model.
+- Re-read at the source: Lamport's note; Theorems 1 and 2 of Tas, Tse and Wang; Chainspace, Security Theorem 3; SpiralShard on endorsement groups; the Tendermint survey on amnesia; Dovetail's abstract; Casper, Section 3; IA-CCF as above. The rest of the related work rests on
+  `../OUTLINE-NOTES.md`, whose item 3 lists what was read only as an abstract.
+
+## 4. True, in the old draft, and not in the new paper
+
+- The remark that a digest's proof position is compared "in Section 11 as well": said once now.
+- The history of which rule was missing in which round: in the four reports.
+- For s = m and m = 3, 5 the example points (3, 3, 2) and (5, 3, 4): Figure 2 shows the points for m = 5.
+- "Versions that are hashes of the object's history would put a fork into the receipts" (old Section 13): not worked out; belongs in the open-problems file. Run D3 and its reason are in B.1.
+- The count of victims over later versions of an object (old Section 13): stated there without a proof; same place.
+- Arbiters that form one body with a quorum system of their own, such as the members of all participants: open; same place.
+- Zhao's account of earlier commit protocols; the finality of what a judge should do with evidence (economics).
