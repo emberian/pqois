@@ -1,6 +1,6 @@
 # Terms: what the rewrite said, what it says now
 
-"Source" is a work that uses the replacement in this sense, read for this pass or for `../PRIOR-ART.md`. Theorem names of the Isabelle development and request names
+"Source" is a work that uses the replacement in this sense, read for this pass or for `PRIOR-ART.md`. Theorem names of the Isabelle development and request names
 in small capitals are identifiers and stay as they are, so `roster`, `lane`, `convicts` and `steady` still occur inside theorem names.
 
 ## Terms

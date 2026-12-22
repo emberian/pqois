@@ -2,7 +2,7 @@
 \begin{tikzpicture}[x=1cm,y=1cm]
 \tikzset{req/.style={draw,fill=white,align=center,inner sep=2.5pt,font=\scriptsize,minimum height=7.5mm},
   note/.style={lbl,fill=white,align=center}}
-\foreach \y/\t in {0/{$I_1$ holds $x_1$},-1.4/{$R_1$},-2.8/{$R_2$},-4.2/{$I_2$ holds $x_2$}} {
+\foreach \y/\t in {0/{$I_1$ (deed)},-1.4/{$R_1$},-2.8/{$R_2$},-4.2/{$I_2$ (payment)}} {
   \node[anchor=west,font=\footnotesize] at (0,\y) {\t};
   \draw[black!40] (2.0,\y) -- (17.3,\y);}
 \foreach \y in {0,-4.2} \fill[black!30] (3.6,\y-0.07) rectangle (15.5,\y+0.07);
@@ -21,6 +21,6 @@
 \draw[->] (e.north east) -- (a1.south west);
 \draw[->] (e.south east) -- (a2.north west);
 \node[note] at (15.1,-2.1) {$\Phi$: receipts of\\$R_1$ and $R_2$, and $\Lambda$};
-\foreach \a/\b/\t in {2.0/4.4/D,4.4/5.35/{\delta},5.35/8.85/D,8.85/10.05/{\delta},10.05/12.65/D,12.65/14.45/{\delta},14.45/16.95/D}
+\foreach \a/\b/\t in {2.0/4.4/C,4.4/5.35/{\delta},5.35/8.85/C,8.85/10.05/{\delta},10.05/12.65/C,12.65/14.45/{\delta},14.45/16.95/C}
   {\draw[|<->|,black!65] (\a,-5.0) -- node[lbl,fill=white] {$\t$} (\b,-5.0);}
 \end{tikzpicture}

@@ -1,10 +1,12 @@
 # Notes for the rewrite of "Who Must Be Safe for an Atomic Step?"
 
-Working notes, not part of the paper. "Old draft" is `../main.tex`, untouched by the rewrite. "Theories" are in `proofs/atomic-commit/`.
+Working notes, not part of the paper. "Old draft" is `old/main-2026-12-22.tex`. "Theories" are in `proofs/atomic-commit/`.
 
-## 1. Sentences that depend on work in flight
+Section 5 supersedes section 1 and item 3 of section 2. What is open is listed once, in `OUTLINE-NOTES.md`.
 
-When the rewrite was made, two pieces of work were present in the tree and not committed: the repairs and status table in `../main.tex`, and the theories `Tradeoff.thy` and `Outcomes.thy`.
+## 1. Sentences that depended on work in flight
+
+When the rewrite was made, two pieces of work were present in the tree and not committed: the repairs and status table in `old/main-2026-12-22.tex`, and the theories `Tradeoff.thy` and `Outcomes.thy`.
 
 | If this lands | Change |
 |---|---|
@@ -18,7 +20,7 @@ When the rewrite was made, two pieces of work were present in the tree and not c
 ## 2. Where the rewrite and the old draft differ
 
 1. **IA-CCF** (arXiv 2105.13116) is cited and the old draft does not know it. It assigns blame to at least f + 1 replicas also across a change of configuration (its Section 5.3 and Lemmas 7 to 11), by obtaining the ledger and
-   executing it again. So "evidence across rosters" is not new as such. What the paper claims is evidence without execution, from one record. The entry is in `refs-extra.bib`, to be merged into `../refs.bib`.
+   executing it again. So "evidence across rosters" is not new as such. What the paper claims is evidence without execution, from one record. The entry is in `refs.bib`.
    Read for this: abstract, Section 5, Appendix B.2 in part.
 2. **Casper's validator change** (its Section 3, stitching) is mentioned for the same reason. The old draft cites Casper for a fixed set only.
 3. **Novelty.** "We have not seen elsewhere" covers three things: evidence without execution, the rules with a proof that they suffice, the count of double sales. The first was looked for in the local library only, because the web search refused requests. A search is owed before
@@ -38,7 +40,7 @@ When the rewrite was made, two pieces of work were present in the tree and not c
 - Paper proofs: written out again from the old proofs and the reader reports. **The shortened proofs of A.8, A.11, A.14, A.22, A.23, B.1, B.3, B.4(c), (d) and B.5 have had no second reader.** First to read: A.22, because its two cases were merged.
 - Runs: Tables 8 to 11 are the tables of the old draft with cross-references changed, "corrupt" for "Byzantine" and w for v in the view protocol. Entries in Tables 2 and 4 were compared with the saved output of the model.
 - Re-read at the source: Lamport's note; Theorems 1 and 2 of Tas, Tse and Wang; Chainspace, Security Theorem 3; SpiralShard on endorsement groups; the Tendermint survey on amnesia; Dovetail's abstract; Casper, Section 3; IA-CCF as above. The rest of the related work rests on
-  `../OUTLINE-NOTES.md`, whose item 3 lists what was read only as an abstract.
+  `old/OUTLINE-NOTES-2026-12-22.md`, whose item 3 lists what was read only as an abstract.
 
 ## 4. True, in the old draft, and not in the new paper
 
@@ -54,14 +56,14 @@ When the rewrite was made, two pieces of work were present in the tree and not c
 
 This section supersedes section 1 and item 3 of section 2. The sections above use the old vocabulary; `TERMS.md` maps it to the paper's.
 
-- **Folded in:** the round-5 repairs (`../CHANGES-ROUND-5.md`), the mechanization as of commit 14d9675 (`../MECHANIZED.md`), and the prior-art corrections (`../PRIOR-ART.md`). `refs-extra.bib` is merged into `../refs.bib`.
-- **Defect 5 of `../MECHANIZED.md` (commit d4b5bd8) is repaired in B.2.** Part (d) of the theorem on cooperative termination now assumes a canonical checkpoint and (S2) for every arbiter, and the text after it gives the countermodel. The old draft still has the false statement.
+- **Folded in:** the round-5 repairs (`CHANGES-ROUND-5.md`), the mechanization as of commit 14d9675 (`MECHANIZED.md`), and the prior-art corrections (`PRIOR-ART.md`). `refs-extra.bib` is merged into `refs.bib`.
+- **Defect 5 of `MECHANIZED.md` (commit d4b5bd8) is repaired in B.2.** Part (d) of the theorem on cooperative termination now assumes a canonical checkpoint and (S2) for every arbiter, and the text after it gives the countermodel. The old draft still has the false statement.
 - **Defect 6 (commit 14d9675) is repaired.** The termination of a commit now assumes a canonical checkpoint and (S2) for every other participant: abstract, problem statement, Section 5 with Table 3, Section 6.5, Result 7, Limitations, Theorem A.14 with the countermodel after it, A.21(b), and the third cost in B.2. The old draft still has the false statement.
-  C in A.14 now includes the time to record missing handovers. The old bound did not say so.
-- The three smaller points at the end of the defects in `../MECHANIZED.md` were already in the text: only the boundary digests between the two statements (A.4), the pairs of a participant (A.4), and only a correct participant in the first sentence of A.9.
+  The bound in A.14 counts the handovers that an instance has to record (w), with a proof. The old bound did not mention them.
+- The three smaller points at the end of the defects in `MECHANIZED.md` were already in the text: only the boundary digests between the two statements (A.4), the pairs of a participant (A.4), and only a correct participant in the first sentence of A.9.
 - **Double spending is now Section 8 and Result 9.** Theorem A.24 is the old B.1; the countermeasures stay in B.1. The count is attributed to Zeno and ZLB. `theorem_13b_lanes` joins it to validity.
-- **Attainment for commit by the overlay ledger of Tas, Tse and Wang** (related work) is an inference recorded in `../PRIOR-ART.md`, not a statement of their paper.
-- **Figures** with the new terms are in `figures/`; those in `../figures/` belong to the old draft.
+- **Attainment for commit by the overlay ledger of Tas, Tse and Wang** (related work) is an inference recorded in `PRIOR-ART.md`, not a statement of their paper.
+- **Figures** with the new terms are in `figures/`; those in `old/figures/` belong to the old draft.
 - **Read at the source for this pass:** the count in Zeno and in ZLB, Gasper Section 8.6, Theorems 1 and 2 of Tas, Tse and Wang, Definition 19 and the same-epoch condition of ePrint 2022/1205, Heterogeneous Paxos 9.1, Charlotte 6.3, abstracts of the other new entries. The IBC specification was not reopened; its
-  three client parameters are as `../PRIOR-ART.md` reports them.
+  three client parameters are as `PRIOR-ART.md` reports them.
 - **Open:** the title still asks a question and says "atomic step", which the text no longer does.

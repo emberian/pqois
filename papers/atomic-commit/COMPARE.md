@@ -1,6 +1,6 @@
 # Old against new
 
-`../main.tex` is the old draft, untouched. `main.tex`, `appendix-a.tex`, `appendix-b.tex` and `runs.tex` here are the rewrite, written from `PLAN.md`. Words are those of `pdftotext` on the PDF, references and tables included.
+`old/main-2026-12-22.tex` is the old draft. `main.tex`, `appendix-a.tex`, `appendix-b.tex` and `runs.tex` here are the rewrite, written from `PLAN.md`. Words are those of `pdftotext` on the PDF, references and tables included.
 
 | | Old | New |
 |---|---|---|
@@ -39,4 +39,3 @@ Section 6 asks it as three questions (whose signatures, how many, until when), a
 - (Superseded: double spending is Section 8 and Result 9 since the language pass, see `NOTES.md` section 5.) The double sale is not a result of the body. It is the strongest warning to a user, so it opens the Limits with its numbers. If it is to stand in the body, B.1 can follow Section 7 as it is.
 - The subtitle is shorter ("Atomic commit across independent Byzantine fault-tolerant instances").
 - True things that found no place: `NOTES.md`, section 4.
-- Figures, bibliography style and most references are read from the parent directory. `refs-extra.bib` has the one new entry.
