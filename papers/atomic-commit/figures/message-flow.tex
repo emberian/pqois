@@ -1,0 +1,26 @@
+% The committing run for k = 2 participants and m = 2 arbiters, by the transitions of the rules table.
+\begin{tikzpicture}[x=1cm,y=1cm]
+\tikzset{req/.style={draw,fill=white,align=center,inner sep=2.5pt,font=\scriptsize,minimum height=7.5mm},
+  note/.style={lbl,fill=white,align=center}}
+\foreach \y/\t in {0/{$I_1$ holds $x_1$},-1.4/{$R_1$},-2.8/{$R_2$},-4.2/{$I_2$ holds $x_2$}} {
+  \node[anchor=west,font=\footnotesize] at (0,\y) {\t};
+  \draw[black!40] (2.0,\y) -- (17.3,\y);}
+\foreach \y in {0,-4.2} \fill[black!30] (3.6,\y-0.07) rectangle (15.5,\y+0.07);
+\foreach \y in {0,-4.2} \node[lbl,fill=white] at (8.2,\y) {locked for $T$, no timeout};
+\node[req] (l1) at (3.2,0) {$\st{Lock}(F)$\\[1pt]$\st{Locked}(T,x_1,v_1)$};
+\node[req] (l2) at (3.2,-4.2) {$\st{Lock}(F)$\\[1pt]$\st{Locked}(T,x_2,v_2)$};
+\node[req] (c) at (7.1,-1.4) {$\st{Commit}(F,\Lambda)$, height below $d$\\[1pt]$\st{Commit}(T)$};
+\node[req] (e) at (11.35,-2.8) {$\st{Endorse}(F,\com,\Psi)$\\[1pt]$\st{Endorsed}(T,\com)$};
+\node[req] (a1) at (15.7,0) {$\st{Apply}(F,\com,\Phi)$\\[1pt]$\st{Applied}(T,\com)$};
+\node[req] (a2) at (15.7,-4.2) {$\st{Apply}(F,\com,\Phi)$\\[1pt]$\st{Applied}(T,\com)$};
+\draw[->] (l1.south east) -- (c.west);
+\draw[->] (l2.north east) -- (c.south west);
+\node[note] at (3.7,-2.05) {$\Lambda$: both lock\\receipts};
+\draw[->] (c.south east) -- (e.west);
+\node[note] at (7.75,-2.25) {$\Psi$: receipt of $R_1$, and $\Lambda$};
+\draw[->] (e.north east) -- (a1.south west);
+\draw[->] (e.south east) -- (a2.north west);
+\node[note] at (15.1,-2.1) {$\Phi$: receipts of\\$R_1$ and $R_2$, and $\Lambda$};
+\foreach \a/\b/\t in {2.0/4.4/D,4.4/5.35/{\delta},5.35/8.85/D,8.85/10.05/{\delta},10.05/12.65/D,12.65/14.45/{\delta},14.45/16.95/D}
+  {\draw[|<->|,black!65] (\a,-5.0) -- node[lbl,fill=white] {$\t$} (\b,-5.0);}
+\end{tikzpicture}

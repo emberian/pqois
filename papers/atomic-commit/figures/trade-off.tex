@@ -1,0 +1,18 @@
+% l > m/2 and s >= 2(m-l)+1 for m = 5.
+\begin{tikzpicture}[x=1.05cm,y=0.72cm]
+\fill[black!13] (2.75,5.35) -- (2.75,5.2) -- (4.85,1) -- (4.85,0.7) -- (5.35,0.7) -- (5.35,5.35) -- cycle;
+\draw (3,5) -- (5,1);
+\draw[->] (0.4,0.4) -- (5.9,0.4);
+\node[lbl] at (3.1,-0.4) {$l$: live arbiters that suffice to finish};
+\draw[->] (0.4,0.4) -- (0.4,5.9);
+\node[lbl,rotate=90] at (-0.25,3) {$s$: safe arbiters that agreement needs};
+\foreach \i in {1,...,5} {\node[lbl,anchor=north] at (\i,0.3) {\i};\node[lbl,anchor=east] at (0.3,\i) {\i};}
+\draw[densely dashed] (2.5,0.4) -- (2.5,5.7);
+\node[lbl,anchor=south] at (2.5,5.7) {$l=m/2$};
+\foreach \l in {1,...,5} \foreach \s in {1,...,5} {
+  \pgfmathtruncatemacro\ok{(2*\l>5)&&(\s>=2*(5-\l)+1)}
+  \pgfmathtruncatemacro\tight{(2*\l>5)&&(\s==2*(5-\l)+1)}
+  \ifnum\ok=1 \ifnum\tight=1 \node[circle,fill,inner sep=2.1pt] at (\l,\s) {}; \else \node[circle,fill,inner sep=1.1pt] at (\l,\s) {}; \fi
+  \else \node[circle,draw=black!60,fill=white,inner sep=1.2pt] at (\l,\s) {}; \fi}
+\node[lbl,anchor=west] at (5.4,1) {the chain};
+\end{tikzpicture}
