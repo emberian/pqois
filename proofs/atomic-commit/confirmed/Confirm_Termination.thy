@@ -248,13 +248,12 @@ qed
 
 lemma all_arbiters:
   assumes wf: "wf_founding F" and fr: "fresh F" and R: "\<forall>R \<in> set (arbs F). safe_for F R \<and> live_for F R"
-    and D: "on_chain (hd (arbs F)) (rule F (hd (arbs F))) D" "deadline F \<le> length (chain D)"
-  shows "\<exists>oc. \<forall>R \<in> set (arbs F). evident F R (says F R oc)"
+    and first: "evident F (hd (arbs F)) (says F (hd (arbs F)) oc)"
+  shows "\<forall>R \<in> set (arbs F). evident F R (says F R oc)"
 proof -
   obtain R1 As where A: "arbs F = R1 # As" using wf unfolding wf_founding_def by (cases "arbs F") auto
   have ds: "distinct (R1 # As)" using wf A unfolding wf_founding_def by simp
-  obtain oc where oc: "evident F R1 (says F R1 oc)"
-    using first_decides[OF wf fr _ _ _ D] R unfolding A by auto
+  have oc: "evident F R1 (says F R1 oc)" using first unfolding A by simp
   have "\<forall>R \<in> set (take n (arbs F)). evident F R (says F R oc)" for n
   proof (induction n)
     case (Suc n)
@@ -376,17 +375,14 @@ qed
 
 section \<open>Termination\<close>
 
-text \<open>Every arbiter is safe and live, and the first one reaches the deadline. \<open>I\<close> is safe and live and has locked. Then all arbiters certify one outcome and \<open>I\<close> applies it.
-  Nothing is said about any other participant: it may be dead, unsafe, have a false anchor in \<open>F\<close>, or fork at a handover.\<close>
-
-theorem termination_whatever_others_do:
+lemma applies_the_decision:
   assumes ne: "\<not> may_exit F" and wf: "wf_founding F" and fr: "fresh F"
     and R: "\<forall>R \<in> set (arbs F). safe_for F R \<and> live_for F R"
-    and d: "on_chain (hd (arbs F)) (rule F (hd (arbs F))) D0" "deadline F \<le> length (chain D0)"
+    and first: "evident F (hd (arbs F)) (says F (hd (arbs F)) oc)"
     and I: "I \<in> set (parts F)" "safe_for F I" "live_for F I" "on_chain I (rule F I) D1" "mach.holds_at D1 k (carries (Locked F))"
-  shows "\<exists>oc. (\<forall>R \<in> set (arbs F). evident F R (says F R oc)) \<and> evident F I (In F oc)"
+  shows "(\<forall>R \<in> set (arbs F). evident F R (says F R oc)) \<and> evident F I (In F oc)"
 proof -
-  obtain oc where oc: "\<forall>R \<in> set (arbs F). evident F R (says F R oc)" using all_arbiters[OF wf fr R d] by blast
+  have oc: "\<forall>R \<in> set (arbs F). evident F R (says F R oc)" using all_arbiters[OF wf fr R first] .
   have IL: "I \<in> in_lane F" using I(1) unfolding in_lane_def by simp
   have si: "steady_in F I" "anchored_for F I" "true_of I (rule F I) (anchor F I)" using I(2) unfolding safe_for_iff anchored_for_def by blast+
   let ?H = "hd (arbs F)"
@@ -441,6 +437,123 @@ proof -
     then show False using liveD[OF I(3) D(1) steps_of.intros(3)] n by blast
   qed
   then show ?thesis using oc by blast
+qed
+
+text \<open>Every arbiter is safe and live, and the first one reaches the deadline. \<open>I\<close> is safe and live and has locked. Then all arbiters certify one outcome and \<open>I\<close> applies it.
+  Nothing is said about any other participant: it may be dead, unsafe, have a false anchor in \<open>F\<close>, or fork at a handover.\<close>
+
+theorem termination_whatever_others_do:
+  assumes ne: "\<not> may_exit F" and wf: "wf_founding F" and fr: "fresh F"
+    and R: "\<forall>R \<in> set (arbs F). safe_for F R \<and> live_for F R"
+    and d: "on_chain (hd (arbs F)) (rule F (hd (arbs F))) D0" "deadline F \<le> length (chain D0)"
+    and I: "I \<in> set (parts F)" "safe_for F I" "live_for F I" "on_chain I (rule F I) D1" "mach.holds_at D1 k (carries (Locked F))"
+  shows "\<exists>oc. (\<forall>R \<in> set (arbs F). evident F R (says F R oc)) \<and> evident F I (In F oc)"
+proof -
+  have "hd (arbs F) \<in> set (arbs F)" using wf unfolding wf_founding_def by simp
+  then obtain oc where "evident F (hd (arbs F)) (says F (hd (arbs F)) oc)" using first_decides[OF wf fr refl _ _ d] R by blast
+  from applies_the_decision[OF ne wf fr R this I] show ?thesis by blast
+qed
+
+text \<open>Joint custody. Two instances that hold one object are two participants of the record: a lock or a confirmation of the object counts only with the receipts of both, which is what
+  \<open>all_locked\<close> and \<open>all_confirmed\<close> ask of any two participants. So all custodians that are safe and live and have locked apply one outcome, and one of them does so whatever the other does.\<close>
+
+corollary one_outcome_for_all_custodians:
+  assumes "\<not> may_exit F" "wf_founding F" "fresh F" "\<forall>R \<in> set (arbs F). safe_for F R \<and> live_for F R"
+    and "on_chain (hd (arbs F)) (rule F (hd (arbs F))) D0" "deadline F \<le> length (chain D0)"
+  shows "\<exists>oc. \<forall>I \<in> set (parts F). safe_for F I \<and> live_for F I \<and> (\<exists>D k. on_chain I (rule F I) D \<and> mach.holds_at D k (carries (Locked F))) \<longrightarrow> evident F I (In F oc)"
+proof -
+  have "hd (arbs F) \<in> set (arbs F)" using assms(2) unfolding wf_founding_def by simp
+  then obtain oc where "evident F (hd (arbs F)) (says F (hd (arbs F)) oc)" using first_decides[OF assms(2,3) refl _ _ assms(5,6)] assms(4) by blast
+  then show ?thesis using applies_the_decision[OF assms(1-4)] by blast
+qed
+
+section \<open>Non-triviality\<close>
+
+text \<open>Once the lock receipts exist, a participant that holds its lock can confirm. Once the confirmations exist, the first arbiter can commit below the deadline.\<close>
+
+lemma receipts_together:
+  assumes V: "V \<in> in_lane F" "steady_in F V" "on_chain V (rule F V) D" and J: "\<forall>J \<in> set (parts F). anchored_for F J \<and> evident F J st"
+  shows "\<exists>s' \<Lambda>. catches_up F V (state D) s' \<and> (\<forall>J \<in> set (parts F). shown s' F J st (\<Lambda> J)) \<and> (\<forall>(Y, \<kappa>, E, c) \<in> certs F (set (parts F)) \<Lambda>. \<exists>t. inst.exists_at Y t c)"
+proof -
+  have kn: "true_of X (rule F X) (anchor F X) \<and> knows_true F X (state D)" if "X \<in> set (parts F)" for X
+    using on_chain_knows[OF _ V] J that unfolding anchored_for_def by blast
+  let ?S = "(\<lambda>J. (J, st)) ` set (parts F)"
+  have "\<exists>s'. catches_up F V (state D) s' \<and> (\<forall>(X, st) \<in> ?S. \<exists>\<rho>. shown s' F X st \<rho> \<and> (\<forall>E c h. \<rho> = By_Cert E c h \<longrightarrow> (\<exists>t. inst.exists_at X t c)))"
+    by (rule all_can_be_shown) (use J kn in auto)
+  then obtain s' where s': "catches_up F V (state D) s'"
+    "\<forall>J \<in> set (parts F). \<exists>\<rho>. shown s' F J st \<rho> \<and> (\<forall>E c h. \<rho> = By_Cert E c h \<longrightarrow> (\<exists>t. inst.exists_at J t c))" by auto
+  from bchoice[OF s'(2)] obtain \<Lambda> where L: "\<forall>J \<in> set (parts F). shown s' F J st (\<Lambda> J) \<and> (\<forall>E c h. \<Lambda> J = By_Cert E c h \<longrightarrow> (\<exists>t. inst.exists_at J t c))" by (rule exE)
+  then have "\<forall>(Y, \<kappa>, E, c) \<in> certs F (set (parts F)) \<Lambda>. \<exists>t. inst.exists_at Y t c" using certs_exist[of "set (parts F)" \<Lambda>] by blast
+  then show ?thesis using s'(1) L by blast
+qed
+
+theorem confirm_enabled:
+  assumes I: "steady_in F I" "on_chain I (rule F I) D" "lock (objects (state D) (obj F I)) = Some F"
+    and J: "\<forall>J \<in> set (parts F). anchored_for F J \<and> evident F J (Locked F)"
+  shows "enabled F I D (Confirmed F)"
+proof -
+  note l = locked_version[OF I(2,3)]
+  have IL: "I \<in> in_lane F" using l(2) unfolding in_lane_def by simp
+  obtain s' \<Lambda> where s': "catches_up F I (state D) s'" "\<forall>J \<in> set (parts F). shown s' F J (Locked F) (\<Lambda> J)"
+    "\<forall>(Y, \<kappa>, E, c) \<in> certs F (set (parts F)) \<Lambda>. \<exists>t. inst.exists_at Y t c" using receipts_together[OF IL I(1,2) J] by blast
+  have "objects s' = objects (state D)" using catches_up_effect[OF s'(1)] by blast
+  then have "\<forall>n. exec I n s' (Confirm F \<Lambda>) \<noteq> None" using l I(3) s'(2) unfolding all_locked_def by (simp add: Let_def all_locked_def)
+  then show ?thesis unfolding enabled_def using s'(1,3) by (intro exI[of _ s'] exI[of _ "Confirm F \<Lambda>"]) simp
+qed
+
+theorem commit_enabled:
+  assumes wf: "wf_founding F" and R: "R = hd (arbs F)" "steady_in F R" "on_chain R (rule F R) D" "F \<notin> committed (state D)"
+    and J: "\<forall>J \<in> set (parts F). anchored_for F J \<and> evident F J (Confirmed F)"
+  shows "\<exists>s' \<Gamma>. catches_up F R (state D) s' \<and> (\<forall>n < deadline F. exec R n s' (Commit F \<Gamma>) \<noteq> None) \<and> (\<forall>(Y, \<kappa>, E, c) \<in> uses R (Commit F \<Gamma>). \<exists>t. inst.exists_at Y t c)"
+proof -
+  have RL: "R \<in> in_lane F" using wf R(1) unfolding wf_founding_def in_lane_def by simp
+  obtain s' \<Gamma> where s': "catches_up F R (state D) s'" "\<forall>J \<in> set (parts F). shown s' F J (Confirmed F) (\<Gamma> J)"
+    "\<forall>(Y, \<kappa>, E, c) \<in> certs F (set (parts F)) \<Gamma>. \<exists>t. inst.exists_at Y t c" using receipts_together[OF RL R(2,3) J] by blast
+  have "F \<notin> committed s'" using catches_up_records[OF s'(1)] R(4) by simp
+  then have "\<forall>n < deadline F. exec R n s' (Commit F \<Gamma>) \<noteq> None" using wf R(1) s'(2) by (simp add: all_confirmed_def)
+  then show ?thesis using s'(1,3) by (intro exI[of _ s'] exI[of _ \<Gamma>]) simp
+qed
+
+lemma lock_origin_seq:
+  "\<lbrakk>rseq I s l s'; lock (objects s' (obj F I)) = Some F\<rbrakk> \<Longrightarrow> lock (objects s (obj F I)) = Some F \<or> (\<exists>(h, r) \<in> set l. emits r = Some (Locked F))"
+proof (induction rule: rseq.induct)
+  case (rseq_cons h s r s1 l s2)
+  have "lock (objects s1 (obj F I)) = Some F \<Longrightarrow> lock (objects s (obj F I)) = Some F \<or> emits r = Some (Locked F)"
+    using exec_object[OF rseq_cons.hyps(1), of "obj F I"] by (elim disjE exE conjE) simp_all
+  then show ?case using rseq_cons.IH[OF rseq_cons.prems] by auto
+qed simp
+
+lemma confirmed_has_lock:
+  assumes D: "on_chain I \<kappa> D" "mach.holds_at D k (carries (Confirmed F))"
+  shows "\<exists>j. mach.holds_at D j (carries (Locked F))"
+proof -
+  obtain r where r: "(k, r) \<in> set (trace 0 (chain D))" "emits r = Some (Confirmed F)" using holds_trace[OF D(2)] by blast
+  then obtain \<Lambda> where rr: "r = Confirm F \<Lambda>" by (cases r) auto
+  obtain l1 l2 s1 s2 where s: "trace 0 (chain D) = l1 @ (k, r) # l2" "rseq I (genesis I) l1 s1" "exec I k s1 r = Some s2"
+    using rseq_split[OF on_chain_seq[OF D(1)] r(1)] by blast
+  have "lock (objects s1 (obj F I)) = Some F" using s(3) unfolding rr by (auto simp: Let_def split: if_split_asm)
+  from lock_origin_seq[OF s(2) this] first_free obtain h r' where a: "(h, r') \<in> set l1" "emits r' = Some (Locked F)" by auto
+  then have "(h, r') \<in> set (trace 0 (chain D))" using s(1) by simp
+  from trace_holds[OF this a(2)] show ?thesis by blast
+qed
+
+text \<open>Every instance is safe and live, and the first arbiter has ordered the commit. Then every participant applies it.\<close>
+
+theorem non_triviality:
+  assumes ne: "\<not> may_exit F" and wf: "wf_founding F" and fr: "fresh F" and all: "\<forall>X \<in> in_lane F. safe_for F X \<and> live_for F X"
+    and c: "evident F (hd (arbs F)) (Decided F Com)"
+  shows "\<forall>I \<in> set (parts F). evident F I (In F Com)"
+proof
+  fix I assume I: "I \<in> set (parts F)"
+  let ?H = "hd (arbs F)"
+  have A: "arbs F \<noteq> []" "?H \<in> set (arbs F)" using wf unfolding wf_founding_def by auto
+  have R: "\<forall>R \<in> set (arbs F). safe_for F R \<and> live_for F R" using all unfolding in_lane_def by blast
+  have sI: "safe_for F I" "live_for F I" using all I unfolding in_lane_def by blast+
+  have c': "evident F ?H (says F ?H Com)" using c unfolding says_def by simp
+  have "steady_in F ?H" "anchored_for F I" using R A(2) sI unfolding safe_for_iff by blast+
+  from commit_shows_confirmations[OF refl A(1) this(1) c' I this(2)] obtain D k where D: "on_chain I (rule F I) D" "mach.holds_at D k (carries (Confirmed F))" by blast
+  from confirmed_has_lock[OF this] obtain j where "mach.holds_at D j (carries (Locked F))" by blast
+  from applies_the_decision[OF ne wf fr R c' I sI D(1) this] show "evident F I (In F Com)" by blast
 qed
 
 end

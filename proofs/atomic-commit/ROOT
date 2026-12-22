@@ -39,3 +39,4 @@ session Atomic_Commit_Confirmed in confirmed = Atomic_Commit_Rosters +
     Fork_Before_Confirm
     Fork_At_Arbiter
     All_Safe_Commit
+    Confirm_Needed
