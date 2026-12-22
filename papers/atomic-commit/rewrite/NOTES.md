@@ -49,3 +49,17 @@ When the rewrite was made, two pieces of work were present in the tree and not c
 - The count of victims over later versions of an object (old Section 13): stated there without a proof; same place.
 - Arbiters that form one body with a quorum system of their own, such as the members of all participants: open; same place.
 - Zhao's account of earlier commit protocols; the finality of what a judge should do with evidence (economics).
+
+## 5. Language pass and later facts (22 December 2026)
+
+This section supersedes section 1 and item 3 of section 2. The sections above use the old vocabulary; `TERMS.md` maps it to the paper's.
+
+- **Folded in:** the round-5 repairs (`../CHANGES-ROUND-5.md`), the mechanization as of commit 57ca89d (`../MECHANIZED.md`), and the prior-art corrections (`../PRIOR-ART.md`). `refs-extra.bib` is merged into `../refs.bib`.
+- **The abstract is out of date.** Its last sentence says that liveness and the lower bound are proved on paper. The lower bound and its tightness are machine-checked (`theorem_11_tradeoff`, `theorem_12_every_point`). Only the termination of the chain protocol
+  itself (Theorem A.14) is on paper. The abstract was left as it is.
+- **Double spending is now Section 8 and Result 9.** Theorem A.24 is the old B.1; the countermeasures stay in B.1. The count is attributed to Zeno and ZLB. `theorem_13b_lanes` joins it to validity.
+- **Attainment for commit by the overlay ledger of Tas, Tse and Wang** (related work) is an inference recorded in `../PRIOR-ART.md`, not a statement of their paper.
+- **Figures** with the new terms are in `figures/`; those in `../figures/` belong to the old draft.
+- **Read at the source for this pass:** the count in Zeno and in ZLB, Gasper Section 8.6, Theorems 1 and 2 of Tas, Tse and Wang, Definition 19 and the same-epoch condition of ePrint 2022/1205, Heterogeneous Paxos 9.1, Charlotte 6.3, abstracts of the other new entries. The IBC specification was not reopened; its
+  three client parameters are as `../PRIOR-ART.md` reports them.
+- **Open:** the title still asks a question and says "atomic step", which the text no longer does.

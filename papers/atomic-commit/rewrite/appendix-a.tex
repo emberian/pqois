@@ -2,381 +2,381 @@
 
 This appendix states every result exactly, with its proof or its theorem name. Table~\ref{tab:all} gives the status of each, including
 those of Appendix~\ref{app:secondary}. Theorem names are those of the Isabelle/HOL development. Proofs of machine-checked statements are
-given in short. ``Runs'' are rows of the tables in Appendix~\ref{app:model}. A run checks finitely many configurations completely, unless its row says
-that schedules are sampled. It is evidence beside a proof and never in place of one.
+given in short form. ``Runs'' are rows of the tables in Appendix~\ref{app:model}. A run explores finitely many configurations exhaustively, unless its row says
+that schedules are sampled. Runs supplement the proofs and do not replace them.
 
 \begin{table*}[p]
 \caption{Status of every statement. M: machine-checked in Isabelle/HOL. P: proved on paper.}\label{tab:all}
-\centering\small
-\begin{tabularx}{\textwidth}{@{}l>{\RR}p{0.23\textwidth}>{\RR}p{0.15\textwidth}>{\RR}X>{\RR}p{0.15\textwidth}@{}}
+\centering\footnotesize
+\begin{tabularx}{\textwidth}{@{}l>{\RR}p{0.19\textwidth}>{\RR}p{0.13\textwidth}>{\RR}X>{\RR}p{0.12\textwidth}@{}}
 \toprule
  & Statement & Status & Theorems & Runs \\
 \midrule
 \ref{lem:one} & one chain & M & \isa{lemma_1_one_chain} & \\
-\ref{lem:convict} & contradiction convicts & M & \isa{lemma_2_contradiction_convicts}, \isa{guilty_is_corrupt} & G1--G4, signers \\
-\ref{lem:closings} & forks and closings convict & M & \isa{lemma_20_forks_and_closings_convict}, \isa{lemma_20_two_closings_convict} & G5, G6 \\
+\ref{lem:convict} & incompatible statements & M & \isa{lemma_2_contradiction_convicts}, \isa{guilty_is_corrupt} & G1--G4, signers \\
+\ref{lem:closings} & conflicting digests and handovers & M & \isa{lemma_20_forks_and_closings_convict}, \isa{lemma_20_two_closings_convict} & G5, G6 \\
 \ref{lem:thresholds} & thresholds & M & \isa{agreement_threshold}, \isa{conviction_threshold}, \isa{proper_rule_meets_both}, \isa{sound_numbers_needed},
   \isa{stated_size_must_be_counted} & G8, G9 \\
-\ref{lem:pairs} & contradictory pairs & M, dictionaries as functions & \isa{decided_contradictory}, \isa{endorsed_contradictory}, \isa{applied_contradictory}, \isa{out_in_contradictory},
+\ref{lem:pairs} & incompatible pairs & M, dictionaries as functions & \isa{decided_contradictory}, \isa{endorsed_contradictory}, \isa{applied_contradictory}, \isa{out_in_contradictory},
   \isa{locked_contradictory}, \isa{hand_offs_contradictory} & K1, K2, K4, K5 \\
 \midrule
-\ref{prop:fence} & the fence & M & \isa{proposition_22a}, \isa{proposition_22_fence}, \isa{own_and_accepted}, \isa{proposition_22b_accepted}, \isa{proposition_22b_own}, \isa{sufficient_condition},
+\ref{prop:fence} & one chain across validator-set changes & M & \isa{proposition_22a}, \isa{proposition_22_fence}, \isa{own_and_accepted}, \isa{proposition_22b_accepted}, \isa{proposition_22b_own}, \isa{sufficient_condition},
   \isa{fence_general} & H3, H4, H8, H9, H12, H16, H17 \\
-\ref{prop:needed} & (S1), (S2) are needed & (a), (b) for one instance M; in a lane P & \isa{S1_needed}, \isa{S2_needed} & H1, H2, H19, H20 \\
-\ref{prop:shortcuts} & three shortcuts & P; the step that breaks (c) M & \isa{numbers_in_the_entry_needed} & H10, H11, H13, H14, H18 \\
+\ref{prop:needed} & necessity of (S1), (S2) & (a), (b) for one instance M; in a transaction P & \isa{S1_needed}, \isa{S2_needed} & H1, H2, H19, H20 \\
+\ref{prop:shortcuts} & insufficient verification rules & the acceptance of incompatible statements M; in a transaction P & \isa{proposition_23a}, \isa{proposition_23b_grows}, \isa{proposition_23b_shrinks}, \isa{numbers_in_the_entry_needed} & H10, H11, H13, H14, H18 \\
 \midrule
 \ref{thm:agree} & agreement & M & \isa{theorem_3_one_outcome}, \isa{theorem_3_agreement} & B, X, H17 \\
 \ref{cor:own} & participants as arbiters & M & \isa{corollary_4} & O \\
 \ref{prop:allunsafe} & all arbiters unsafe & P & & B \\
 \ref{thm:valid} & validity & M & \isa{theorem_6_validity} & B, V1 \\
-\ref{thm:contain} & containment & (i), (ii) P; (iii) M & \isa{theorem_10_iii} & (iii): B, X \\
+\ref{thm:contain} & containment of losses & (i), (ii) P; (iii) M & \isa{theorem_10_iii} & (iii): B, X \\
 \ref{thm:term} & termination & P & & B, without times \\
-\ref{prop:dead} & a dead arbiter blocks & P & & B \\
+\ref{prop:dead} & blocking by a crashed arbiter & P & & B \\
 \ref{thm:nontriv} & non-triviality & P & & N \\
 \midrule
-\ref{lem:across} & evidence across rosters & M & \isa{lemma_24}, \isa{evidence_across_rosters}, \isa{judged_guilty}, \isa{participant_pairs_across_rosters} & G7 \\
+\ref{lem:across} & evidence across validator-set changes & M & \isa{lemma_24}, \isa{evidence_across_rosters}, \isa{judged_guilty}, \isa{participant_pairs_across_rosters} & G7 \\
 \midrule
-\ref{prop:timeout} & a lock with a timer & P & & L1 \\
+\ref{prop:timeout} & locks with timeouts & P & & L1 \\
 \ref{prop:indep} & independent arbiters & P & & I1--I3 \\
-\ref{prop:prune} & a forgetful arbiter & P & & P1, P2 \\
-\ref{prop:old} & old records & P & & Q1--Q3 \\
+\ref{prop:prune} & deletion of outcome records & P & & P1, P2 \\
+\ref{prop:old} & old descriptors & P & & Q1--Q3 \\
 \midrule
-\ref{thm:lower} & the price & P & & T1 \\
-\ref{thm:tight} & every point is attained & P & & T2--T8 \\
+\ref{thm:lower} & lower bound on liveness & M & \isa{theorem_11_tradeoff} & T1 \\
+\ref{thm:tight} & tightness & M & \isa{theorem_12_every_point}, \isa{theorem_12_agreement}, \isa{theorem_12_validity}, \isa{theorem_12_nontriviality}, \isa{theorem_12_termination}, \isa{theorem_12_termination_unsafe}, \isa{view_succeeds} & T2--T8 \\
 \midrule
-\ref{thm:double} & one object, several lanes & (a), (c) P; the count in (b) M & \isa{theorem_13b}, \isa{disjoint_honest_signers} & D1, signers \\
-\ref{prop:index} & a shared first arbiter & P & & D7, D8 \\
-\ref{thm:joint} & joint holding & P & & D4--D6, D9, J0--J5 \\
-\ref{thm:exit} & the exit & (a), (b) M; (c), (d) P & \isa{theorem_25a}, \isa{theorem_25b}, \isa{theorem_25b_safe} & E0--E10, X \\
-\ref{prop:seal} & sealed payloads & P & & S1--S6 \\
+\ref{thm:double} & double spending & (a), (c) P; (b) M & \isa{theorem_13b_lanes}, \isa{theorem_13b} & D1, signers \\
+\ref{prop:index} & shared first arbiter & P & & D7, D8 \\
+\ref{thm:joint} & joint custody & P & & D4--D6, D9, J0--J5 \\
+\ref{thm:exit} & cooperative termination & (a), (b) M; (c), (d) P & \isa{theorem_25a}, \isa{theorem_25b}, \isa{theorem_25b_safe}, \isa{theorem_25b_convicts} & E0--E10, X \\
+\ref{prop:seal} & encrypted payloads & P & & S1--S6 \\
 \bottomrule
 \end{tabularx}
 \end{table*}
 
-\subsection{One roster}
+\subsection{Accountability of one validator set}
 
-A roster is a list of members with the numbers $q$ and $f$. They are \emph{sound} if the members are distinct, $n$ is their number, $q \le n$ and $2q - n \ge f + 1$. A
-threshold rule $\kappa$ is \emph{proper} if $q \le \kappa \le n$ for every roster with sound numbers. For $f$ Byzantine and $c$ crashed members the choice
-$n \ge 3f + 2c + 1$, $q = n - f - c$ is sound, since $2q - n = n - 2f - 2c \ge f + 1$. Two rosters are the same only if their members and numbers are.
+A validator set is a list of validators with the parameters $q$ and $f$. The parameters are \emph{valid} if the validators are distinct, $n$ is their number, $q \le n$ and $2q - n \ge f + 1$. A
+threshold rule $\kappa$ is \emph{admissible} if $q \le \kappa \le n$ for every validator set with valid parameters. For $f$ Byzantine and $c$ crashed validators the choice
+$n \ge 3f + 2c + 1$, $q = n - f - c$ is valid, since $2q - n = n - 2f - 2c \ge f + 1$. Two validator sets are equal only if their validators and parameters are.
 
 \begin{lem}[one chain]\label{lem:one}
-If at most $2\kappa - n - 1$ members of a roster are corrupt, every digest that has a certificate of the roster in one epoch at threshold $\kappa$ commits to a chain whose blocks of that epoch are
+If at most $2\kappa - n - 1$ validators of a validator set are corrupt, every digest that has a certificate of the validator set in one epoch at threshold $\kappa$ commits to a chain whose blocks of that epoch are
 valid, and of two such digests one extends the other.
 \end{lem}
 \begin{proof}
-Two sets of $\kappa$ signers share $2\kappa - n$ members, so an honest one signed both digests. Apply (F1) and (F2) to it.
+Two sets of $\kappa$ signers share $2\kappa - n$ validators, so an honest one signed both digests. Apply (F1) and (F2) to it.
 \end{proof}
 
-\begin{lem}[contradiction convicts]\label{lem:convict}
-Let two receipts of one roster in one epoch, with certificates at thresholds $\kappa$ and $\kappa'$, be for contradictory statements, and let neither statement be in the chain of the closing
-digest $H$ that its own certificate carries. Then at least $\kappa + \kappa' - n$ members signed both certificates, and all who did are corrupt.
+\begin{lem}[incompatible statements]\label{lem:convict}
+Let two receipts of one validator set in one epoch, with certificates at thresholds $\kappa$ and $\kappa'$, be for incompatible statements, and let neither statement be in the chain of the boundary
+digest $H$ that its own certificate contains. Then at least $\kappa + \kappa' - n$ validators signed both certificates, and all who did are corrupt.
 \end{lem}
 \begin{proof}
-Suppose an honest member signed $D$ and $D'$. Both messages carry the same $H$, and one digest, say $D'$, extends the other, by (F2). The blocks of $\ch(D')$ after $\ch(H)$ contain both statements, and by
+Suppose an honest validator signed $D$ and $D'$. Both messages contain the same $H$, and one digest, say $D'$, extends the other, by (F2). The blocks of $\ch(D')$ after $\ch(H)$ contain both statements, and by
 (F1) and (F4) they are valid from the state under $H$. No such sequence exists.
 \end{proof}
 
-The judge needs the two receipts, the roster, and for each statement that its height lies beyond the length of $\ch(H)$, for the $H$ \emph{in the certificate}. The restriction to one epoch protects the
-next roster. If an unsafe roster has put two contradictory statements on its chain, every later digest is over both. A judge who does not look when they were made, who takes the start of the epoch from
-whichever hand-off is supplied, or who believes a height that a member wrote, convicts honest members of the next roster (runs G1 to G3). A judge who takes the closing digest from the certificates does not (G4).
+The auditor needs the two receipts, the validator set, and for each statement that its height lies beyond the length of $\ch(H)$, for the $H$ \emph{in the certificate}. The restriction to one epoch protects the
+validators of the next epoch. If an unsafe validator set has put two incompatible statements on its chain, every later digest covers both. An auditor that ignores when they were made, that takes the start of the epoch from
+whichever handover is supplied, or that relies on a height stated by a validator, blames honest validators of the next epoch (runs G1 to G3). An auditor that takes the boundary digest from the certificates does not (G4).
 
-\begin{lem}[forks and closings convict]\label{lem:closings}
-Let two certificates of one roster in one epoch, at thresholds $\kappa$ and $\kappa'$, be for digests $D$ and $D'$ such that neither extends the other, or such that the last block of $D$ holds a hand-off and $D'$ extends
-$D$ and differs from it. Then at least $\kappa + \kappa' - n$ members signed both, and all who did are corrupt. In particular two hand-off receipts with different digests convict, even if they name the same roster.
+\begin{lem}[conflicting digests and handovers]\label{lem:closings}
+Let two certificates of one validator set in one epoch, at thresholds $\kappa$ and $\kappa'$, be for digests $D$ and $D'$ such that neither extends the other, or such that the last block of $D$ contains a handover and $D'$ extends
+$D$ and differs from it. Then at least $\kappa + \kappa' - n$ validators signed both, and all who did are corrupt. In particular, two handover receipts with different digests identify corrupt validators, even if they name the same validator set.
 \end{lem}
 \begin{proof}
-An honest member that signed both would by (F2) be in the second case. By (F4) $D$ adds a block to $H$, so its last block belongs to the epoch, and by (F3) no valid chain of the epoch goes on after it. Of two different digests
-that both end with a hand-off, either neither extends the other or one goes on after the other.
+An honest validator that signed both would by (F2) be in the second case. By (F4) $D$ adds a block to $H$, so its last block belongs to the epoch, and by (F3) no valid chain of the epoch continues after it. Of two different digests
+that both end with a handover, either neither extends the other or one continues after the other.
 \end{proof}
 
 \begin{lem}[thresholds]\label{lem:thresholds}
 Let $\kappa \le n$.
 \begin{enumerate}[label=(\alph*),leftmargin=2.1em]
-\item Any two sets of $\kappa$ members share one outside every set of $b \le n$ members if and only if $b \le 2\kappa - n - 1$.
-\item Any two sets of $\kappa$ members share at least $j$ if and only if $j \le 2\kappa - n$.
-\item With sound numbers and a proper rule, $2\kappa - n \ge f + 1$: agreement holds with $f$ corrupt members and a contradiction convicts $f + 1$. For the rule $\kappa = q$, sound numbers are also necessary for this.
-\item If $n$ is a number that the hand-off states and nobody counts, two quorums can be disjoint although $q \le n$ and $2q - n \ge f + 1$ hold of the stated numbers.
+\item Any two sets of $\kappa$ validators share one outside every set of $b \le n$ validators if and only if $b \le 2\kappa - n - 1$.
+\item Any two sets of $\kappa$ validators share at least $j$ if and only if $j \le 2\kappa - n$.
+\item With valid parameters and an admissible rule, $2\kappa - n \ge f + 1$: agreement holds with $f$ corrupt validators, and two incompatible statements identify $f + 1$. For the rule $\kappa = q$, valid parameters are also necessary for this.
+\item If $n$ is a number that the handover states and no verifier counts, two quorums can be disjoint although $q \le n$ and $2q - n \ge f + 1$ hold for the stated numbers.
 \end{enumerate}
 \end{lem}
 \begin{proof}
-(a) to (c) are counts of intersections. (d) Seven members, $n = 4$, $q = 3$, $f = 1$.
+(a) to (c) are counts of intersections. (d) Seven validators, $n = 4$, $q = 3$, $f = 1$.
 \end{proof}
 
-\begin{lem}[contradictory pairs]\label{lem:pairs}
-Under the rules of Table~\ref{tab:rules} and of Section~\ref{sec:roster}, and with an instance's records kept under their keys, each of the following pairs is contradictory, from every state:
+\begin{lem}[incompatible pairs]\label{lem:pairs}
+Under the rules of Table~\ref{tab:rules} and of Section~\ref{sec:roster}, and with an instance's records stored under their keys, each of the following pairs is incompatible, from every initial state:
 $\st{Commit}(T)$ and $\st{Fail}(T)$ at $R_1$; $\st{Endorsed}(T, \com)$ and $\st{Endorsed}(T, \fail)$ at a later arbiter; $\st{Applied}(T, \com)$ and $\st{Applied}(T, \fail)$ at a participant;
-$\st{Locked}(T, x, v)$ and $\st{Locked}(T', x, v)$ for $T \ne T'$; with the exit of Appendix~\ref{app:exit}, $\st{Out}(T)$ and $\st{In}(T, o)$. Two different hand-offs of one epoch are
-contradictory among the blocks of that epoch.
+$\st{Locked}(T, x, v)$ and $\st{Locked}(T', x, v)$ for $T \ne T'$; with the cooperative termination of Appendix~\ref{app:exit}, $\st{Out}(T)$ and $\st{In}(T, o)$. Two different handovers of one epoch are
+incompatible among the blocks of that epoch.
 \end{lem}
 \begin{proof}
-In each pair the second statement's guard reads what the first one wrote, and no request removes it: the record of $T$, the version of the object, the lock, the refusal. For $\st{Fail}$ before $\st{Commit}$ the
+In each pair the guard of the second statement reads what the first one wrote, and no request removes it: the record of $T$, the version of the object, the lock, the refusal. For $\st{Fail}$ before $\st{Commit}$ the
 guards read the height, which grows.
 \end{proof}
 
-\subsection{Following an instance}
+\subsection{Safety across validator-set changes}
 
-Entries, counting, successors, walks and acceptance are defined in (V1) and (V2). True entries, timely certificates, steady instances and (S1), (S2) are defined in Section~\ref{sec:roster}.
+Consensus states, valid certificates, verified sequences and acceptance are defined in (V1) and (V2). Canonical consensus states, timely certificates, correct instances and (S1), (S2) are defined in Section~\ref{sec:safefor}.
 
-\begin{prop}[the fence]\label{prop:fence}
+\begin{prop}[one chain across validator-set changes]\label{prop:fence}
 \begin{enumerate}[label=(\alph*),leftmargin=2.1em]
-\item For every instance and rule, each epoch has at most one true entry, and all digests with timely certificates lie on one valid chain.
-\item If $X$ is steady, this chain holds every statement for which $X$ has a certificate under a true entry while the roster of that entry serves.
-\item If $F$'s anchor for $X$ is true and (S2) holds, the chain holds every statement of $X$ that a steady instance accepts in the lane.
+\item For every instance and rule, each epoch has at most one canonical consensus state, and all digests with timely certificates lie on one valid chain.
+\item If $X$ is correct, this chain contains every statement for which $X$ has a certificate under a canonical consensus state while the validator set of that state is active.
+\item If $F$'s checkpoint for $X$ is canonical and (S2) holds, the chain contains every statement of $X$ that a correct instance accepts in the transaction.
 \end{enumerate}
 \end{prop}
 \begin{proof}
-(a) By induction on the epoch $e$. Take two timely certificates under the one true entry of $e$. At the later of the two times both exist and the roster is still safe, because corruption only grows. So they share a member that is honest at that
-time, and its digests are on one chain, valid from the state under the closing digest of the entry. A digest that ends with the hand-off is not continued (Lemma~\ref{lem:closings}), so all others are prefixes of it, and two such digests are equal. A valid last block names one roster. Hence
-there is one true entry of epoch $e+1$, and its closing digest extends every timely digest of epoch $e$.
-(b) While the roster serves it is safe, so the certificate is timely.
-(c) The walk starts at a true entry. If an entry on it is true, its successor was recorded on a receipt that existed at that moment, when the roster was safe by (S2). So the receipt is timely and the successor true. A certificate on which a statement is accepted is timely for the same reason, and a
-statement accepted on a path is in a true closing digest.
+(a) By induction on the epoch $e$. Take two timely certificates under the one canonical consensus state of $e$. At the later of the two times both exist and the validator set is still safe, because the set of corrupt validators only grows. So they share a signer that is honest at that
+time, and its digests are on one chain, valid from the state under the boundary digest of the consensus state. A digest that ends with the handover is not continued (Lemma~\ref{lem:closings}), so all others are prefixes of it, and two such digests are equal. A valid last block names one validator set. Hence
+there is one canonical consensus state of epoch $e+1$, and its boundary digest extends every timely digest of epoch $e$.
+(b) While the validator set is active it is safe, so the certificate is timely.
+(c) The verified sequence starts at a canonical consensus state. If a consensus state in it is canonical, the next one was recorded on a receipt that existed at that moment, when the validator set was safe by (S2). So the receipt is timely and the next consensus state canonical. A certificate on which a statement is accepted is timely for the same reason, and a
+statement accepted on a Merkle path is in a canonical boundary digest.
 \end{proof}
 
-(S2) holds if the roster of each true entry, from $F$'s anchor on, stays safe until every steady instance of the lane has recorded its successor. The proof needs less than (S2). It is enough that any two certificates which steady instances of the lane used under one entry of a walk share a signer who was honest at the
-later of the two uses. Then no two contradictory statements are accepted, even if the anchor in $F$ is false, as long as it is the same for all. A true anchor is what joins the accepted statements to the chain on which $X$ itself acts.
+(S2) holds if the validator set of each canonical consensus state, from $F$'s checkpoint on, stays safe until every correct instance of the transaction has recorded the next one. The proof needs less than (S2). It is sufficient that any two certificates which correct instances of the transaction used under one consensus state of a verified sequence share a signer who was honest at the
+later of the two uses. Then no two incompatible statements are accepted, even if the checkpoint in $F$ is not canonical, as long as it is the same for all verifiers. A canonical checkpoint is what places the accepted statements on the chain on which $X$ itself acts.
 
-\begin{prop}[both conditions are needed]\label{prop:needed}
+\begin{prop}[necessity of both conditions]\label{prop:needed}
 \begin{enumerate}[label=(\alph*),leftmargin=2.1em]
-\item There is an execution in which $X$ is steady, the anchor is true, everybody follows (V1) and (V2), only a retired roster is corrupted, and two contradictory statements of $X$ are accepted.
-\item There is one in which (S2) holds and the serving roster of $X$ certifies two contradictory statements.
-\item Consequently, if a retired roster of every arbiter is corrupted while a verifier may still believe it, two safe participants can be made to apply different outcomes. If one of a participant is, another participant can be made to apply $\com$ although the first never locked.
-  Both remain possible if verifiers refuse epochs older than the newest hand-off they have been shown.
+\item There is an execution in which $X$ is correct, the checkpoint is canonical, all verifiers obey (V1) and (V2), only a retired validator set is corrupted, and two incompatible statements of $X$ are accepted.
+\item There is one in which (S2) holds and the active validator set of $X$ certifies two incompatible statements.
+\item Consequently, if a retired validator set of every arbiter is corrupted while a verifier may still accept it, two safe participants can be made to apply different outcomes. If one of a participant is, another participant can be made to apply $\com$ although the first never locked.
+  Both remain possible if verifiers reject epochs older than the latest handover they have received.
 \end{enumerate}
 \end{prop}
 \begin{proof}
-(a) Roster 1 certifies a statement and hands off. One verifier records this. Then roster 1 is corrupted and certifies the contrary in a digest that extends its chain before the first statement. The other verifier has not been shown the hand-off. (b) Roster 2 is corrupt from the start, and no verifier counts its certificates.
-(c) Take $\com$ and $\fail$ of each arbiter for the statements in (a). For the participant, its retired roster certifies a lock. Nothing forces the attacker to show a hand-off.
+(a) The validators of epoch 1 certify a statement and a handover. One verifier records the handover. Then the validator set of epoch 1 is corrupted and certifies an incompatible statement in a digest that extends its chain from a point before the first statement. The other verifier has not received the handover. (b) The validator set of epoch 2 is corrupt from the start, and no verifier uses its certificates.
+(c) Take $\com$ and $\fail$ of each arbiter for the statements in (a). For the participant, its retired validator set certifies a lock. The adversary need not deliver any handover.
 \end{proof}
 
-\begin{prop}[three shortcuts]\label{prop:shortcuts}
-Let every roster of every instance have at most $f(e)$ corrupt members for ever, and let $T$ have two participants.
+\begin{prop}[insufficient verification rules]\label{prop:shortcuts}
+Let every validator set of every instance have at most $f(e)$ corrupt validators at all times, and let $T$ have two participants.
 \begin{enumerate}[label=(\alph*),leftmargin=2.1em]
-\item Let a verifier that has recorded a later entry of $X$ than $F$'s anchor, in any lane, start from the newest one, or from the newest of any sequence of successors that has an entry with the epoch number of $F$'s anchor. Then there is an execution in which the
+\item Let a verifier that has recorded a later consensus state of $X$ than $F$'s checkpoint, in any transaction, start from the latest one, or from the latest of any recorded sequence that contains a consensus state with the epoch number of $F$'s checkpoint. Then there is an execution in which the
   participants apply different outcomes.
-\item Let $F$ fix for each arbiter a number $\kappa$ of signers, at least the quorum of the roster at the anchor. If each arbiter changes to a roster with $f(e) \ge \kappa$, there is an execution in which the participants apply different outcomes. If one arbiter
-  changes to a roster with $n(e) < \kappa$ before it decides, a participant that has locked waits for ever, with every instance safe and live at its own quorum.
-\item Let two entries count as the same if they agree in the epoch, the members and the closing digest, and let $F$'s rule be the quorum. If the roster at each arbiter's anchor has one corrupt member, there is an execution in which the participants apply different outcomes.
+\item Let $F$ specify for each arbiter a number $\kappa$ of signers, at least the quorum of the validator set at the checkpoint. If each arbiter changes to a validator set with $f(e) \ge \kappa$, there is an execution in which the participants apply different outcomes. If one arbiter
+  changes to a validator set with $n(e) < \kappa$ before it decides, a participant that has locked waits forever, with every instance safe and live at its own quorum.
+\item Let two consensus states count as equal if they agree in the epoch, the validators and the boundary digest, and let $F$'s rule be the quorum. If the validator set at each arbiter's checkpoint has one corrupt validator, there is an execution in which the participants apply different outcomes.
 \end{enumerate}
 \end{prop}
 \begin{proof}
-(a) A stranger founds a lane with an object at $I_1$. Its record names the arbiters of $T$ with rosters of the stranger's under the epoch numbers of $F$'s anchors. These hand off, and $I_1$ records it. In $T$ both participants lock, the arbiters
-certify $\com$, and $I_2$ applies it. $I_1$ starts from the stranger's entries. The stranger's rosters certify $\fail$, and $I_1$ applies it. (b) In the first case the arbiters certify $\com$ and $I_2$ applies it. In each arbiter $\kappa$ corrupt members of the new roster sign a digest over $\fail$, and $I_1$ applies that. In
-the second case no certificate of the new roster has $\kappa$ signers, and Proposition~\ref{prop:dead} applies. (c) The stranger's record gives $F$'s anchors with the quorum one. The hand-off of the one corrupt member to a roster of the stranger's counts there, and $I_1$ records it as the successor of what it takes for
-$F$'s anchor. Go on as in (a).
+(a) A third party creates a transaction with an object at $I_1$. Its descriptor names the arbiters of $T$ with false validator sets, controlled by the third party, under the epoch numbers of $F$'s checkpoints. These certify handovers, and $I_1$ records them. In $T$ both participants lock, the arbiters
+certify $\com$, and $I_2$ applies it. $I_1$ starts from the false consensus states. The false validator sets certify $\fail$, and $I_1$ applies it. (b) In the first case the arbiters certify $\com$ and $I_2$ applies it. In each arbiter $\kappa$ corrupt validators of the new validator set sign a digest over $\fail$, and $I_1$ applies that. In
+the second case no certificate of the new validator set has $\kappa$ signers, and Proposition~\ref{prop:dead} applies. (c) The third party's descriptor contains $F$'s checkpoints with a quorum of one. A handover to a false validator set, signed by the one corrupt validator, is valid there, and $I_1$ records it as following what it takes for
+$F$'s checkpoint. Continue as in (a).
 \end{proof}
 
-For a fixed number between $f(e) + 1$ and $q(e)$ no false certificate arises while at most $f(e)$ members are corrupt. Beyond that two contradictory receipts convict $2\kappa - n(e)$ members, which can be none.
+For a fixed number between $f(e) + 1$ and $q(e)$ no false certificate arises while at most $f(e)$ validators are corrupt. Beyond that, two incompatible receipts identify $2\kappa - n(e)$ validators, which can be none.
 
-\subsection{The lane}
+\subsection{Properties of the protocol}
 
-In this subsection $F$ does not allow the exit of Appendix~\ref{app:exit}.
+In this subsection $F$ does not allow the cooperative termination of Appendix~\ref{app:exit}.
 
 \begin{thm}[agreement]\label{thm:agree}
-No steady participant applies two outcomes of $T$. If at least one arbiter is safe for the lane, no two steady participants apply different outcomes of $T$.
+No correct participant applies two outcomes of $T$. If for at least one arbiter the checkpoint in $F$ is canonical and (S2) holds, no two correct participants apply different outcomes of $T$.
 \end{thm}
 \begin{proof}
-On the one valid chain of a steady participant an application needs $x_j$ at version $v_j$ and leaves it at $v_j + 1$, and versions never decrease. The second part is the argument of Section~\ref{sec:enough}, with Proposition~\ref{prop:fence}(c) for the
-statements of the safe arbiter. The argument does not use that the arbiter is itself steady.
+On the one valid chain of a correct participant an application needs $x_j$ at version $v_j$ and leaves it at $v_j + 1$, and versions never decrease. The second part is the argument of Section~\ref{sec:enough}, with Proposition~\ref{prop:fence}(c) for the
+statements of the arbiter. The arbiter need not be correct: what its validator sets certify outside the chain has no effect as long as no correct participant accepts it, which (S2) ensures.
 \end{proof}
 
 \begin{cor}[participants as arbiters]\label{cor:own}
-If at most one participant of $T$ is not among its arbiters, no two participants that are safe for the lane apply different outcomes, whichever other instances are unsafe.
+If at most one participant of $T$ is not among its arbiters, no two participants that are safe for $T$ apply different outcomes, whichever other instances are unsafe.
 \end{cor}
 \begin{proof}
-Of two safe participants one is an arbiter, with the same anchor and rule in both roles.
+Of two safe participants one is an arbiter, with the same checkpoint and rule in both roles.
 \end{proof}
 
 \begin{prop}[all arbiters unsafe]\label{prop:allunsafe}
-If every arbiter of $T$ is unsafe and two participants are safe, there is an execution in which the two apply different outcomes. With one roster in each arbiter, $2\kappa - n$ corrupt members suffice in each.
+If every arbiter of $T$ is unsafe and two participants are safe, there is an execution in which the two apply different outcomes. With one validator set in each arbiter, $2\kappa - n$ corrupt validators suffice in each.
 \end{prop}
 \begin{proof}
-All participants lock, so $\Lambda$ exists. In each arbiter the honest members are divided between two valid chains, one with $\com$ and, at the first arbiter, one that reaches height $d$ without it. The corrupt members sign both. Both final certificates verify, and
-each safe participant is shown one.
+All participants lock, so $\Lambda$ exists. In each arbiter the honest validators are divided between two valid chains, one with $\com$ and, at the first arbiter, one that reaches height $d$ without it. The corrupt validators sign both. Both outcome certificates are valid, and
+each safe participant receives one.
 \end{proof}
 
 \begin{thm}[validity]\label{thm:valid}
-Let a steady participant apply $\com$ for $T$. Then for every participant $I_i$ there is a certificate that counts under some entry of $I_i$ and shows $\st{Locked}(T, x_i, v_i)$. If $I_i$ is safe for the lane, its chain holds the lock, and in every state of the chain from
+Let a correct participant apply $\com$ for $T$. Then for every participant $I_i$ there is a certificate that is valid under some consensus state of $I_i$ and shows $\st{Locked}(T, x_i, v_i)$. If the checkpoint of $I_i$ is canonical and (S2) holds for it, in particular if $I_i$ is safe for $T$, its chain contains the lock, and in every state of the chain from
 then until an application of $T$ the object is locked for $T$. No assumption is made on the arbiters.
 \end{thm}
 \begin{proof}
-The participant checked each receipt in $\Lambda$. The rest is Proposition~\ref{prop:fence}(c) and the guards: only $\st{Apply}(F, \cdot)$ ends the lock.
+The participant verified each receipt in $\Lambda$. The rest is Proposition~\ref{prop:fence}(c) and the guards: only $\st{Apply}(F, \cdot)$ ends the lock.
 \end{proof}
 
-\begin{thm}[containment]\label{thm:contain}
-Call an owner \emph{short} if its object is at a safe participant that applied $\com$, and some participant $I_i$ at which the step assigns it an object is unsafe, or is safe and applied $\fail$.
+\begin{thm}[containment of losses]\label{thm:contain}
+Call an owner \emph{worse off} if its object is at a safe participant that applied $\com$, and some participant $I_i$ at which the transaction assigns it an object is unsafe, or is safe and applied $\fail$.
 \begin{enumerate}[label=(\roman*),leftmargin=2.1em]
-\item If an owner is short in $T$, then $I_i$ is unsafe or every arbiter is.
-\item A safe participant $I_j$ changes only $x_j$ in the course of $T$, and gives it up only by applying $\com$.
-\item If two steady participants apply different outcomes, then for every arbiter there is a roster, in some epoch, of which at least $f + 1$ members each signed messages of that epoch that no member obeying (F1) to (F4) signs.
+\item If an owner is worse off in $T$, then $I_i$ is unsafe or every arbiter is.
+\item A safe participant $I_j$ changes only $x_j$ in the course of $T$, and transfers it only by applying $\com$.
+\item If two correct participants apply different outcomes, then for every arbiter there is a validator set, in some epoch, of which at least $f + 1$ validators each signed messages of that epoch that no validator obeying (F1) to (F4) signs.
 \end{enumerate}
 \end{thm}
 \begin{proof}
 (i) If $I_i$ is safe and applied $\fail$, Theorem~\ref{thm:agree} leaves no safe arbiter. (ii) The only requests of $T$ at $I_j$ are $\st{Lock}(F)$ and $\st{Apply}(F, \cdot)$. They act on $x_j$ alone, only with its owner's signature, and only $\com$ transfers it. (iii) The block that applied an
-outcome keeps the final certificate. So the two chains hold a certificate of each arbiter for each outcome, that of the receipt or, for a statement accepted on a path, that of the recorded hand-off. Lemma~\ref{lem:across} applies.
+outcome stores the outcome certificate. So the two chains contain a certificate of each arbiter for each outcome, that of the receipt or, for a statement accepted on a Merkle path, that of the recorded handover. Lemma~\ref{lem:across} applies.
 \end{proof}
 
-A participant that is safe and has stopped does not make an owner short. The owner waits, and nothing that it is owed goes to another.
+A participant that is safe and has crashed does not make an owner worse off. The owner waits, and nothing that it is owed is transferred to another party.
 
 \begin{thm}[termination]\label{thm:term}
-Let every arbiter of $T$ be safe and live, and let the lane have a relay that forwards every receipt it can fetch to every instance that can act on it. Let $I_j$ be a live safe participant that locks for $T$, and $t$ the latest of the time at which the network stabilizes, the time
-at which $R_1$ certifies a block of height at least $d$, and the time at which $I_j$ certifies its lock. Then $I_j$ applies an outcome by $t + (m+1)C + m\delta$. The other participants may be unsafe or dead.
+Let every arbiter of $T$ be safe and live, and let the transaction have a relayer that forwards every receipt it can fetch to every instance that can act on it. Let $I_j$ be a live safe participant that locks for $T$, and $t$ the latest of the time at which the network stabilizes, the time
+at which $R_1$ certifies a block of height at least $d$, and the time at which $I_j$ certifies its lock. Then $I_j$ applies an outcome by $t + (m+1)C + m\delta$. The other participants may be unsafe or crashed.
 \end{thm}
 \begin{proof}
-At $t$ the relay submits $\st{Fail}(F)$ to $R_1$. If $\com$ is recorded, a receipt for it exists, and otherwise one for $\fail$ exists by $t + C$. $R_1$ has receipts for exactly one outcome $o$. Suppose $R_1, \dots, R_{i-1}$ have receipts for $o$. The relay submits the endorsement of $o$ to $R_i$. If its guard fails, $R_i$ has recorded an
-outcome already. It did so on a receipt of $R_1$, so the outcome is $o$. Either way $R_i$ has a receipt for $o$ within $C + \delta$. After the last arbiter a final certificate exists. For $\com$ its $\Lambda$ is the one that $R_1$ checked, and is on the chain of $R_1$. $I_j$ orders the application within $C + \delta$.
+At $t$ the relayer submits $\st{Fail}(F)$ to $R_1$. If $\com$ is recorded, a receipt for it exists, and otherwise one for $\fail$ exists by $t + C$. $R_1$ has receipts for exactly one outcome $o$. Suppose $R_1, \dots, R_{i-1}$ have receipts for $o$. The relayer submits the endorsement of $o$ to $R_i$. If its guard fails, $R_i$ has recorded an
+outcome already. It did so on a receipt of $R_1$, so the outcome is $o$. Either way $R_i$ has a receipt for $o$ within $C + \delta$. After the last arbiter an outcome certificate exists. For $\com$ its $\Lambda$ is the one that $R_1$ verified, and is on the chain of $R_1$. $I_j$ orders the application within $C + \delta$.
 \end{proof}
 
-A participant may lock after the deadline. It then waits for a fail. A lock receipt stays usable if its instance dies, also after a hand-off, by the second case of (V2). If verifiers bound the age of an anchor, they need in addition a current one, and the time to get it is not counted.
+A participant may lock after the deadline. It then waits for a fail. A lock receipt stays usable if its instance crashes, also after a handover, by the second case of (V2). If verifiers bound the age of a checkpoint, they need in addition a current one, and the time to obtain it is not included.
 
-The theorem asks for safe arbiters only so that they answer coherently. If every arbiter, safe or not, issues a receipt for some outcome for which those before it exist, the same induction yields a final certificate. Nothing obliges an unsafe arbiter to do so. In the model termination
-fails exactly when an arbiter is dead (run B).
+The theorem requires safe arbiters only so that their answers are consistent. If every arbiter, safe or not, issues a receipt for some outcome for which those before it exist, the same induction yields an outcome certificate. An unsafe arbiter need not do so. In the model termination
+fails exactly when an arbiter has crashed (run B).
 
-\begin{prop}[a dead arbiter blocks]\label{prop:dead}
+\begin{prop}[blocking by a crashed arbiter]\label{prop:dead}
 If some arbiter never issues a receipt for an outcome of $T$, no participant applies an outcome of $T$.
 \end{prop}
 \begin{proof}
-A final certificate contains a receipt of every arbiter.
+An outcome certificate contains a receipt of every arbiter.
 \end{proof}
 
 \begin{thm}[non-triviality]\label{thm:nontriv}
-Let every instance of $T$ be safe and live, let the lane have a correct relay, let each $x_j$ be free at version $v_j$, let every participant order $\st{Lock}(F)$ below height $a_j$, and let $R_1$ order $\st{Commit}(F, \Lambda)$ with the resulting receipts below height $d$. Then every participant applies $\com$.
+Let every instance of $T$ be safe and live, let a correct relayer serve the transaction, let each $x_j$ be free at version $v_j$, let every participant order $\st{Lock}(F)$ below height $a_j$, and let $R_1$ order $\st{Commit}(F, \Lambda)$ with the resulting receipts below height $d$. Then every participant applies $\com$.
 \end{thm}
 \begin{proof}
-The commit is valid when it is ordered, since $\st{Fail}$ needs a height of at least $d$. So $\com$ is the only outcome with a receipt of $R_1$, and hence the only one with a final certificate. By Theorem~\ref{thm:term} every participant applies an outcome.
+The commit is valid when it is ordered, since $\st{Fail}$ needs a height of at least $d$. So $\com$ is the only outcome with a receipt of $R_1$, and hence the only one with an outcome certificate. By Theorem~\ref{thm:term} every participant applies an outcome.
 \end{proof}
 
-\subsection{Evidence across rosters}
+\subsection{Evidence across validator-set changes}\label{app:evidence}
 
-Let a statement $p$ \emph{leave the record $\rho$ against} $p'$ if after a block with $p$ the state shows $\rho$, no valid block removes $\rho$, and no valid block has $p'$ while $\rho$ is there. For instance $\st{Commit}(T)$ leaves ``$T$ is committed'' against $\st{Fail}(T)$.
+A statement $p$ \emph{persistently excludes} $p'$ if there is a property $\rho$ of the state such that after a block with $p$ the state has $\rho$, no valid block removes $\rho$, and no valid block contains $p'$ while $\rho$ holds. For instance, $\st{Commit}(T)$ persistently excludes $\st{Fail}(T)$, with $\rho$ the property that $T$ is recorded as committed. We call $\rho$ the \emph{record} of $p$.
 
-\begin{lem}[evidence across rosters]\label{lem:across}
-Let two verifiers follow an instance $X$ from one anchor with sound numbers under one proper rule $\kappa$, and let them accept the contradictory statements $p$ and $p'$ by (V2), on certificates that exist. Let $p$ leave a record against $p'$, and let $p'$ leave one against $p$ or a height separate the two, in the sense that $p$ is valid only below it and $p'$ only from it on. Then
-there is an entry on one of the two walks such that at least $2\kappa - n \ge f + 1$ members of its roster signed messages on which the judge below convicts. No honest member signs such messages. Nothing is assumed about the rosters of $X$.
+\begin{lem}[evidence across validator-set changes]\label{lem:across}
+Let two verifiers verify an instance $X$ from one checkpoint with valid parameters under one admissible rule $\kappa$, and let them accept the incompatible statements $p$ and $p'$ by (V2), on certificates that exist. Let $p$ persistently exclude $p'$. Let also $p'$ persistently exclude $p$, or let a height separate the two, in the sense that $p$ is valid only below it and $p'$ only from it on. Then
+there is a consensus state in one of the two verified sequences such that at least $2\kappa - n \ge f + 1$ validators of its validator set signed messages for which the auditor below identifies them as faulty. No honest validator signs such messages. Nothing is assumed about the validator sets of $X$.
 \end{lem}
 
-The judge convicts a member for the messages it signed in one epoch, if one of the following holds.
+The auditor identifies a validator as faulty, from the messages it signed in one epoch, if one of the following holds.
 \begin{enumerate}[label=\arabic*.,leftmargin=1.8em]
-\item Two messages carry different closing digests.
+\item Two messages contain different boundary digests.
 \item Two digests are not on one chain.
-\item One digest ends with a hand-off and another properly extends it.
-\item Under one digest a block of the epoch holds two different hand-offs.
+\item One digest ends with a handover and another properly extends it.
+\item Under one digest a block of the epoch contains two different handovers.
 \item The digests show $p$ and $p'$, both in blocks of the epoch.
 \item A digest shows $p$ or $p'$ in a block of the epoch at a height at which it is not valid.
-\item A digest shows a statement in a block of the epoch and its state lacks the record that the statement leaves.
-\item The state under the carried closing digest shows the record, and the state under the signed digest does not.
-\item The state under the carried closing digest shows the record of one statement, and the signed digest shows the other in a block of the epoch.
+\item A digest shows a statement in a block of the epoch, and its state lacks the record of that statement.
+\item The state under the boundary digest in the message has the record, and the state under the signed digest does not.
+\item The state under the boundary digest in the message has the record of one statement, and the signed digest shows the other in a block of the epoch.
 \end{enumerate}
 \begin{proof}
-No honest member is convicted, by (F1) to (F4). It remains to find one of the nine. If the walks part at an entry, there are two hand-off receipts under it, and 2, 3 or 4 applies. Otherwise one walk continues the other. If both statements were made in one epoch, 5 or 2 applies to the members that signed both certificates. Let $p_1$ be the statement of the earlier epoch and $p_2$ the
-other. The longer walk has the hand-off receipt for the epoch of $p_1$. If $p_1$ is not in the chain of that closing digest, 2 or 3 applies. If the pair is separated by a height and $p_1$ is the one that leaves no record, $p_2$ stands at a greater height than $p_1$, one of the two is misplaced, and 6 applies. Otherwise follow the record: missing
-under the closing digest of its epoch, 7; lost under a later one, 8; still there under the last, 9 for the certificate of $p_2$. In 6 to 9 all $\kappa$ signers are convicted.
+No honest validator is identified, by (F1) to (F4). It remains to find one of the nine. If the verified sequences diverge at a consensus state, there are two handover receipts under it, and 2, 3 or 4 applies. Otherwise one sequence is a prefix of the other. If both statements were made in one epoch, 5 or 2 applies to the validators that signed both certificates. Let $p_1$ be the statement of the earlier epoch and $p_2$ the
+other. The longer sequence includes the handover receipt for the epoch of $p_1$. If $p_1$ is not in the chain of that boundary digest, 2 or 3 applies. If the pair is separated by a height and $p_1$ is the statement without a record, $p_2$ is at a greater height than $p_1$, one of the two is at an invalid height, and 6 applies. Otherwise consider the record of $p_1$: if it is missing
+under the boundary digest of its epoch, 7 applies; if it is lost under a later one, 8; if it is still present under the last, 9 applies to the certificate of $p_2$. In 6 to 9 all $\kappa$ signers are identified.
 \end{proof}
 
-Items 7 to 9 read a state, and the judge can do so only if somebody opens it at that place. Only the closing digests from the epoch of $p_1$ up to the one before that of $p_2$ are needed. An honest roster that certified $p_2$ was given a path with the request, and can
+Items 7 to 9 inspect a state, which requires that a Merkle path to the relevant entry is available. Only the boundary digests from the epoch of $p_1$ up to the one before that of $p_2$ are needed. An honest validator set that certified $p_2$ received a path with the request, and can
 compute from it the path under the digest from which it started.
 
-The lemma covers the outcomes of every arbiter (\isa{lemma_24}). It also covers the pairs of a participant (\isa{participant_pairs_across_rosters}): $\st{Out}(T)$ and $\st{In}(T, o)$, $\st{In}(T, \com)$ and $\st{In}(T, \fail)$, and two locks of one version for different lanes, if the two records give the instance the same anchor and rule. The
-records are then the object with its version and lock, the consumer of the version, and the refusal.
+The lemma covers the outcomes of every arbiter (\isa{lemma_24}). It also covers the pairs of a participant (\isa{participant_pairs_across_rosters}): $\st{Out}(T)$ and $\st{In}(T, o)$, $\st{In}(T, \com)$ and $\st{In}(T, \fail)$, and two locks of one version for different transactions, if the two descriptors give the instance the same checkpoint and rule. The
+records are then the object with its version and lock, the identifier of the transaction that consumed the version, and the refusal.
 
-\subsection{Rules that cannot be removed}
+\subsection{Necessity of the protocol rules}
 
-\begin{prop}[a lock with a timer]\label{prop:timeout}
-Let a locked participant be allowed to apply $\fail$ on a condition on its own state and the time that has passed at it, one that comes to hold whatever other instances have certified. Then there is an execution in which every instance is safe and live, two participants apply
-different outcomes, and no instance certifies contradictory statements.
+\begin{prop}[locks with timeouts]\label{prop:timeout}
+Let a locked participant be allowed to apply $\fail$ on a condition on its own state and the time that has passed at it, one that eventually holds whatever other instances have certified. Then there is an execution in which every instance is safe and live, two participants apply
+different outcomes, and no instance certifies incompatible statements.
 \end{prop}
 \begin{proof}
-All lock and $R_1$ commits. Before the network stabilizes, the final certificate is delayed on its way to $I_1$ until the condition holds. $I_1$ applies $\fail$. $I_2$ gets the certificate at once and applies $\com$.
+All participants lock and $R_1$ commits. Before the network stabilizes, the outcome certificate to $I_1$ is delayed until the condition holds. $I_1$ applies $\fail$. $I_2$ receives the certificate immediately and applies $\com$.
 \end{proof}
 
-A condition on what \emph{others} have certified is not excluded. The exit of Appendix~\ref{app:exit} is one.
+A condition on what \emph{others} have certified is not excluded. The cooperative termination of Appendix~\ref{app:exit} uses one.
 
 \begin{prop}[independent arbiters]\label{prop:indep}
 Let every arbiter decide as $R_1$ does, on the locks and its own deadline.
 \begin{enumerate}[label=(\alph*),leftmargin=2.1em]
 \item If an outcome is final when all $m \ge 2$ arbiters certify it, there is an execution with every instance safe and live in which no outcome is ever final.
-\item If an outcome is final when two of three arbiters certify it, there is such an execution with one arbiter dead, and one with one arbiter unsafe and two safe in which two safe participants apply different outcomes.
+\item If an outcome is final when two of three arbiters certify it, there is such an execution with one arbiter crashed, and one with one arbiter unsafe and two safe in which two safe participants apply different outcomes.
 \end{enumerate}
 \end{prop}
 \begin{proof}
-(a) The locks reach $R_1$ before its deadline and $R_2$ after its own. (b) With $R_3$ dead these two decisions leave no pair. With $R_3$ unsafe, it certifies both outcomes. One participant is shown $\com$ from $R_1$ and $R_3$, another $\fail$ from $R_2$ and $R_3$.
+(a) The locks reach $R_1$ before its deadline and $R_2$ after its own. (b) If $R_3$ has crashed, these two decisions do not form a pair. If $R_3$ is unsafe, it certifies both outcomes. One participant receives $\com$ from $R_1$ and $R_3$, another $\fail$ from $R_2$ and $R_3$.
 \end{proof}
 
-\begin{prop}[a forgetful arbiter]\label{prop:prune}
-Let $R_1$ discard its record of a committed lane after the deadline. Then there is an execution in which every instance has at most $f$ corrupt members and the judge of Lemma~\ref{lem:convict} convicts honest members of $R_1$. If $R_1$ is the only arbiter, two safe participants apply different outcomes in it. If another arbiter is safe and keeps
+\begin{prop}[deletion of outcome records]\label{prop:prune}
+Let $R_1$ discard its record of a committed transaction after the deadline. Then there is an execution in which every instance has at most $f$ corrupt validators and the auditor of Lemma~\ref{lem:convict} identifies honest validators of $R_1$ as faulty. If $R_1$ is the only arbiter, two safe participants apply different outcomes in it. If another arbiter is safe and keeps
 its record, they do not.
 \end{prop}
 \begin{proof}
-$R_1$ commits. After height $d$, in the same epoch, the record goes, $\st{Fail}(F)$ is submitted, and its guard holds. The same honest members sign digests over both statements. The last claim is Theorem~\ref{thm:agree} for the other arbiter.
+$R_1$ commits. After height $d$, in the same epoch, the record is deleted, $\st{Fail}(F)$ is submitted, and its guard holds. The same honest validators sign digests over both statements. The last claim is Theorem~\ref{thm:agree} for the other arbiter.
 \end{proof}
 
-\begin{prop}[old records]\label{prop:old}
+\begin{prop}[old descriptors]\label{prop:old}
 \begin{enumerate}[label=(\alph*),leftmargin=2.1em]
-\item Let $R_1$ stop answering for a lane at some time after the deadline. Then there is an execution with every instance safe and live in which a participant stays locked for ever, also with the guard on the height $a_j$.
-\item From height $a_j$ on, a record $F$ that has neither locked $x_j$ nor failed on it has no effect on $x_j$, if $I_j$ is safe and holds $x_j$ alone. If $F$ has locked $x_j$ and the arbiters answer for every past deadline, $x_j$ is free again within the time of Theorem~\ref{thm:term}, under its hypotheses.
+\item Let $R_1$ stop answering for a transaction at some time after the deadline. Then there is an execution with every instance safe and live in which a participant stays locked forever, also with the guard on the height $a_j$.
+\item From height $a_j$ on, a descriptor $F$ that has neither locked $x_j$ nor failed on it has no effect on $x_j$, if $I_j$ is safe and is the only instance that holds $x_j$. If $F$ has locked $x_j$ and the arbiters answer for every past deadline, $x_j$ is free again within the time of Theorem~\ref{thm:term}, under its hypotheses.
 \end{enumerate}
 \end{prop}
 \begin{proof}
-(a) Nobody locks and nobody asks for an outcome. $R_1$ passes $d$ and stops answering. Then somebody submits $\st{Lock}(F)$ below height $a_j$. The heights of two instances are unrelated, so no choice of $a_j$ prevents it. (b) The guards of $\st{Lock}$ and of $\fail$ on a free object, and Theorem~\ref{thm:term}.
+(a) No participant locks and no outcome is requested. $R_1$ passes $d$ and stops answering. Then $\st{Lock}(F)$ is submitted below height $a_j$. The heights of two instances are unrelated, so no choice of $a_j$ prevents this. (b) The guards of $\st{Lock}$ and of $\fail$ on a free object, and Theorem~\ref{thm:term}.
 \end{proof}
 
-\subsection{The price}\label{app:price}
+\subsection{Lower bound on liveness}\label{app:price}
 
-\para{Model.} An instance is a deterministic state machine. An \emph{event} at an instance consumes one input, which is a request of an owner, a statement certified by another instance, or a \emph{tick}, and may certify statements. A statement may contain others. Ticks stand for time at the instance, such as the growth
-of its height. There is no other interaction. A scheduler delivers each statement to each instance separately, in any order and with any delay before stabilization. A \emph{dead} instance takes no more events, and its undelivered statements are lost. An \emph{unsafe} one may certify anything in its own name. In
-particular it may behave as two copies of its state machine that share a history and are shown different inputs from then on. An instance is \emph{live} if it is not dead, never stops receiving ticks, and eventually consumes every statement of every live instance. After stabilization at most $\beta$ ticks pass at any instance between the certification
-of a statement by a live instance and its consumption by a live one, and no instance knows $\beta$. An instance may be neither live nor dead.
+\para{Model.} An instance is a deterministic state machine. An \emph{event} at an instance consumes one input, which is a request of an owner, a statement certified by another instance, or a clock \emph{tick}, and may certify statements. A statement may contain others. Ticks represent local time, such as the growth
+of the height. There is no other interaction. A scheduler delivers each statement to each instance separately, in any order and with any delay before stabilization. A \emph{crashed} instance takes no more events, and its undelivered statements are lost. An \emph{unsafe} one may certify any statement in its own name. In
+particular it may behave as two copies of its state machine that share a history and receive different inputs from then on. An instance is \emph{live} if it has not crashed, never stops receiving ticks, and eventually consumes every statement of every live instance. After stabilization at most $\beta$ ticks pass at any instance between the certification
+of a statement by a live instance and its consumption by a live one, and no instance knows $\beta$. An instance may be neither live nor crashed.
 
-A \emph{commit protocol} gives such machines to participants $P_1, \dots, P_k$ with $k \ge 2$ and to a set $A$ of $m$ arbiters, none of them a participant. A participant may irrevocably apply $\com$ or $\fail$. It is \emph{engaged} from the point at which its local history satisfies a predicate fixed by the
-protocol, and stays so. In our protocol it is engaged once it has locked. A participant whose owner makes no request is never engaged. For $1 \le s \le m$ and $1 \le l \le m$ we ask:
+A \emph{commit protocol} assigns such machines to participants $P_1, \dots, P_k$ with $k \ge 2$ and to a set $A$ of $m$ arbiters, none of them a participant. A participant may irrevocably apply $\com$ or $\fail$. It \emph{has voted} from the point at which its local history satisfies a predicate fixed by the
+protocol, and this remains so. In our protocol a participant has voted once it has locked. A participant whose owner makes no request never votes. For $1 \le s \le m$ and $1 \le l \le m$ we require:
 \begin{itemize}
 \item[\textbf{NT}] There is an execution with all instances safe in which every participant applies $\com$.
-\item[\textbf{V}] If all participants and at least $s$ arbiters are safe, then when a participant applies $\com$ every participant is engaged already.
+\item[\textbf{V}] If all participants and at least $s$ arbiters are safe, then when a participant applies $\com$ every participant has already voted.
 \item[\textbf{AG}] If all participants and at least $s$ arbiters are safe, no two participants apply different outcomes.
-\item[\textbf{IT}] If all instances are safe and at least $l$ arbiters are live, every live engaged participant eventually applies an outcome, whatever the other participants do.
+\item[\textbf{IT}] If all instances are safe and at least $l$ arbiters are live, every live participant that has voted eventually applies an outcome, whatever the other participants do.
 \end{itemize}
 
-\begin{thm}[the price]\label{thm:lower}
+\begin{thm}[lower bound on liveness]\label{thm:lower}
 If a commit protocol with $m$ arbiters satisfies NT, V, AG for $s$, and IT for $l$, then $l > m/2$ and $s \ge 2(m-l)+1$.
 \end{thm}
 \begin{proof}
 Assume the contrary. If $l > m/2$, then $s \le 2(m-l)$. Let $L_1, L_2$ be sets of $l$ arbiters with union $A$, and $Q = L_1 \cap L_2$. Then $|Q| = 2l - m$, and $|A \setminus Q| = 2(m-l) \ge s$. If $l \le m/2$, let $L_1, L_2$ be disjoint with at least $l$ elements each and union $A$, and $Q = \emptyset$, so that $|A \setminus Q| = m \ge s$. In both
-cases let side~1 be $P_1$ with $L_1$, and side~2 be $P_2, \dots, P_k$ with $L_2$. The arbiters in $Q$ belong to both.
+cases let group~1 be $P_1$ with $L_1$, and group~2 be $P_2, \dots, P_k$ with $L_2$. The arbiters in $Q$ belong to both.
 
-\emph{Dark runs.} By NT there is a finite execution $z_1 \cdots z_N$ with all instances safe, after which all participants have applied $\com$. Let $E_j$ be its first $j$ events. Let $W^a_j$ be the execution that starts with $E_j$, after which all instances outside side $a$ are dead and side $a$ goes on alone in rounds: every member consumes what the
-members of the side certified before the round and the requests of its owner, and then a tick. The network is then stable with $\beta = 2$, the members of side $a$ are live, and among them are $l$ arbiters. Put $c^a_j = 1$ if $P_a$ applies $\com$ in $W^a_j$, else $0$. Since the machines are deterministic, $c^a_j$ depends only on the local
-histories of the members of side $a$ after $E_j$.
+\emph{Isolated executions.} By NT there is a finite execution $z_1 \cdots z_N$ with all instances safe, after which all participants have applied $\com$. Let $E_j$ be its first $j$ events. Let $W^a_j$ be the execution that starts with $E_j$, after which all instances outside group $a$ have crashed and group $a$ continues alone in rounds: every member consumes what the
+members of the group certified before the round and the requests of its owner, and then a tick. The network is then stable with $\beta = 2$, the members of group $a$ are live, and among them are $l$ arbiters. Put $c^a_j = 1$ if $P_a$ applies $\com$ in $W^a_j$, else $0$. Since the machines are deterministic, $c^a_j$ depends only on the local
+histories of the members of group $a$ after $E_j$.
 
-\emph{Split runs.} A split run at $j$ starts with $E_j$. Then each arbiter in $Q$ is unsafe and continues as two copies, one with side~1 and one with side~2. The two sides go on by the rule for dark runs, and for a finite time of our choice the scheduler delivers nothing from one side to the other. All participants and all of
-$A \setminus Q$ are safe, so V and AG apply. Each side sees exactly what it sees in its dark run. We may let one side run first while the other stands still.
+\emph{Partitioned executions.} A partitioned execution at $j$ starts with $E_j$. Then each arbiter in $Q$ is unsafe and continues as two copies, one with group~1 and one with group~2. The two groups continue by the rule for isolated executions, and for a finite time of our choice the scheduler delivers nothing from one group to the other. All participants and all of
+$A \setminus Q$ are safe, so V and AG apply. Each group observes exactly what it observes in its isolated execution. We may let one group run first while the other takes no events.
 
-\emph{The sides agree: $c^1_j = c^2_j$.} Let $c^a_j = 1$, and take the split run at $j$. Run side $a$ until $P_a$ applies $\com$. The other side has not moved since $E_j$, so by V all of its participants were engaged after $E_j$. Hence they are engaged in the other dark run, and by IT the first participant of that side applies an outcome there. Now let that side run
+\emph{Claim: $c^1_j = c^2_j$.} Let $c^a_j = 1$, and take the partitioned execution at $j$. Run group $a$ until $P_a$ applies $\com$. The other group has taken no event since $E_j$, so by V all of its participants had voted after $E_j$. Hence they have voted in the other isolated execution, and by IT the first participant of that group applies an outcome there. Now let that group run
 until it does. By AG the outcome is $\com$.
 
-\emph{The answer changes.} In $W^2_0$ the instance $P_1$ is dead from the start and never engaged, so by V nobody applies $\com$, and $c^2_0 = 0$. After $E_N$ participant $P_2$ has applied $\com$, so $c^2_N = 1$. Write $c_j$ for the common value and choose $j$ with $c_j = 0$ and $c_{j+1} = 1$.
+\emph{A critical event exists.} In $W^2_0$ the instance $P_1$ has crashed at the start and never votes, so by V no participant applies $\com$, and $c^2_0 = 0$. After $E_N$ participant $P_2$ has applied $\com$, so $c^2_N = 1$. Write $c_j$ for the common value and choose $j$ with $c_j = 0$ and $c_{j+1} = 1$.
 
-\emph{The event has no place.} Let $z_{j+1}$ be at the instance $Y$. If $Y$ is on side~1 only, no history on side~2 changes, and $c^2_j = c^2_{j+1}$. If $Y$ is on side~2 only, $c^1_j = c^1_{j+1}$. Both are false. So $Y \in Q$. Take the split run at $j$ in which the copy of $Y$ on side~2 first consumes the input of $z_{j+1}$, and nothing else is different. Side~2 is then in the
-state of $W^2_{j+1}$ and side~1 in that of $W^1_j$. Run side~2 until $P_2$ applies $\com$. By V, $P_1$ was engaged after $E_j$, so by IT it applies an outcome in $W^1_j$. That outcome is $\fail$, because $c^1_j = 0$. Let side~1 run until it does. This contradicts AG. For $Q = \emptyset$ the contradiction came earlier.
+\emph{The critical event leads to a contradiction.} Let $z_{j+1}$ be at the instance $Y$. If $Y$ is in group~1 only, no history in group~2 changes, and $c^2_j = c^2_{j+1}$. If $Y$ is in group~2 only, $c^1_j = c^1_{j+1}$. Both are false. So $Y \in Q$. Take the partitioned execution at $j$ in which the copy of $Y$ in group~2 first consumes the input of $z_{j+1}$, and nothing else is different. Group~2 is then in the
+state of $W^2_{j+1}$ and group~1 in that of $W^1_j$. Run group~2 until $P_2$ applies $\com$. By V, $P_1$ had voted after $E_j$, so by IT it applies an outcome in $W^1_j$. That outcome is $\fail$, because $c^1_j = 0$. Let group~1 run until it does. This contradicts AG. For $Q = \emptyset$ the contradiction was already reached.
 \end{proof}
 
-The loss of a dead instance's undelivered statements is not essential. If every statement certified in $E_j$ reaches everybody, $c^a_j$ depends on the histories and on these statements, the first two steps are as before, and at the last step side~2 goes on from $E_{j+1}$ and side~1 from $E_j$, wherever $z_{j+1}$ occurs. If it is at a member of side~1 only, exchange the sides.
+The loss of a crashed instance's undelivered statements is not essential. If every statement certified in $E_j$ is delivered to all instances, $c^a_j$ depends on the histories and on these statements, the first two steps are as before, and at the last step group~2 continues from $E_{j+1}$ and group~1 from $E_j$, wherever $z_{j+1}$ occurs. If it is at a member of group~1 only, exchange the groups.
 
-\begin{thm}[every point is attained]\label{thm:tight}
+\begin{thm}[tightness]\label{thm:tight}
 Let $m/2 < l \le m$ and $2(m-l) + 1 \le s \le m$. There is a commit protocol with $m$ arbiters that satisfies NT, V, AG for $s$, and IT for $l$. It satisfies IT also if the $m - l$ arbiters that are not live are unsafe.
 \end{thm}
 \begin{proof}
-The arbiters run one instance of the agreement protocol of Castro and Liskov~\cite{castro1999practical} with quorums of $l$. Participants lock once, on their owner's request, and certify it. $\Lambda$ is as before, and every statement for $\com$ carries it and is invalid without it. The arbiters go through \emph{views} $1, 2, \dots$, whose coordinators are chosen in rotation. All of the following are certified
+The arbiters run one instance of the agreement protocol of Castro and Liskov~\cite{castro1999practical} with quorums of $l$. Participants lock once, on their owner's request, and certify it. $\Lambda$ is as before, and every statement for $\com$ contains it and is invalid without it. The arbiters go through \emph{views} $1, 2, \dots$, whose coordinators are chosen in rotation. All of the following are certified
 statements that name their view $w$.
 \begin{enumerate}[label=\arabic*.,leftmargin=1.8em]
 \item On entering $w > 1$ an arbiter certifies $\st{New}(w, P)$. Here $P$ is the prepared certificate of the highest view for which it certified $\st{Accept}$, or empty. It is valid only if $P$ is empty or of a view below $w$. From then on the arbiter certifies nothing of an earlier view.
 \item The coordinator certifies $\st{Propose}(w, o, J)$. For $w > 1$, $J$ is a set of valid $\st{New}(w, \cdot)$ from $l$ arbiters, and $o$ is the outcome of a prepared certificate of the highest view that occurs in $J$. If two of that view have different outcomes, either is valid. If none occurs, or if $w = 1$, the coordinator proposes $\com$ if it has
-  $\Lambda$ and $\fail$ if not. In view~1 it first waits for $\Lambda$ a fixed number of ticks.
-\item An arbiter certifies $\st{Prepare}(w, o)$ for the first valid proposal it sees in its view, and for no other. $\st{Prepare}(w, o)$ from $l$ arbiters form a \emph{prepared certificate} for $(w, o)$.
+  $\Lambda$ and $\fail$ if not. In view~1 it first waits for $\Lambda$ for a fixed positive number of ticks.
+\item An arbiter certifies $\st{Prepare}(w, o)$ for the first valid proposal it receives in its view, and for no other. $\st{Prepare}(w, o)$ from $l$ arbiters form a \emph{prepared certificate} for $(w, o)$.
 \item An arbiter in view $w$ with a prepared certificate for $(w, o)$ certifies $\st{Accept}(w, o)$.
-\item An arbiter enters a view above its own when it is shown statements of that view or higher ones from $m - l + 1$ arbiters. The timer of view~1 starts at once. For $w > 1$ it starts when the arbiter has statements of views at least $w$ from $l$ arbiters, itself included, and the arbiter then certifies $\st{Started}(w)$, which contains them. After
+\item An arbiter enters a view above its own when it receives statements of that view or higher ones from $m - l + 1$ arbiters. The timer of view~1 starts at once. For $w > 1$ it starts when the arbiter has statements of views at least $w$ from $l$ arbiters, itself included, and the arbiter then certifies $\st{Started}(w)$, which contains them. After
   $w\tau$ ticks on the timer, for a fixed $\tau$, it enters $w + 1$.
 \end{enumerate}
-Statements of views not yet entered are kept. A locked participant applies $o$ when it is shown $\st{Accept}(w, o)$ from $l$ arbiters for one $w$, and $\Lambda$ if $o = \com$.
+Statements of views not yet entered are kept. A locked participant applies $o$ when it receives $\st{Accept}(w, o)$ from $l$ arbiters for one $w$, and $\Lambda$ if $o = \com$.
 
 \emph{V} holds since a participant that applies $\com$ has $\Lambda$. \emph{NT} is the execution in which $\Lambda$ arrives in view~1 and nothing is delayed.
 
@@ -384,23 +384,45 @@ Statements of views not yet entered are kept. A locked participant applies $o$ w
 For $w' = w$, a safe one of the $l$ held a prepared certificate for $(w, o)$. For $w' > w$, a safe arbiter prepared the outcome of a valid proposal with some $J$. The senders of $J$ and the $l$ that accepted share a safe arbiter. It accepted before it entered $w'$, so it reported a certificate of a view from $w$ on. The highest in $J$ is thus of a view from $w$ to $w' - 1$, and is for $o$ by induction,
 whoever reported it. Now let $l$ arbiters accept $(w', o')$ with $w' \ge w$. A safe one held a prepared certificate for $(w', o')$, so $o' = o$.
 
-\emph{IT.} Let $l$ arbiters be safe and live and the others arbitrary, and look at the execution after stabilization.
+\emph{IT.} Let $l$ arbiters be safe and live and the others arbitrary, and consider the execution after stabilization.
 
-(i) No live arbiter stays in a view for ever. Take the lowest view $w$ in which one does. If $w = 1$, its timer runs out. If $w > 1$, all $l$ live arbiters certify a statement of a view at least $w$, it consumes them, its timer starts and runs out.
+(i) No live arbiter stays in a view forever. Take the lowest view $w$ in which one does. If $w = 1$, its timer expires. If $w > 1$, all $l$ live arbiters certify a statement of a view at least $w$, it consumes them, its timer starts and expires.
 
-(ii) The first live arbiter to leave $w$ upwards does so by its timer. Otherwise it was shown statements of higher views from $m - l + 1$ arbiters, one of which is live and had left before. So for $w > 1$ some live arbiter starts its timer for $w$ first, at a moment $t_w$, and none has left $w$ by then.
+(ii) The first live arbiter to leave $w$ for a higher view does so by its timer. Otherwise it received statements of higher views from $m - l + 1$ arbiters, one of which is live and had left before. So for $w > 1$ some live arbiter starts its timer for $w$ first, at a time $t_w$, and none has left $w$ by then.
 
-(iii) Let $w > 1$ have a live coordinator and be reached after stabilization. One delay after $t_w$ every live arbiter has consumed the $\st{Started}(w)$ of that moment. It contains statements of views at least $w$ from $l \ge m - l + 1$ arbiters, so every live arbiter is in $w$ or has left it. Suppose none leaves for three more delays. Then the coordinator has $\st{New}(w, \cdot)$ from $l$ arbiters and proposes, the live
-arbiters prepare, and all accept. The proposal is valid whichever certificate of the highest view the coordinator took, and needs no act of a participant, because $\fail$ needs no justification beyond $J$. The four delays are at most $4\beta$ ticks of any clock, and the first live arbiter to leave has counted $w\tau$ ticks from $t_w$ or later. So the supposition holds once $w\tau > 4\beta$.
+(iii) Let $w > 1$ have a live coordinator and be reached after stabilization. One delay after $t_w$ every live arbiter has consumed the $\st{Started}(w)$ of that time. It contains statements of views at least $w$ from $l \ge m - l + 1$ arbiters, so every live arbiter is in $w$ or has left it. Suppose none leaves for three more delays. Then the coordinator has $\st{New}(w, \cdot)$ from $l$ arbiters and proposes, the live
+arbiters prepare, and all accept. The proposal is valid whichever certificate of the highest view the coordinator took, and needs no action of a participant, because $\fail$ needs no justification beyond $J$. The four delays are at most $4\beta$ ticks of any clock, and the first live arbiter to leave has counted $w\tau$ ticks from $t_w$ or later. So the supposition holds once $w\tau > 4\beta$.
 
-By (i) and the rotation such a view comes. Every live participant that has locked is then shown $l$ statements $\st{Accept}(w, o)$, with $\Lambda$ if $o = \com$.
+By (i) and the rotation such a view is reached. Every live participant that has locked then receives $l$ statements $\st{Accept}(w, o)$, with $\Lambda$ if $o = \com$.
 \end{proof}
 
-Three details of this protocol are necessary.
+Three details of this protocol are necessary. Their necessity is shown by executions of the model.
 \begin{itemize}
-\item \emph{One statement must not open a view.} Take $m = 3$, $l = 2$, all safe, and a third arbiter that is neither live nor dead. While it coordinates, it runs ahead by some views. In each view that a live arbiter coordinates, one of its statements from the next view arrives at once, and both live arbiters leave before they accept. No outcome is ever reached (run T3).
-\item \emph{Two outcomes of one view must both be proposable.} AG excludes them only with $s$ safe arbiters, and IT is claimed with fewer. Let the third arbiter be unsafe. As coordinator it proposes $\com$ to one live arbiter and $\fail$ to the other, prepares both, and falls silent. Each live arbiter has accepted another outcome in one view, and every later $J$ holds both reports (run T6).
-\item \emph{The condition $w\tau > 4\beta$ is sharp} for $l < m$. With $w\tau = 4\beta$ there are schedules in which a live arbiter leaves before another has accepted (runs T4, T8).
+\item \emph{One statement must not suffice to enter a view.} Take $m = 3$, $l = 2$, all safe, and a third arbiter that is neither live nor crashed. While it coordinates, it advances by several views. In each view that a live arbiter coordinates, one of its statements from the next view arrives immediately, and both live arbiters leave before they accept. No outcome is ever reached (run T3).
+\item \emph{Two outcomes of one view must both be admissible proposals.} AG excludes them only with $s$ safe arbiters, and IT is claimed with fewer. Let the third arbiter be unsafe. As coordinator it proposes $\com$ to one live arbiter and $\fail$ to the other, prepares both, and stops sending. The two live arbiters have accepted different outcomes in one view, and every later $J$ contains both reports (run T6).
+\item \emph{The condition $w\tau > 4\beta$ is tight} for $l < m$. With $w\tau = 4\beta$ there are schedules in which a live arbiter leaves before another has accepted (runs T4, T8).
 \end{itemize}
 
-For $s = 1$ the theorems give $l = m$, and the chain of Section~\ref{sec:chain} attains this point without views, since no arbiter is ever passed over. For $m = 1$ they give the blocking of two-phase commit. For $s = m$ the bound is $l > m/2$, the majority of coordinators in Paxos Commit~\cite{gray2006consensus}.
+For $s = 1$ the theorems give $l = m$, and the protocol of Section~\ref{sec:chain} attains this point without views, since no arbiter is ever skipped. For $m = 1$ they give the blocking of two-phase commit. For $s = m$ the bound is $l > m/2$, the majority of coordinators in Paxos Commit~\cite{gray2006consensus}.
+
+\subsection{Double spending}
+
+\begin{thm}[double spending]\label{thm:double}
+Let transactions $T_1, \dots, T_N$ name the same object $x$ of an instance $I$ at the same version $v$, and let no other instance take part in two of them.
+\begin{enumerate}[label=(\alph*),leftmargin=2.1em]
+\item Let $I$ have $b \ge \kappa$ corrupt validators, where $\kappa$ is its threshold in every transaction. Take a commit protocol in the model of Appendix~\ref{app:price} that satisfies NT for every transaction and \emph{processes transactions independently}: at every instance other than $I$ the events of a transaction depend only on requests and statements of that transaction. Then for every $N$
+  there is an execution in which every instance other than $I$ is safe and in every transaction every participant other than $I$ applies $\com$.
+\item Let $2\kappa - n \le b < \kappa$, and let the transactions run the protocol of Section~\ref{sec:chain}, with all locks of $x$ for them made by one validator set of $I$ in one epoch. Then the number of transactions in which some safe participant applies $\com$ is at most $\lfloor (n-b)/(\kappa-b) \rfloor$.
+\item The bound in (b) is reached if the agreement protocol inside $I$ lets a validator decide on the votes of $q \le \kappa$ validators and the transactions have safe and live arbiters.
+\end{enumerate}
+\end{thm}
+\begin{proof}
+(a) For each $a$ take an execution of $T_a$ alone in which all instances are safe and all participants apply $\com$. $I$ can certify any statement. Let it run $N$ copies of its state machine from the state in which $x$ is free at version $v$, and let copy $a$ take part in execution $a$. The scheduler runs the $N$ executions one after another. Since transactions are processed independently, every other instance acts as it did in the separate executions.
+(b) By Theorem~\ref{thm:valid} there is a receipt for $\st{Locked}(T_a, x, v)$ for each such transaction. Its certificate has at least $\kappa - b$ honest signers. The locks of two transactions are incompatible, so by Lemma~\ref{lem:convict} no honest validator signed for both. The sets of honest signers are disjoint subsets of $n - b$ validators.
+(c) Divide the honest validators into $\lfloor (n-b)/(\kappa-b) \rfloor$ groups of at least $\kappa - b$, which cannot communicate with each other before stabilization. In group $a$ a corrupt validator proposes the block that locks $x$ for $T_a$, and all $b$ corrupt validators vote for it. The group decides it, its honest validators sign one digest each, and $\kappa$ signatures make the receipt.
+\end{proof}
+
+In the machine-checked form of (b) the participants that apply $\com$ are only required to be correct, the transactions may allow the cooperative termination of Appendix~\ref{app:exit}, and $b$ counts the validators of that validator set that are ever corrupted.
+
+The bound is two for every classical validator set with $f + 1$ corrupt validators. If the transactions use different thresholds $\kappa_a$, the count
+gives $\sum_a (\kappa_a - b) \le n - b$. It does not extend across validator sets, since an unsafe validator set can hand over to several.

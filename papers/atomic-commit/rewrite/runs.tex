@@ -1,5 +1,5 @@
 \begin{table*}[p]
-\caption{Runs of the model. ``Assignments'' counts the choices of unsafe and dead sets enumerated; ``states'' is
+\caption{Runs of the model. ``Assignments'' counts the choices of unsafe and crashed sets enumerated; ``states'' is
 the total over them. Rows marked $*$ are runs of the second formulation. In the rows with one assignment the configuration has every instance safe and live except
 those named. A1: two safe participants apply different outcomes. A2: commit applied with a lock missing. A3: a
 live safe participant stays locked. $k$ participants, $m$ arbiters.}\label{tab:runs}
@@ -9,43 +9,43 @@ live safe participant stays locked. $k$ participants, $m$ arbiters.}\label{tab:r
 Row & Configuration & Assignments & States & Result \\
 \midrule
 B & the protocol, $(k, m)$ from $(2,1)$ to $(3,3)$ & 6,720 & 2,320,880 &
-  A1 fails iff every arbiter is unsafe and two participants are safe; A3 fails iff an arbiter is dead; A2 never;
-  each A1 failure has a contradictory pair for every arbiter; no safe instance has one \\
+  A1 fails iff every arbiter is unsafe and two participants are safe; A3 fails iff an arbiter has crashed; A2 never;
+  each A1 failure has an incompatible pair for every arbiter; no safe instance has one \\
 O & participants as arbiters, $k \le 3$, $m \le k$ & 224 & 43,144 &
   A1 fails only for one arbiter among three participants \\
 N & all safe, live and timely, $(k,m)$ from $(2,1)$ to $(3,2)$ & 5 & 65 & commit everywhere is the only end \\
-E0 & exit without the clause for a participant that has not locked & 1 & 84 & A3 \\
-E1 & exit, $m = 1$, $k = 2, 3$ & 320 & 473,992 &
+E0 & cooperative termination without the clause for a participant that has not locked & 1 & 84 & A3 \\
+E1 & cooperative termination, $m = 1$, $k = 2, 3$ & 320 & 473,992 &
   A1 fails iff two participants are safe and the arbiter is unsafe, or $k = 3$ and a participant is; with all
-  safe, A3 fails iff a participant is dead \\
-E2 & exit, $k = 3$, one participant unsafe & 1 & 750 & A1, A3 \\
-E3 & exit, $m = 2$, $k = 2, 3$ & 94 & 171,302 & as E1, with ``every arbiter'' \\
-E4 & exit with a fallback arbiter, $m = 1$ & 319 & 348,952 & see Appendix~\ref{app:exit} \\
-X$*$ & the protocol, and the exit, $k \le 3$, $m \le 2$ & 1,740 & 1,016,212 & as B and E1; every A1 failure has a
-  contradictory pair for every arbiter or, with the exit, for a participant \\
-E5 & exit, participants forget which lanes they applied & 1 & 220 & A1; a safe instance has a contradictory pair \\
-E7$*$ & exit, one object a version early, refusals dropped when the version changes & 1 & 947 & A1; a safe instance has a
-  contradictory pair \\
+  safe, A3 fails iff a participant has crashed \\
+E2 & cooperative termination, $k = 3$, one participant unsafe & 1 & 750 & A1, A3 \\
+E3 & cooperative termination, $m = 2$, $k = 2, 3$ & 94 & 171,302 & as E1, with ``every arbiter'' \\
+E4 & cooperative termination with a fallback arbiter, $m = 1$ & 319 & 348,952 & see Appendix~\ref{app:exit} \\
+X$*$ & the protocol, and cooperative termination, $k \le 3$, $m \le 2$ & 1,740 & 1,016,212 & as B and E1; every A1 failure has a
+  incompatible pair for every arbiter or, with cooperative termination, for a participant \\
+E5 & cooperative termination, participants do not record which transactions they applied & 1 & 220 & A1; a safe instance has an incompatible pair \\
+E7$*$ & cooperative termination, one object a version early, refusals dropped when the version changes & 1 & 947 & A1; a safe instance has an
+  incompatible pair \\
 E8$*$ & as E7, refusals kept until the last height & 1 & 704 & none \\
-E6$*$ & exit, $k = 3$, one participant unsafe, another dead & 1 & 1,500 & A1, A3; without the exit, none \\
-E9$*$ & as E8, no named owner wants to leave, the object's present owner may freeze & 1 & 382 & an outsider forces the exit \\
-E10$*$ & as E9, only the owner that the record names may & 1 & 160 & none \\
+E6$*$ & cooperative termination, $k = 3$, one participant unsafe, another crashed & 1 & 1,500 & A1, A3; without cooperative termination, none \\
+E9$*$ & as E8, no named owner initiates it, the object's present owner may freeze & 1 & 382 & a third party forces cooperative termination \\
+E10$*$ & as E9, only the owner that the descriptor names may & 1 & 160 & none \\
 \midrule
 V1 & participants do not check locks; arbiter unsafe & 1 & 108 & A1, A2 \\
-L1 & locks time out locally & 1 & 52 & A1, with no contradictory pair \\
+L1 & locks time out locally & 1 & 52 & A1, with no incompatible pair \\
 I1 & two independent arbiters, both needed & 1 & 46 & A3 \\
-I2 & three independent, two needed, one dead & 1 & 152 & A3 \\
+I2 & three independent, two needed, one crashed & 1 & 152 & A3 \\
 I3 & three independent, two needed, one unsafe & 1 & 284 & A1 \\
 C1 & only the last of two arbiters is checked; it is unsafe & 1 & 180 & A1 \\
-P1 & the arbiter prunes a settled lane & 1 & 70 & A1; a safe instance has a contradictory pair \\
-P2$*$ & as P1, a second arbiter keeps its record & 1 & 81 & a safe instance has a contradictory pair \\
-F1$*$ & fail on a free object without the owner's signature & 1 & 12 & a stranger's record moves the object \\
-F2$*$ & fail on a free object at any height & 1 & 225 & an old record cancels a later operation \\
+P1 & the arbiter deletes the record of a completed transaction & 1 & 70 & A1; a safe instance has an incompatible pair \\
+P2$*$ & as P1, a second arbiter keeps its record & 1 & 81 & a safe instance has an incompatible pair \\
+F1$*$ & fail on a free object without the owner's signature & 1 & 12 & a third party's descriptor changes the version \\
+F2$*$ & fail on a free object at any height & 1 & 225 & an old descriptor cancels a later operation \\
 F3$*$ & with both guards & 2 & 212 & neither \\
-Q1 & the arbiter stops answering for an old lane & 1 & 36 & A3 \\
+Q1 & the arbiter stops answering for an old transaction & 1 & 36 & A3 \\
 Q2 & as Q1, with last heights for locks & 1 & 144 & A3 \\
 Q3 & last heights, and the arbiter always answers & 1 & 128 & none \\
-Y1 & no versions in the record & 1 & 76 & one certificate applied twice \\
+Y1 & no versions in the descriptor & 1 & 76 & one certificate applied twice \\
 Y2 & as Y1, with versions & 1 & 32 & none \\
 Y3 & an instance creates an output without locking & 1 & 20 & output created twice \\
 \bottomrule
@@ -53,87 +53,87 @@ Y3 & an instance creates an output without locking & 1 & 20 & output created twi
 \end{table*}
 
 \begin{table*}[p]
-\caption{Runs of the model, continued: one object in two lanes (D), joint holding (J), seals (S) and hand-offs (H). Columns and marks as in Table~\ref{tab:runs}. ``Twice'': one object committed in two
-lanes.}\label{tab:runsb}
+\caption{Runs of the model, continued: one object in two transactions (D), joint custody (J), encrypted payloads (S) and handovers (H). Columns and marks as in Table~\ref{tab:runs}. ``Twice'': one object committed in two
+transactions.}\label{tab:runsb}
 \centering\small
 \begin{tabularx}{\textwidth}{@{}l>{\RR}p{0.39\textwidth}rr>{\RR}X@{}}
 \toprule
 Row & Configuration & Assignments & States & Result \\
 \midrule
-D1 & two lanes on one version; that participant unsafe & 1 & 400 & twice \\
+D1 & two transactions on one version; that participant unsafe & 1 & 400 & twice \\
 D2 & as D1, a safe co-signer of locks & 1 & 640 & none \\
-D3 & a second lane on the next version; safe co-signer of locks & 1 & 784 &
-  twice, with no contradictory pair \\
-D4 & as D3, the co-signer follows the object & 1 & 656 & none \\
+D3 & a second transaction on the next version; safe co-signer of locks & 1 & 784 &
+  twice, with no incompatible pair \\
+D4 & as D3, the co-signer executes every operation on the object & 1 & 656 & none \\
 D5 & as D4, the co-signer unsafe & 1 & 784 & twice \\
-D6 & as D4, the first lane's arbiter unsafe & 1 & 2,024 & twice \\
+D6 & as D4, the first transaction's arbiter unsafe & 1 & 2,024 & twice \\
 D7 & as D1, one safe first arbiter with the rule of Proposition~\ref{prop:index} & 1 & 384 & none \\
-D8$*$ & as D7, a second lane on the next version & 1 & 232 & twice \\
-D9$*$ & joint holding on every statement, both versions & 32 & 242,440 & twice iff both holders are unsafe or, on the next
+D8$*$ & as D7, a second transaction on the next version & 1 & 232 & twice \\
+D9$*$ & joint custody for every statement, both versions & 32 & 242,440 & twice iff both custodians are unsafe or, on the next
   version, $R_1$ is \\
-J0$*$ & jointly held object, fail only for a locked one & 1 & 59 & the two copies part \\
+J0$*$ & jointly held object, fail only for a locked one & 1 & 59 & the two copies diverge \\
 J1$*$ & jointly held object & 1 & 96 & none \\
 J3$*$ & as J1, the owner reuses the version after both last heights & 1 & 1,224 & none \\
-J4$*$ & as J3, fail on a free object at any height & 1 & 1,465 & an old record cancels it; the two copies part \\
-J5$*$ & as J3, one holder unsafe & 1 & 386 & a late lock cancels the later operation \\
-J2$*$ & jointly held object, with the exit & 1 & 555 & A1 between the holders, A3 \\
+J4$*$ & as J3, fail on a free object at any height & 1 & 1,465 & an old descriptor cancels it; the two copies diverge \\
+J5$*$ & as J3, one custodian unsafe & 1 & 386 & a late lock cancels the later operation \\
+J2$*$ & jointly held object, with cooperative termination & 1 & 555 & A1 between the custodians, A3 \\
 \midrule
-S1 & two arbiters release on their own decision; $R_2$ unsafe & 1 & 224 & opens with no final certificate \\
-S2 & as S1, release on the final certificate & 1 & 216 & none \\
-S3 & one unsafe arbiter holds the key & 1 & 192 & opens while the payer fails; A1 \\
-S4 & sealed to the arbiter, with the exit, all safe & 1 & 143 & opens while the payer fails \\
-S5 & sealed to the payment, with the exit, all safe & 1 & 115 & none \\
-S6 & sealed to the payment, arbiter unsafe & 1 & 96 & A1; the seal holds \\
+S1 & two arbiters release on their own decision; $R_2$ unsafe & 1 & 224 & decryption with no outcome certificate \\
+S2 & as S1, release on the outcome certificate & 1 & 216 & none \\
+S3 & one unsafe arbiter holds the key & 1 & 192 & decryption while the payer applies fail; A1 \\
+S4 & encrypted to the arbiter, with cooperative termination, all safe & 1 & 143 & decryption while the payer applies fail \\
+S5 & encrypted to the payment, with cooperative termination, all safe & 1 & 115 & none \\
+S6 & encrypted to the payment, arbiter unsafe & 1 & 96 & A1; the payload stays confidential \\
 \midrule
-H1 & hand-off in mid-lane; any epoch accepted & 1 & 29,461 & A1, A2 \\
-H2 & only the newest recorded epoch and closed histories accepted & 1 & 24,890 & A1, A2, A3 \\
-H3 & as H2, with the fence; also if $I_1$ dies after it & 2 & 10,332 & none \\
-H4 & as H3, with a window & 2 & 45,400 & none \\
-H5 & as H3 and H4 with $I_1$ dead, closed histories not accepted & 2 & 78,792 & A3 \\
-H6 & 3 and 4 epochs; rosters safe while a verifier follows them; closing digest not signed & 2 & 23,229 & accepted statements on two chains \\
-H7 & as H6, and while a member of the next roster does & 2 & 10,500 & accepted statements on two chains \\
-H8 & as H6, and while a member of any later roster does & 2 & 5,741 & none \\
-H9 & as H6, closing digest in the signed bytes & 2 & 17,906 & none \\
+H1 & handover during a transaction; any epoch accepted & 1 & 29,461 & A1, A2 \\
+H2 & only the latest recorded epoch and statements under boundary digests accepted & 1 & 24,890 & A1, A2, A3 \\
+H3 & as H2, and retired validator sets stay safe until all verifiers have recorded the handover; also if $I_1$ crashes after it & 2 & 10,332 & none \\
+H4 & as H3, with a trusting period & 2 & 45,400 & none \\
+H5 & as H3 and H4 with $I_1$ crashed, statements under boundary digests not accepted & 2 & 78,792 & A3 \\
+H6 & 3 and 4 epochs; validator sets safe while a verifier may accept them; boundary digest not signed & 2 & 23,229 & accepted statements on two chains \\
+H7 & as H6, and while a validator of the next epoch may & 2 & 10,500 & accepted statements on two chains \\
+H8 & as H6, and while a validator of any later epoch may & 2 & 5,741 & none \\
+H9 & as H6, boundary digest in the signed bytes & 2 & 17,906 & none \\
 \bottomrule
 \end{tabularx}
 \end{table*}
 
 \begin{table*}[p]
-\caption{Runs of the model, continued: following an instance (H), evidence after an unsafe roster (G), and what a roster inherits (K). Columns as in Table~\ref{tab:runs}. For runs that are not state spaces the first number counts cases or schedules.}\label{tab:runsc}
+\caption{Runs of the model, continued: verification of an instance (H), evidence after an unsafe validator set (G), and inherited state (K). Columns as in Table~\ref{tab:runs}. For runs that are not state spaces the first number counts cases or schedules.}\label{tab:runsc}
 \centering\small
 \begin{tabularx}{\textwidth}{@{}l>{\RR}p{0.39\textwidth}rr>{\RR}X@{}}
 \toprule
 Row & Configuration & Assignments & States & Result \\
 \midrule
-H10 & no roster corrupted beyond $f$, a stranger's lane with a false anchor; start from the newest recorded entry & 4 & 242,397 & A1 if the
+H10 & no validator set corrupted beyond $f$, a third party's transaction with a false checkpoint; start from the latest recorded consensus state & 4 & 242,397 & A1 if the
   arbiter is misrepresented; A2, A3 if a participant is \\
-H11 & as H10, start from a sequence with the anchor's epoch number & 4 & 197,656 & as H10 \\
-H12 & as H10, start from the anchor's entry & 4 & 165,816 & none \\
-H13 & arbiter's roster grows from 4 to 10, $f$ corrupt in each, threshold fixed at 3 & 2 & 1,298 & A1 \\
+H11 & as H10, start from a sequence with the checkpoint's epoch number & 4 & 197,656 & as H10 \\
+H12 & as H10, start from the checkpoint & 4 & 165,816 & none \\
+H13 & arbiter's validator set grows from 4 to 10, $f$ corrupt in each, threshold fixed at 3 & 2 & 1,298 & A1 \\
 H14 & it shrinks from 10 to 4, threshold fixed at 7 & 2 & 446 & A3 \\
 H15 & as H13 and H14, threshold by rule & 4 & 2,078 & none \\
-H16 & member by member, 4 epochs, late corruption, random schedules; rosters of 4, and of 4, 10, 4, 7 & 12,000 & & none; two chains in 41 of 6,000 if the
-  closing digest is not checked, in 2,034 of 6,000 with the threshold fixed at 3 \\
-H17 & two hand-offs, false anchors, late corruption, second hand-offs and misled members together & 5 & 10,424 & none \\
-H18 & as H17, entries without the numbers of the roster & 2 & 615,759 & A1 if the arbiter is misrepresented, A2 if a participant is \\
-H19 & as H17, retired rosters corrupted at any time; closing digest not checked & 2 & 254,497 & A1 \\
-H20 & as H17, a participant's second roster unsafe while it serves & 1 & 4,115 & A1, A2 \\
+H16 & validator by validator, 4 epochs, late corruption, random schedules; validator sets of 4, and of 4, 10, 4, 7 & 12,000 & & none; two chains in 41 of 6,000 if the
+  boundary digest is not checked, in 2,034 of 6,000 with the threshold fixed at 3 \\
+H17 & two handovers, false checkpoints, late corruption, second handovers and misled validators together & 5 & 10,424 & none \\
+H18 & as H17, consensus states without the quorum parameters & 2 & 615,759 & A1 if the arbiter is misrepresented, A2 if a participant is \\
+H19 & as H17, retired validator sets corrupted at any time; boundary digest not checked & 2 & 254,497 & A1 \\
+H20 & as H17, a participant's second validator set unsafe while active & 1 & 4,115 & A1, A2 \\
 \midrule
-G1 & receipts of an honest roster after an unsafe one; every statement counts & 273 & & honest members convicted in 164 \\
-G2 & the start of the epoch taken from any hand-off supplied & 273 & & the same 164 \\
-G3 & heights are labels that a member writes & 273 & & the same 164 \\
-G4 & the start taken from the closing digest in the certificates & 273 & & none \\
-G5 & two certificates off one chain, or one past the hand-off of the other, $n = 4, 5$; honest members sign what the rules allow & 3,110 & & at least $2\kappa - n$ convicted, none honest \\
-G6 & as G5, one of three signing rules dropped & 52,299 & & an honest member convicted in 34,950, some for each rule \\
-G7 & $\com$ and $\fail$ by one or two of three rosters, each honest or unsafe & 30,623,445 & & a roster convicted in each, never an honest one \\
-G8 & numbers of a roster, $n \le 13$ & 819 & & two quorums can share $f$ or fewer in 567; in none of the 252 sound ones \\
+G1 & receipts of an honest validator set after an unsafe one; every statement counts & 273 & & honest validators identified in 164 \\
+G2 & the start of the epoch taken from any handover supplied & 273 & & the same 164 \\
+G3 & heights are labels that a validator writes & 273 & & the same 164 \\
+G4 & the start taken from the boundary digest in the certificates & 273 & & none \\
+G5 & two certificates not on one chain, or one that continues after the handover of the other, $n = 4, 5$; honest validators sign what the rules allow & 3,110 & & at least $2\kappa - n$ identified, none honest \\
+G6 & as G5, one of three signing rules omitted & 52,299 & & an honest validator identified in 34,950, some for each rule \\
+G7 & $\com$ and $\fail$ by one or two of three validator sets, each honest or unsafe & 30,623,445 & & a validator set identified in each, never an honest one \\
+G8 & quorum parameters, $n \le 13$ & 819 & & two quorums can share $f$ or fewer in 567; in none of the 252 valid ones \\
 G9 & a list of up to 13 keys with a stated size $n \le 13$, $q \le n$ and $2q - n > f$ & 3,276 & & two certificates can share $f$ signers or fewer in 448; in none of the 252 in which $n$ is the number of keys \\
 \midrule
-K1 & linked list of leaves, any planted set of up to 3; insert an absent key & 7,385 & & shown absent afterwards in 3,832 \\
-K2 & tree placed by key, any planted tree of depth 3 & 24,240 & & never \\
-K3 & a stranger's refused lanes, up to 1,000 & 6 & & one hash each in a table; one root in a dictionary \\
-K4 & one object from each of 1,536 inherited states, three lanes, the exit & 4 & 93,359 & no contradictory pair by the rules; one if an application does not overwrite the entry for its version or does not check the version, or a refusal is not recorded \\
-K5 & leaves planted beyond the stated number of blocks & 7,168 & & $\com$ and $\fail$ shown under one digest in 2,582 of 3,584 if positions are not compared with the number, else never \\
+K1 & linked list of leaves, any inserted set of up to 3; insert an absent key & 7,385 & & shown absent afterwards in 3,832 \\
+K2 & tree with positions determined by key, any initial tree of depth 3 & 24,240 & & never \\
+K3 & a third party's refused transactions, up to 1,000 & 6 & & one hash each in a table; one root in a dictionary \\
+K4 & one object from each of 1,536 inherited states, three transactions, cooperative termination & 4 & 93,359 & no incompatible pair by the rules; one if an application does not overwrite the entry for its version or does not check the version, or a refusal is not recorded \\
+K5 & leaves inserted beyond the stated number of blocks & 7,168 & & $\com$ and $\fail$ shown under one digest in 2,582 of 3,584 if positions are not compared with the number, else never \\
 \bottomrule
 \end{tabularx}
 \end{table*}
@@ -148,7 +148,7 @@ Row & Configuration & Assignments & States & Result \\
 T1 & the proof of Theorem~\ref{thm:lower} on random protocols & 13,075 &  & a violation in each \\
 T2 & the protocol of Theorem~\ref{thm:tight}, five pairs $(m,l)$ & 10 & 576,565 & A1 fails iff
   $s < 2(m-l)+1$ \\
-T3 & its termination, simulated, $m = 3$, $l = 2$ & 402 & & no outcome in one schedule if one statement opens a view; otherwise
+T3 & its termination, simulated, $m = 3$, $l = 2$ & 402 & & no outcome in one schedule if one statement suffices to enter a view; otherwise
   always one \\
 T4 & one view of that protocol with a live coordinator, $m = 3, 4, 5$, every $l > m/2$ & 62 & 173,277 & the first to leave has counted at most $4\beta$ ticks before all accept;
   $3\beta$ if $l = m$ \\
