@@ -10,6 +10,9 @@ under each closing digest. It executes nothing.
 
 Part 2, `numbers`. An unsafe roster names its successor's size, quorum and
 fault bound. How many members do two quorums of that successor convict?
+
+Part 3, `stated`. The hand-off states a size, and the list of keys has another
+number of distinct members. The stated numbers pass 2q - n > f.
 """
 from itertools import product
 
@@ -95,6 +98,24 @@ def numbers(most=13):
     return out
 
 
+def stated(most=13):
+    """Every number k of distinct keys in the list and every stated size n,
+    quorum q and fault bound f with q <= n and 2q - n > f, up to `most`. A
+    certificate is q distinct signers from the list. Returns, for lists of any
+    length and for those with k = n: (cases, cases in which two certificates
+    can share f signers or fewer, cases in which there is no certificate)."""
+    out = []
+    for counted in (False, True):
+        cases = [(k, n, q, f) for k in range(1, most + 1)
+                 for n in range(1, most + 1) for q in range(1, n + 1)
+                 for f in range(n) if 2 * q - n > f and (k == n or not counted)]
+        possible = [(k, q, f) for k, n, q, f in cases if q <= k]
+        out.append((len(cases), sum(
+            len(set(range(q)) & set(range(k - q, k))) <= f
+            for k, q, f in possible), len(cases) - len(possible)))
+    return out
+
+
 def report():
     pairs, framed, innocent = across()
     print(f"   Commit and fail of one lane, three rosters, each honest or "
@@ -105,7 +126,16 @@ def report():
     print(f"   Numbers of a roster, up to 13 members: two quorums can share "
           f"f or fewer in {x} of {a} choices;\n   with 2q - n > f required, "
           f"in {y} of {b}")
-    return not framed and innocent > 0 and x > 0 and not y
+    (c, u, none), (d, v, none2) = stated()
+    seven = len(set(range(3)) & set(range(4, 7)))
+    print(f"   A size that the hand-off states, 2q - n > f, any number of "
+          f"keys in the list up to 13: two\n   certificates can share f "
+          f"signers or fewer in {u} of {c} choices, and none exists in "
+          f"{none}; with\n   the keys counted, in {v} of {d}, and none "
+          f"exists in {none2}. Seven keys stated as n = 4, q = 3, f = 1:\n"
+          f"   two quorums share {seven}")
+    return not framed and innocent > 0 and x > 0 and not y \
+        and u > 0 and not v and not none2 and not seven
 
 
 if __name__ == "__main__":

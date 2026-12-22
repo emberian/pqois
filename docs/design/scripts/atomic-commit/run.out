@@ -722,6 +722,10 @@
    inherited chain with commit in 14318
    Numbers of a roster, up to 13 members: two quorums can share f or fewer in 567 of 819 choices;
    with 2q - n > f required, in 0 of 252
+   A size that the hand-off states, 2q - n > f, any number of keys in the list up to 13: two
+   certificates can share f signers or fewer in 448 of 3276 choices, and none exists in 1904; with
+   the keys counted, in 0 of 252, and none exists in 0. Seven keys stated as n = 4, q = 3, f = 1:
+   two quorums share 0
 
 17. Whole runs of the view protocol, every schedule
    m=2 l=2 beta=1 tau=5, stable by view 1, 1 orders of coordinators, target view 2: 3404 states; all live accept in it in every run for 1 of 1 orders; stuck states 0
