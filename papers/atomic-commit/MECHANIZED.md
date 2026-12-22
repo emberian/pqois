@@ -5,7 +5,7 @@ Isabelle2026 development in `proofs/atomic-commit/` (session `Atomic_Commit_Rost
 
 **Result.** The rules as repaired in round 4 are right: Lemma 20, Proposition 22 (both parts), Theorem 3, Corollary 4, Theorem 6 and Lemma 24 go through, with rosters
 corrupted at any time after they retire, strangers' records with any anchor, numbers and rule, members misled by old anchors, and unsafe rosters that sign any digest with any
-claimed state. Several hold under less than the paper asks. No rule had to be changed for a proof. **Theorem 25(d) is false as stated** (defect 5: a countermodel and a repaired version). Four other sentences needed repair or precision (below; the paper has the repairs since bce22f3), of which the
+claimed state. Several hold under less than the paper asks. No rule had to be changed for a proof. **Theorems 7 (termination) and 25(d) are false as stated** when an instance forks at a hand-off (defects 5 and 6: countermodels and repaired versions). Four other sentences needed repair or precision (below; the paper has the repairs since bce22f3), of which the
 first was a real gap for an implementer.
 
 ## Statements
@@ -35,6 +35,7 @@ first was a real gap for an implementer.
 | Theorem 3, agreement | proved as stated since bce22f3 | `theorem_3_agreement` | two steady participants; of one arbiter only a true anchor and (S2) (`anchored_for`). That it need not be steady is now part of the theorem |
 | Corollary 4 | proved as stated | `corollary_4` | uses one anchor and one rule for both roles |
 | Theorem 6 (validity) | proved under a weaker hypothesis | `theorem_6_validity` | the applying participant only steady; a receipt from every participant; one with a true anchor and (S2) has the lock on its chain and holds it until an application, also if it is not steady |
+| Theorem 7 (termination) | **false as stated**; its last step proved under a repaired hypothesis | `committed_and_locked`, `others_safe`, `never_applies` (countermodel), `theorem_7_apply_enabled` | see defect 6. The time bound and the induction over the arbiters are not mechanized |
 | Theorem 10(i) | proved under a weaker hypothesis | `theorem_10_i` | both participants steady; no arbiter with a true anchor and (S2). For lanes without the exit |
 | Theorem 10(ii) | proved as stated | `theorem_10_ii_one_object`, `theorem_10_ii_given_up`, `theorem_10_ii_signed` | from every state; that the owner has signed F needs a chain that starts without locks |
 | Theorem 10(iii) | proved, wider | `theorem_10_iii`; with the exit `theorem_25b_convicts` | for each arbiter some roster loses at least f + 1 members, whether one roster made both statements or two did. In a lane with the exit: every arbiter, or a third participant |
@@ -55,8 +56,11 @@ first was a real gap for an implementer.
 | Proposition 8(b), first claim | proved as stated | `proposition_8b_stale` | for any sequence of requests at heights from a_j on |
 | A refusal is kept until the object has passed v_j or the height has reached a_j (8.1) | proved | `refusal_invariant`, `refusal_kept_while_needed` | in every later state the refused record neither locks nor applies |
 | It must not be dropped when the version changes (row E7) | countermodel | `refusal_dropped_early` | from any state with a free object one version below v_j |
-| Dictionaries placed by key; a planted tree of blocks (7.3) | assumed | | records are functions of the key and a path is a fact about the chain; the encoding is not modelled |
-| Theorems 7, 9, 13(a), (c), 15; Propositions 5, 8(a), 14, 16 to 19, 21, 26 | not reached | | `S2_needed` is the execution inside Proposition 21 |
+| The key alone places an entry (7.3, row K2) | proved | `one_leaf`, `dictionary_is_a_function`, `updates_look`, `written_entry_stays` | under any root, also one that nobody made or can open. A root is a partial function of the key and an update changes it at one key only |
+| What this does not give: an unopenable place | proved | `unopenable_stays` | no update elsewhere ever opens it |
+| A sorted list of leaves is not enough (row K1) | countermodel | `sorted_list_fails`, `sorted_list_honest` | the paper's example; without overlapping leaves the list is right |
+| A position beyond the number of blocks proves nothing (row K5) | proved, with a countermodel to the rule without the check | `blocks_shown`, `position_must_be_checked`, `planted_block` | from the inherited length on, only the roster's own blocks can be shown |
+| Theorems 9, 13(a), (c), 15; Propositions 5, 8(a), 14, 16 to 19, 21, 26 | not reached | | `S2_needed` is the execution inside Proposition 21 |
 
 The assumptions can be met, all at once: `Handoff_Witness` is a lane of two participants and one arbiter that commits across a hand-off of the arbiter and one of a participant. One participant applies on a certificate of the arbiter's first roster, the other after it
 has recorded the hand-off, on a path. The retired roster of the arbiter is then corrupted and signs a fail that counts under F's anchor. Every instance is safe for the lane (`all_safe`), and both apply commit (`both_apply_commit`, `attacked`). `Witness` is the same without hand-offs.
@@ -108,7 +112,7 @@ and q leaves such a record against p or the two are separated by a height, then 
 
 ## Defects
 
-The first four are repaired in the paper since bce22f3. **The fifth is new and is still in the paper.**
+The first four are repaired in the paper since bce22f3. **The fifth and the sixth are new. At 178280c `main.tex` has both, and `rewrite/appendix-a.tex` has the sixth in its theorem on termination.**
 
 **1. The size of a roster must be counted (2.1, 7.4). Gap.** The rule says that a roster is "a list of members with signature keys, and three numbers, which are its size n, its quorum q, and the number f", and that the numbers are sound if q ≤ n and 2q − n ≥ f + 1.
 Nothing makes a follower compare n with the list, or the listed keys with each other. An unsafe roster can hand off to a list of seven members with the stated numbers n = 4, q = 3, f = 1. These are sound, and two
@@ -136,6 +140,14 @@ records it, and freezes. P's statement is In(T, com), so Q may not leave with fa
 *Repair, proved:* add to (d) "and every arbiter's anchor in F is true and (S2) holds for it". The arbiters may be dead and need not be steady. Then what one participant accepted can be shown to every other (`all_can_be_shown`), and a frozen participant always has a valid exit once each other participant has an Out or an In (`theorem_25d_exit_enabled`).
 For arbiters that keep their roster (d) holds as it is, since every participant then counts certificates under the same entry. The text after the theorem should say that a lane whose arbiter forks at a hand-off can block for ever even if all participants cooperate; the two hand-off or outcome receipts convict the roster that did it.
 
+**6. Theorem 7 is false if another participant changes its roster unsafely. Error (4.3), the same cause.** The theorem says: with every arbiter safe and live and a correct relay, a live safe participant that locks applies an outcome in bounded time, and "the other participants may be unsafe or dead". The proof hands the participant "the Λ that R_1 checked". What
+R_1 accepted need not be acceptable to the participant.
+*Countermodel* (`Commit_Blocked`): P's first roster is corrupt. It certifies its lock on one chain and a hand-off on another without the lock. Q is shown the hand-off first, R the lock receipt. R is safe and commits. Q needs a lock receipt of P for com, and by (V2) none can count any more. R will never certify fail. Q's object stays locked whatever Q executes (`never_applies`). R and Q are safe
+for the lane (`others_safe`). A later arbiter that has recorded the hand-off is blocked in the same way when it is asked to endorse. So one unsafe participant can lock the others' objects for ever, without the exit and with safe and live arbiters; the lock receipt and the hand-off receipt convict it.
+*Repair, proved for the last step* (`theorem_7_apply_enabled`): "the other participants may be dead. If the outcome is com, F's anchor is true and (S2) holds for each of them. For fail nothing is asked of them." Participants that keep their roster may be unsafe as the theorem says, since all verifiers then count their certificates under one entry.
+A3 of Section 2.3, the row "outside chain" of Table 2 ("the lane blocks if any of them is dead") and the remark in 8.1 that recalls "its promise that the other participants may be unsafe or dead" need the same condition. The count of Theorem 12 is not affected: its model has no rosters.
+We looked for a change of the rules that keeps the old promise and have none to propose: to accept the lock on the word of the arbiter gives up Theorem 6, and to accept it under a retired roster gives up Proposition 21(b).
+
 **Smaller points.**
 - Lemma 24 asks for the record under "every closing digest on the two walks". Those from the epoch of the earlier statement up to the one before the later statement suffice.
 - Section 13 can drop the sentence that there is no such lemma for pairs of a participant, if the paper takes the extension above.
@@ -146,5 +158,5 @@ honest successor (`evidence_across_rosters`), the poisoned anchor (successors ar
 
 ## What the model leaves out
 
-Signatures and hashes are perfect: a certificate exists exactly when its named signers have signed, and a digest fixes its chain and state. A member is honest for one epoch key; a member that restores an old record counts as corrupt. Relays, time bounds and liveness are absent. That a
+Signatures and hashes are perfect: a certificate exists exactly when its named signers have signed, and a digest fixes its chain and state. A member is honest for one epoch key; a member that restores an old record counts as corrupt. Relays, time bounds and liveness are absent for the chain protocol (Theorems 11 and 12 have their own model with ticks and delays, in which instances have no rosters). The dictionaries are functions of the key in the lane's machine; `Dictionaries` proves that the encoding gives this, and the two are not joined by a theorem. That a
 valid request carries only existing certificates is what an honest member checks before it signs (assumption `honest_checks` of the locale `lanes`).

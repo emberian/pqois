@@ -21,6 +21,8 @@ Build:
 | `Rules` | Theorem 10(ii), the fail on a free object, stale records, refusals |
 | `Leave` | Theorem 10(i); what one participant accepted can be shown to another; Theorem 25(d) for arbiters that are followed safely |
 | `Exit_Blocked` | the run in which Theorem 25(d) fails for an arbiter that forks at its hand-off |
+| `Commit_Blocked` | the run in which Theorem 7 fails for a participant that forks at its hand-off |
+| `Dictionaries` | the dictionary placed by its keys and the tree of blocks, under inherited roots |
 | `Thresholds` | the two conditions on a threshold, each necessary and sufficient; the count of Theorem 13(b) |
 | `Countermodels` | runs in which one repaired rule is missing and the conclusion fails; Proposition 22's hypotheses met across a hand-off |
 | `Sales` | Theorem 13(b) for lanes |
@@ -40,5 +42,5 @@ Build:
 
 ## What is not modelled
 
-Relays, liveness and termination of the chain protocol; the encoding of the dictionaries and of the tree of blocks (records are functions of the key, and a path is
-the fact it proves); owners' requests as such; sealed payloads; joint holding.
+Relays, liveness and termination of the chain protocol; the encoding inside the lane's machine (records are functions of the key, and a path is the fact it proves;
+`Dictionaries` proves this of the encoding, and no theorem joins the two); owners' requests as such; sealed payloads; joint holding.

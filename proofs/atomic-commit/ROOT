@@ -16,6 +16,8 @@ session Atomic_Commit_Rosters = HOL +
     Rules
     Leave
     Exit_Blocked
+    Commit_Blocked
+    Dictionaries
     Thresholds
     Countermodels
     Sales

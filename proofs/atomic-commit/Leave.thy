@@ -74,13 +74,13 @@ definition catches_up :: "('x, 'm, 'd, 'o, 'w) founding \<Rightarrow> 'x \<Right
 
 lemma record_effect:
   assumes "inst.timely Y (rule F Y) t E c" "\<forall>h. exec I h s (Record Y (rule F Y) E c E') = Some s'"
-  shows "objects s' = objects s" "\<And>X \<kappa> E0 E1. succs s X \<kappa> E0 = Some E1 \<Longrightarrow> succs s' X \<kappa> E0 = Some E1"
+  shows "objects s' = objects s" "refused s' = refused s" "\<And>X \<kappa> E0 E1. succs s X \<kappa> E0 = Some E1 \<Longrightarrow> succs s' X \<kappa> E0 = Some E1"
     "knows_true F X s \<Longrightarrow> knows_true F X s'"
 proof -
   have e: "succs s Y (rule F Y) E = None" "closes' c E'"
     "s' = s\<lparr>succs := (succs s)(Y := (succs s Y)(rule F Y := (succs s Y (rule F Y))(E := Some E')))\<rparr>"
     using assms(2) by (auto split: if_split_asm)
-  show "objects s' = objects s" using e(3) by simp
+  show "objects s' = objects s" "refused s' = refused s" using e(3) by simp_all
   show "succs s X \<kappa> E0 = Some E1 \<Longrightarrow> succs s' X \<kappa> E0 = Some E1" for X \<kappa> E0 E1 using e(1) unfolding e(3) by auto
   show "knows_true F X s \<Longrightarrow> knows_true F X s'"
   proof -
@@ -104,7 +104,7 @@ proof -
 qed
 
 lemma catches_up_effect:
-  "catches_up F I s s' \<Longrightarrow> objects s' = objects s \<and> (\<forall>X \<kappa> E0 E1. succs s X \<kappa> E0 = Some E1 \<longrightarrow> succs s' X \<kappa> E0 = Some E1)
+  "catches_up F I s s' \<Longrightarrow> objects s' = objects s \<and> refused s' = refused s \<and> (\<forall>X \<kappa> E0 E1. succs s X \<kappa> E0 = Some E1 \<longrightarrow> succs s' X \<kappa> E0 = Some E1)
      \<and> (\<forall>X. knows_true F X s \<longrightarrow> knows_true F X s')"
   unfolding catches_up_def
 proof (induction rule: rtranclp_induct)
@@ -172,8 +172,8 @@ next
     have r: "\<forall>h. exec I h s (Record X ?\<kappa> E0 c E1) = Some s1" using None c unfolding inst.timely_def s1_def by simp
     then have u: "catches_up F I s s1" unfolding catches_up_def using c(1) by (intro r_into_rtranclp) blast
     have "succs s1 X ?\<kappa> E0 = Some E1" by (simp add: s1_def)
-    moreover have "walks s1 X ?\<kappa> (anchor F X) E0" by (rule walks_mono[OF Suc.prems(4)]) (rule record_effect(2)[OF c(1) r])
-    ultimately show ?thesis using u closes_true[OF Suc.prems(2) c] record_effect(3)[OF c(1) r Suc.prems(5)] by blast
+    moreover have "walks s1 X ?\<kappa> (anchor F X) E0" by (rule walks_mono[OF Suc.prems(4)]) (rule record_effect(3)[OF c(1) r])
+    ultimately show ?thesis using u closes_true[OF Suc.prems(2) c] record_effect(4)[OF c(1) r Suc.prems(5)] by blast
   qed
   then obtain s1 E1 where s1: "s1 = s \<or> catches_up F I s s1" "succs s1 X ?\<kappa> E0 = Some E1" "true_of X ?\<kappa> E1" "epoch E1 = Suc (epoch E0)"
     "knows_true F X s1" "walks s1 X ?\<kappa> (anchor F X) E0" by blast
@@ -411,6 +411,49 @@ proof -
       qed
     qed
   qed
+qed
+
+section \<open>The last step of Theorem 7\<close>
+
+text \<open>\<open>I\<close> is steady and holds a lock for \<open>F\<close>. Every arbiter has certified \<open>oc\<close> and, for a commit, every participant its lock. Then \<open>I\<close> can apply \<open>oc\<close>, after it has recorded some
+  hand-offs. For a commit the lock receipts must be acceptable to \<open>I\<close>, so the other participants too need a true anchor and (S2). For a fail they need nothing.\<close>
+
+theorem theorem_7_apply_enabled:
+  assumes wf: "wf_founding F" and I: "I \<in> set (parts F)" "steady_in F I" "on_chain I (rule F I) D"
+    and lk: "lock (objects (state D) (obj F I)) = Some F" "\<not> frozen (objects (state D) (obj F I))" "F \<notin> refused (state D)"
+    and anch: "\<forall>R \<in> set (arbs F). anchored_for F R" "oc = Com \<Longrightarrow> \<forall>J \<in> set (parts F). anchored_for F J"
+    and ev: "\<forall>R \<in> set (arbs F). evident F R (says F R oc)" "oc = Com \<Longrightarrow> \<forall>J \<in> set (parts F). evident F J (Locked F)"
+  shows "\<exists>s' \<Phi> \<Lambda>. catches_up F I (state D) s' \<and> (\<forall>n. exec I n s' (Apply F oc \<Phi> \<Lambda>) \<noteq> None)
+     \<and> (\<forall>(Y, \<kappa>, E, c) \<in> uses I (Apply F oc \<Phi> \<Lambda>). \<exists>t. inst.exists_at Y t c)"
+proof -
+  have "locks_ok I (genesis I)" unfolding locks_ok_def using first_free by simp
+  then have "locks_ok I (state D)" using locks_ok_rseq[OF on_chain_seq[OF I(3)]] by blast
+  then have ver: "version (objects (state D) (obj F I)) = ver F I" using lk(1) unfolding locks_ok_def by blast
+  have IL: "I \<in> in_lane F" using I(1) unfolding in_lane_def by simp
+  have kn: "true_of X (rule F X) (anchor F X) \<and> knows_true F X (state D)" if "anchored_for F X" for X
+    using on_chain_knows[OF that IL I(2,3)] that unfolding anchored_for_def by blast
+  define ok where "ok = (\<lambda>s' X st \<rho>. shown s' F X st \<rho> \<and> (\<forall>E c h. \<rho> = By_Cert E c h \<longrightarrow> (\<exists>t. inst.exists_at X t c)))"
+  let ?S = "(\<lambda>R. (R, says F R oc)) ` set (arbs F) \<union> (if oc = Com then (\<lambda>J. (J, Locked F)) ` set (parts F) else {})"
+  have "\<exists>s'. catches_up F I (state D) s' \<and> (\<forall>(X, st) \<in> ?S. \<exists>\<rho>. shown s' F X st \<rho> \<and> (\<forall>E c h. \<rho> = By_Cert E c h \<longrightarrow> (\<exists>t. inst.exists_at X t c)))"
+    by (rule all_can_be_shown) (use ev anch kn in auto)
+  then obtain s' where s': "catches_up F I (state D) s'" "\<forall>(X, st) \<in> ?S. \<exists>\<rho>. ok s' X st \<rho>" unfolding ok_def by blast
+  have p: "\<exists>\<rho>. ok s' X st \<rho>" if "(X, st) \<in> ?S" for X st using bspec[OF s'(2) that] by simp
+  have p2: "\<exists>\<rho>. ok s' R (says F R oc) \<rho>" if "R \<in> set (arbs F)" for R by (rule p) (use that in blast)
+  have p3: "\<exists>\<rho>. ok s' J (Locked F) \<rho>" if "oc = Com" "J \<in> set (parts F)" for J by (rule p) (use that in simp)
+  define \<Phi> where "\<Phi> = (\<lambda>R. SOME \<rho>. ok s' R (says F R oc) \<rho>)"
+  define \<Lambda> where "\<Lambda> = (\<lambda>J. SOME \<rho>. ok s' J (Locked F) \<rho>)"
+  have w: "\<And>R. R \<in> set (arbs F) \<Longrightarrow> ok s' R (says F R oc) (\<Phi> R)" "\<And>J. oc = Com \<Longrightarrow> J \<in> set (parts F) \<Longrightarrow> ok s' J (Locked F) (\<Lambda> J)"
+    unfolding \<Phi>_def \<Lambda>_def by (rule someI_ex, erule p2, rule someI_ex, erule (1) p3)
+  have f: "final s' F oc \<Phi> \<Lambda>" unfolding final_def all_locked_def using w unfolding ok_def by blast
+  have "objects s' = objects (state D)" "refused s' = refused (state D)" using catches_up_effect[OF s'(1)] by blast+
+  then have "\<forall>n. exec I n s' (Apply F oc \<Phi> \<Lambda>) \<noteq> None" using wf I(1) lk ver f by (simp add: Let_def)
+  moreover have u1: "\<exists>t. inst.exists_at Y t c" if "(Y, \<kappa>, E, c) \<in> certs F (set (arbs F)) \<Phi>" for Y \<kappa> E c
+    by (rule certs_exist[OF _ that]) (use w(1) in \<open>unfold ok_def, blast\<close>)
+  moreover have u2: "\<exists>t. inst.exists_at Y t c" if "oc = Com" "(Y, \<kappa>, E, c) \<in> certs F (set (parts F)) \<Lambda>" for Y \<kappa> E c
+    by (rule certs_exist[OF _ that(2)]) (use w(2)[OF that(1)] in \<open>unfold ok_def, blast\<close>)
+  have "\<forall>(Y, \<kappa>, E, c) \<in> uses I (Apply F oc \<Phi> \<Lambda>). \<exists>t. inst.exists_at Y t c"
+    using u1 u2 by (cases oc) auto
+  ultimately show ?thesis using s'(1) by blast
 qed
 
 end
