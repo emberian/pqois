@@ -36,7 +36,8 @@ arbiter commits on these confirmations. It builds on `Instances`, `Fence`, `Evid
 | `Confirm_Machine`, `Confirm_Rules` | the state machine with `Confirm`; contradictory pairs; the life of a confirmation; one object, stale records, refusals |
 | `Confirm_Agreement`, `Confirm_Sales` | Theorem 3, Corollary 4, Theorem 6, Lemma 24, Theorem 10(iii), Theorem 13(b) |
 | `Confirm_Exit`, `Confirm_Leave` | Theorem 25; Theorem 10(i); what one participant accepted can be shown to another |
-| `Confirm_Termination` | live instances; termination of a safe participant whatever the other participants do |
+| `Confirm_Termination` | live instances; termination of a safe participant whatever the other participants do; joint custody; non-triviality |
+| `Confirm_Needed` | the model of `Tradeoff` with handovers: every protocol with these properties needs such a step |
 | `Fork_Before_Confirm`, `Fork_After_Confirm`, `Fork_At_Arbiter` | the runs of `Commit_Blocked` and `Exit_Blocked` under these rules |
 | `All_Safe_Commit` | a run in which everybody is safe and both participants commit |
 

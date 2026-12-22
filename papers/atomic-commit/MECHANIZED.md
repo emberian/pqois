@@ -75,6 +75,9 @@ Session `Atomic_Commit_Confirmed`, in `proofs/atomic-commit/confirmed/`. Theorem
 | Theorem 3, Corollary 4 | proved, same hypotheses | `theorem_3_one_outcome`, `theorem_3_agreement`, `corollary_4` | |
 | Theorem 6 (validity) | proved, same hypotheses | `theorem_6_validity` | the receipts are those of `Confirm` |
 | **Theorem 7 (termination)** | **proved for all behaviours of the other participants** | `termination_whatever_others_do` | with the induction over the arbiters; eventual, the time bound is on paper. Hypotheses `live_for` and `fresh` are explained in `TERMINATION.md` |
+| **Non-triviality** | proved from the commit of the first arbiter on | `non_triviality`, `confirm_enabled`, `commit_enabled` | that the confirmations are in time is on paper (`TERMINATION.md`, 5b) |
+| **A step before the decision is necessary** | proved, for two participants or more | `unaware_no_commit`, `step_needed`, `step_needed_three`, `step_needed_two` | in the model of Theorem 11 with handovers; not joined to the lane's machine. `never_has_all` shows that the hypotheses are consistent, by a protocol that never commits |
+| Joint custody, lock to application | proved | `one_outcome_for_all_custodians` | custodians as participants. The fail on a free object with the other's receipt is not in it |
 | Theorem 10 | proved, same hypotheses | `theorem_10_i`, `theorem_10_ii_one_object`, `theorem_10_ii_given_up`, `theorem_10_ii_signed`, `theorem_10_iii` | |
 | Proposition 8(b), refusals | proved | `proposition_8b_stale`, `refusal_invariant`, `refusal_kept_while_needed`, `refusal_dropped_early` | |
 | Theorem 13(b) | proved | `theorem_13b_lanes` | |

@@ -2,7 +2,7 @@
 
 **Answer: (A).** A change of the rules restores termination for a correct participant whatever the other participants do, and keeps the statements on agreement,
 validity, evidence and containment. The sentence of Section 6.5 "We know no change of the rules that removes this condition" is false. The change costs one more
-certified step before the commit. For three or more participants no protocol can avoid such a step (Section 3, proved on paper).
+certified step before the commit. No protocol can avoid such a step and keep the paper's agreement and validity, with two participants or more (Section 3, machine-checked).
 
 The mistake in the old rules is a matter of time. A participant verified the lock receipts of the others when it *applied* the commit, after the arbiters had decided. If it could not accept
 one then, nothing could release it. Under the new rules it verifies them *before* the arbiters decide, and says so.
@@ -47,7 +47,7 @@ may have crashed, be unsafe, or fork at a handover. The condition on the arbiter
 | Containment of losses; stale descriptors; double spending bound | same statements |
 | One chain across validator-set changes | untouched, (V1) and (V2) are the same |
 | Cooperative termination (a), (b), (c) | same as in the paper. The Isabelle version of (a) for k ≥ 3 now asks that every participant is safe for T, as the paper does. Before, a canonical checkpoint and (S2) were enough |
-| Non-triviality | same conclusion. The hypothesis is now that the *confirmations* reach R_1 below height d |
+| Non-triviality | same conclusion, now machine-checked. The hypothesis is now that the *confirmations* reach R_1 below height d |
 | Termination with unsafe arbiters | not promised, as before |
 
 **Costs.**
@@ -55,27 +55,40 @@ may have crashed, be unsafe, or fork at a handover. The condition on the arbiter
 - The time bound after the deadline is unchanged, C + m(g+1)(C+δ), where g now counts handovers of arbiters only.
 - Verification: k − 1 foreign lock receipts at `Confirm` and m receipts at `Apply`; k confirmations at R_1; no participant's receipt at the later arbiters.
 - A later arbiter no longer notices that R_1 committed without the locks. If R_1 is unsafe and does this, a later safe arbiter endorses the commit, and a participant that cannot confirm stays locked even if R_1 would also have certified fail. It does not apply a wrong commit.
-  Termination with an unsafe R_1 was not promised by the old rules either.
+  The model shows the difference without any handover: with two or more arbiters, termination now fails also if the *first* arbiter is unsafe and answers. Under the old rules it failed only for a crashed arbiter, since a later safe arbiter refused a commit without locks. With one arbiter nothing changes: it owes a
+  justified answer, and its fail releases the lock. The theorem on termination assumed safe arbiters under both rules. The remark after it, that unsafe arbiters which answer are enough, needs the exception for R_1.
+  Letting the later arbiters check the confirmations would bring back the blocking by a fork (run M3).
 - Any participant can still cause a fail, now by not confirming as well as by not locking. The free option of Appendix B.3 belongs to the party that confirms last.
 
-## 3. The additional step is necessary (three or more participants)
+## 3. The additional step is necessary
 
-**Proposition. Proved on paper only, not machine-checked.** Consider protocols of deterministic instances that interact only by certified statements, with k ≥ 3 participants, such that
-1. (termination) a live safe participant that has locked applies an outcome if all arbiters are safe and live, whatever the other participants do;
-2. (agreement) correct participants do not apply different outcomes if an arbiter is safe;
-3. (validity) with no assumption on the arbiters, no correct participant applies commit unless A has locked, for every participant A that is correct and whose retired validator sets stay safe until every correct instance of the transaction has recorded the
-   handover.
+**Machine-checked**, theory `Confirm_Needed`. It replaces the earlier paper proof, which nobody had reviewed. The theorem is stronger than that proof: it covers two participants.
 
-Let A, B, C be distinct participants. Then in every execution without faults in which B locks before it consumes a statement that A locked, and C applies commit, C's application is causally preceded by a statement that B certified *after* it consumed a statement that A locked.
+**The class of protocols** is that of the lower bound on liveness (locale `commit_protocol`): deterministic instances, each a function of its history of requests, clock ticks and certified statements consumed. Statements may contain statements. A participant has *voted* from a point on that the protocol fixes,
+for us its lock. Added (`commit_protocol_with_handover`): an instance can be asked at any time to hand over. It then certifies a handover, and this is not a vote. A *corrupted validator set* of A, active or retired, can certify any statement in A's name.
 
-*Proof.* Suppose not, and call that execution E0.
-**E1.** The validator set of A is corrupt; the arbiters, B and C are safe, and the arbiters and B are live. A behaves as in E0 toward everybody except B. Before B consumes a statement that A locked, B is given a handover receipt of A for the chain that A had just before its lock. The events before C's application that causally precede it contain, by assumption, nothing that B did
-after learning of A's lock, so they can all happen as in E0, and C applies commit. By (1) B applies an outcome, and by (2) it is commit. Let β be B's inputs up to then.
-**E2.** A is correct. It behaves as in E0 up to just before its lock, and hands over instead of locking. B records this handover. A and B are the only correct instances of the transaction; the arbiters and C are unsafe. After B has recorded the handover, the retired validator set of A is corrupted. It certifies the
-lock and whatever else A certified in E1, and the unsafe instances certify what they certified in E1. B can thus be given exactly β. It is deterministic, so it applies commit, although A never locked. This contradicts (3). ∎
+The three properties, for all participants A and B ≠ A:
+- `TERMINATES`: all arbiters are safe and live, and a validator set of A is corrupt from the start. Every other live participant that has voted applies an outcome.
+- `AGREE X`: all instances are correct, and after A has handed over its retired validator set may be corrupted at any time. Two participants in X(A) do not apply different outcomes.
+- `VALID`: A and B are correct, everybody else is unsafe, the arbiters included. A's retired validator set stays safe until B has recorded a handover of A. If B applies commit, A has voted.
 
-- `Confirmed(T)` is such a statement. The old rules had none, so no change of the guards of `Apply` alone could have worked for k ≥ 3.
-- For k = 2 there is no C and the argument does not apply. See candidate 5 below.
+B is *unaware* of a vote of A in an execution if there is a moment at which A had not voted, such that A had by then certified everything that B ever consumes from A, directly or inside statements of others.
+
+**Theorem** (`unaware_no_commit`). *Let a protocol have the three properties, let D ≠ B be a participant such that agreement covers B and D, and let B be unaware of a vote of A in an execution in which every instance is safe. Then D has not applied commit in it.*
+
+In causal form (`step_needed`): take an execution without faults and remove the steps of B from the moment at which it learns of A's vote. If the rest is still an execution, that is, if nobody has used a statement that B certified after this moment, then D has not applied commit.
+
+- **Three or more participants** (`step_needed_three`): take D different from A and B. Agreement among the participants other than A is enough.
+- **Two participants** (`step_needed_two`): take D = A. Agreement has to cover A, a correct participant of which only a *retired* validator set is corrupted. The paper's agreement does: it holds for correct participants, and (S2) is not asked of them. So *the step is necessary with two participants as well*, and each of the two waits for the
+  other's confirmation.
+- **When two participants can avoid it.** If agreement is promised only to participants that are safe for T, (S2) included, the step is not needed for k = 2. Rule: keep the old guards, and let a participant apply fail when all arbiters certified commit and it holds a lock receipt of the other that conflicts with the handover it recorded. If the other
+  participant is safe for T and an arbiter is safe, all its accepted statements are on one chain, so there is no such conflict and nobody gives up. In the model (27 assignments, k = 2, m = 1) this rule has the same failures as the protocol. The argument is on paper, the run is without late corruption.
+- **Our protocol does not take this shortcut.** It has one rule for every k, and agreement for correct participants, which does not depend on how long the *participants* protect retired keys.
+
+*Proof idea.* Let D apply commit in E while B is unaware. (1) After E, A hands over. Its retired validator set is corrupted and gives B another handover, for A's chain just before the vote. B and the arbiters run on. By `TERMINATES` B applies an outcome, and by `AGREE` it is commit. (2) Let A instead hand over before it votes, and let B record this
+handover. Now A's retired validator set may be corrupted, and arbiters and other participants are unsafe, so B can be given exactly the inputs of (1). It applies commit, and A never voted. This contradicts `VALID`.
+
+*What the theorem does not say.* The three properties are shown to be consistent only by a trivial protocol that never commits (`never_has_all`). That the protocol of Section 1 has them is proved in the development of the chain protocol, and the two models are not joined. The theorem is about the order of statements and says nothing about time.
 
 ## 4. The candidates
 
@@ -85,14 +98,14 @@ lock and whatever else A certified in E1, and the unsafe instances certify what 
 | 2 | The arbiters certify the lock receipts that they accepted, and participants accept those | The same as 1: the arbiter's certificate is the only ground for the lock |
 | 3 | A participant that holds two conflicting certificates of A accepts A's lock after a commit | Terminates, but breaks validity: A is safe, everybody records its handover, only then its retired validator set is corrupted and signs a lock; with unsafe arbiters B applies commit (run C18.4; this is E2 above). Evidence against a *retired* validator set does not show that A is unsafe |
 | 4 | Accept a self-contained proof of the lock, whatever was recorded | The same as 3. It does work for the *arbiters'* statements in a cooperative termination, where a safe participant vouches for the outcome |
-| 5 | The participant that sees the conflict applies fail on its own | k ≥ 3: breaks agreement with a safe arbiter, since a third participant that had not received the handover applied commit (run C18.6). k = 2: agreement still fails between participants that are only correct, when A's retired validator set is corrupted early and gives B a false handover |
+| 5 | The participant that sees the conflict applies fail on its own | k ≥ 3: breaks agreement with a safe arbiter, since a third participant that had not received the handover applied commit (run C18.6). k = 2: works if agreement is promised only to participants safe for T. Fails for correct ones (`step_needed_two`): A's retired validator set is corrupted early and gives B a false handover |
 | 6 | Outcome "commit except for the forked participant" | The same as 5: R_1 has already certified commit when the conflict is found. A second statement of R_1 for T is incompatible with the first (run P1) |
 | 7 | The descriptor pins each participant's validator set, and no handover of a participant is followed | Terminates, since all verifiers use one consensus state. But the retired validator set must then stay safe until the last verifier is done and not only until it has recorded the handover, and a participant that hands over before it locks cannot take part. (S2) gets stronger, so safety gets weaker |
 | 8 | The descriptor pins a commitment to later handovers | Not possible: they are not known when F is signed |
 | 9 | Participants confirm, and the later arbiters check the confirmations too | Blocks again: R_2 has recorded the handover of A, R_1 has not (run C18.1). So the later arbiters must *not* check them |
 | 10 | Participants confirm, and only R_1 checks | **Works** |
 
-Candidates 2, 4, 6, 7, 8 and the case k = 2 of 5 are decided by argument. The others have a run.
+Candidates 2, 4, 6, 7 and 8 are decided by argument. The others have a run. Runs C18.1 to C18.6 are rows M3 to M8 of the paper.
 
 ## 5. What is machine-checked
 
@@ -109,6 +122,9 @@ Session `Atomic_Commit_Confirmed` in `proofs/atomic-commit/confirmed/`, on top o
 | Cooperative termination (a), (b) | `theorem_25a`, `theorem_25b`, `theorem_25b_safe`, `theorem_25b_convicts` |
 | Stale descriptors, refusals | `proposition_8b_stale`, `fail_on_free`, `no_effect`, `refusal_invariant`, `refusal_kept_while_needed`, `refusal_dropped_early` |
 | Double spending bound | `theorem_13b_lanes` |
+| Non-triviality | `non_triviality`; that the requests are possible: `confirm_enabled`, `commit_enabled` |
+| Joint custody | `one_outcome_for_all_custodians`; one custodian whatever the other does: `termination_whatever_others_do` |
+| The step is necessary | `unaware_no_commit`, `step_needed`, `step_needed_three`, `step_needed_two` |
 
 `termination_whatever_others_do` covers the whole induction over the arbiters. Under the old rules only the last step was machine-checked. Its hypotheses, exactly:
 - *Live* (`live_for`): the instance has a certified chain, and it certifies a statement of T if from some point on, in every later state of its chain, a request for the statement would be valid after recording some handovers, on certificates that exist. This is eventual, without a clock, and includes the relayer.
@@ -122,14 +138,46 @@ Session `Atomic_Commit_Confirmed` in `proofs/atomic-commit/confirmed/`, on top o
 - `Fork_At_Arbiter`: the execution of `Exit_Blocked`. Q leaves with commit (`both_apply_commit`).
 - `All_Safe_Commit`: everybody is safe and both participants apply commit, so the hypotheses of the safety theorems are met together.
 
-**Model** (`confirm.py`, section 18 of `run.py`; C18.n is the n-th single run printed there). An unsafe instance, participant or arbiter, may show each verifier a different handover. For (k, m) = (2,1), (2,2), (3,1), 93 assignments of unsafe and crashed instances per rule set (all for (2,1), at most two faults for the others). Under the old rules a live safe participant
-stays locked iff an arbiter is unsafe or crashed *or another participant is unsafe*. Under the new rules, iff an arbiter is unsafe or crashed. Agreement fails under both iff every arbiter is unsafe and two participants are safe, validity never.
+**Model.** `model.py`, `cross.py`, `roster.py`, `follow.py` and `combined.py` now have the rules of Section 1. There is no second copy of the old rules: they remain as the option `receipts` of `confirm.py`, for the rows that show the blocking.
+
+*Forks at a handover* (`confirm.py`, section 18 of `run.out`; C18.n is the n-th single run there). An unsafe instance may show each verifier a different handover. For (k, m) = (2,1), (2,2), (3,1), 93 assignments per rule set. With `receipts` a live safe participant stays locked iff an arbiter is unsafe or crashed *or another participant is unsafe*. With `confirm`,
+iff an arbiter is unsafe or crashed. Agreement fails under both iff every arbiter is unsafe and two participants are safe, validity never.
+
+*Cooperative termination with confirmations.* In section 18, with forks at a handover of an arbiter, all participants safe and live, every assignment of the arbiters for (2,1), (3,1), (2,2): once one participant has frozen, all that have locked terminate in every case if the arbiters' certificates are checked by their own proof. If they are checked against the
+recorded handovers, this fails iff an arbiter is unsafe. Agreement fails in both iff every arbiter is unsafe. Without handovers, sections 3 and 10 have it for every unsafe and crashed set, with the failures that the theorem predicts.
+
+*Joint custody.* See Section 5a.
+
+## 5a. Joint custody with confirmations
+
+Every statement about a jointly held object counts only with a receipt of each custodian. So `Confirmed(T)` of the pair needs both, and a custodian confirms only when it has verified the locks of *both* custodians and of every other participant. For locks, confirmations and applications the two custodians are thus two participants of the descriptor, and the theorems hold for them
+with k counted by instances.
+- *One outcome.* With all arbiters safe and live, all custodians that are safe and live and have locked apply the same outcome (`one_outcome_for_all_custodians`).
+- *Termination no longer needs both custodians.* A safe and live custodian terminates also if the other one is unsafe, crashed, or forks at a handover. In that case the pair may not confirm, and the outcome is fail. The old rules did not give this for a fork.
+- *Validity.* If anybody correct applies commit, every custodian with a canonical checkpoint and (S2) has locked.
+- *What confirmations do not repair.* The copies of the two custodians still diverge if one of them crashes, and one that has not locked must still be able to apply fail (runs J0, J3 to J5: same violations as before). Joint custody with cooperative termination still fails with everybody safe (run J2): one custodian freezes and the other applies, and neither statement has both receipts.
+
+*Run* (section 10, "jointly held object, every unsafe and dead set"): custodians I and E, one other participant, one arbiter, 256 assignments. Agreement fails iff the arbiter is unsafe and two of the three holders are safe. A live safe holder stays locked iff the arbiter has crashed. The copies end apart iff both custodians are safe and one has crashed.
+Fail on a free object at any height with the other custodian's receipt is in the model and not in Isabelle.
+
+## 5b. The time bound (on paper)
+
+The clock of the lower-bound model (`live`, with ticks and β) belongs to instances without validator sets, and the chain protocol in Isabelle has times only for signatures and corruption. A timed form needs, for each accepted certificate, the time from which all handover certificates before it exist. The model does not give this, since it allows a certificate of epoch e + 1 to exist
+before the one that closes epoch e. So the bound is proved here. The proof of the theorem in Appendix A (bound t + C + m(g+1)(C+δ)) is complete as it stands in 932ef37. What was missing is how much time the confirmations need.
+
+**Lemma (time for the confirmations).** *Let every instance of T be safe for T and live, let a correct relayer serve the transaction, and let s be the latest of the time of stabilization and the times at which the participants certify their locks. Let g' bound the number of handovers of instances of the transaction that one instance records while one request of T waits at it. Then every
+participant has certified `Confirmed(T)` by s + (g'+1)(C+δ), unless it has applied an outcome before. If R_1 is still below height d at s' = s + 2(g'+1)(C+δ), it has certified `Commit(T)` by s', and every participant applies commit by s' + m(g'+1)(C+δ).*
+
+*Proof.* Every instance is safe for T, so whatever one certified on its chain can be accepted by every other after recording handovers that exist (`all_can_be_shown`). As in the proof of the theorem, a request of T that is possible after such recordings is certified within (g'+1)(C+δ): in every period of length C + δ the instance records a handover or certifies the request, and a
+submission stays valid until the next recording. At s all lock receipts exist. x_j stays locked for T, at version v_j, until an application, so `Confirm(F, Λ)` is possible at I_j from s until then (`confirm_enabled`), which gives the first claim. While R_1 is below d it certifies no fail, and no participant applies fail, since an outcome certificate contains a receipt of R_1. So at
+s + (g'+1)(C+δ) all confirmations exist. `Commit(F, Γ)` is possible at R_1 from then on, as long as the height is below d and commit is not recorded (`commit_enabled`). So R_1 certifies commit by s'. Then the induction of the theorem applies with R_1's receipt given: m − 1 endorsements and one application, each within (g'+1)(C+δ). ∎
+
+So a deadline that R_1 reaches no earlier than 2(g'+1)(C+δ) after the last lock is enough, against (g'+1)(C+δ) without confirmations.
 
 **Not done.**
-- The proposition of Section 3 and the time bound are on paper.
-- Non-triviality is on paper, with one execution machine-checked.
-- `model.py`, `cross.py`, `roster.py` and the runs that rest on them (rows B, O, N, E*, X, V1 to Y3, J*, D*, H*) still have the old rules. None of them contradicts the new ones, but the paper may not cite them as runs of the new protocol until they are ported.
-- Cooperative termination with confirmations has no model run. Joint custody with confirmations is not examined beyond this: a confirmation about a jointly held object needs a receipt from each custodian, like every other statement.
+- No theorem has a clock except in the lower-bound model.
+- Fails on a free object with a second custodian's receipt, and the divergence of copies, are not in Isabelle.
+- The Isabelle theorem of Section 3 and the development of the chain protocol are not joined.
 
 ## 6. Changes to the paper
 
@@ -160,13 +208,15 @@ and non-triviality proved on paper"; theorem `termination_whatever_others_do`. I
 **Appendix A.**
 - *Validity*, proof: the receipts in Λ were verified at `Confirm`, which every application of commit presupposes.
 - *Termination*: drop the condition for o = commit and the sentence on fail. Proof: for a commit, R_1 accepted the confirmation of I_j, which is on I_j's chain by (S2); the later arbiters and I_j need receipts of arbiters only. Delete the paragraph "The condition on the other participants is necessary for a commit"; its execution becomes the reason for the rule.
-- After it, the proposition of Section 3 above, marked as proved on paper.
-- *Non-triviality*: after the locks every participant orders `Confirm(F, Λ)`, and R_1 orders `Commit(F, Γ)` below height d.
+- After it, the theorem of Section 3 above in place of the proposition, marked M (`unaware_no_commit`, `step_needed_three`, `step_needed_two`), with its class of protocols. "For k = 2 the argument does not apply" is no longer right. Section 6.5 and the abstract of results may say "two or more".
+- The remark on unsafe arbiters that answer: "termination fails exactly when an arbiter has crashed (run B)" becomes "or, with two or more arbiters, when the first one is unsafe".
+- *Non-triviality*: status M (`non_triviality`, from the commit of R_1 on); the time for the confirmations is the lemma of Section 5b, on paper. After the locks every participant orders `Confirm(F, Λ)`, and R_1 orders `Commit(F, Γ)` below height d.
 - *Old descriptors* (b): delete the last two sentences.
 - *Status table*: theorem names from Section 5 above. All names of statements that mention the state machine now refer to the session `Atomic_Commit_Confirmed`.
 
 **Appendix B.**
 - B.2: the rule for Exit as in Section 1 above; in (d) delete the condition on the arbiters; the paragraph "The assumption on the arbiters in (d) is necessary …" becomes the reason for the self-contained proofs. In the third cost, delete "provided that the unsafe participant does not fork at a handover or the outcome is fail". Proof of (c): the exit with commit needs a confirmed lock.
+- B.1 *Joint custody*: the sentence that its runs are without confirmations goes. The pair is live for termination of a safe custodian even if the other is not; "live only if both are" remains true for reaching a commit.
 - B.3 *Lock-up*: the party that confirms last holds the option.
 - Cost: 4C + 3δ, and who verifies what, as in Section 2 above.
 - Implementation: the lock table has a confirmed flag.
