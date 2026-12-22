@@ -1,0 +1,8 @@
+instance: n = 100, f = 33, quorum q = 67, ML-DSA-65
+qc_a: proof 107,468 B, 256 records, proof verifies: True (95 ms incl. process start), distinct registered signers of the expected message: 67 (need 67), other records: 0 -> certificate ACCEPTED
+qc_b: proof 107,405 B, 256 records, proof verifies: True (83 ms incl. process start), distinct registered signers of the expected message: 67 (need 67), other records: 0 -> certificate ACCEPTED
+two accepted certificates for conflicting digests in one view: intersection of signer sets = 34 validators (f+1 = 34); equals the generator's equivocators: True
+evidence object: two proofs + two messages + two signer bitmaps = 215,099 B, convicting 34 validators
+pad_attack: 256 records, proof verifies: True; distinct signers 1 (need 67) -> certificate REJECTED  (a verifier that counted records would have accepted)
+tc: proof 107,402 B, verifies: True; 67 distinct signers, each with its own message; highest reported QC view 42; per-signer statement data 536 B -> ACCEPTED
+cut: 100 instances of 31 (quorum 21): one proof 111,601 B over 2100 signatures in 4096 records, verifies: True (214 ms incl. process start); instances whose head has a full quorum: 100 of 100; the same signatures as lists: 6,948,900 B (62.3x)

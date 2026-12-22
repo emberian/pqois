@@ -1,0 +1,5 @@
+REJECT  proof=qc_a/proof.bin public=tamper/public_msg.bin ({"error":"InvalidProof","error_chain":["StatementMismatch","aggregate public statement mis)
+REJECT  proof=tamper/proof_flip.bin public=qc_a/public.bin ({"error":"InvalidProof","error_chain":["InvalidProof","invalid aggregate component proof; )
+REJECT  proof=qc_a/proof.bin public=tamper/public_key.bin ({"error":"InvalidProof","error_chain":["StatementMismatch","aggregate public statement mis)
+REJECT  proof=qc_a/proof.bin public=qc_b/public.bin ({"error":"InvalidProof","error_chain":["StatementMismatch","aggregate public statement mis)
+ACCEPT  proof=qc_a/proof.bin public=qc_a/public.bin verify_seconds="verify_seconds":0.098592488

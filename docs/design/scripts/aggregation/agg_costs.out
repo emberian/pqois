@@ -1,0 +1,228 @@
+== 1. One quorum certificate: list against aggregate ==
+q = 2f+1 signers.  Dovetail pads to the next power of two >= 256; statement = signer bitmap (n/8 B).
+      n      q |  list OTS list OTS, outside list ML-DSA-44 list ML-DSA-65 | Dovetail-44 Dovetail-65  batch | leanVM
+      4      3 |   2.86 kB           4.30 kB        7.26 kB        9.93 kB |   106.27 kB   107.46 kB  1x256 | 189.44 kB
+     16     11 |  10.47 kB          15.75 kB       26.62 kB       36.40 kB |   106.27 kB   107.46 kB  1x256 | 189.44 kB
+     31     21 |  19.99 kB          30.07 kB       50.82 kB       69.49 kB |   106.27 kB   107.47 kB  1x256 | 189.44 kB
+     64     43 |  40.94 kB          61.58 kB      104.06 kB      142.29 kB |   106.28 kB   107.47 kB  1x256 | 189.44 kB
+    100     67 |  63.78 kB          95.94 kB      162.14 kB      221.70 kB |   106.28 kB   107.47 kB  1x256 | 189.44 kB
+    151    101 |  96.15 kB         144.63 kB      244.42 kB      334.21 kB |   106.29 kB   107.48 kB  1x256 | 189.44 kB
+    301    201 | 191.35 kB         287.83 kB      486.42 kB      665.11 kB |   106.31 kB   107.50 kB  1x256 | 198.66 kB
+   1000    667 | 634.98 kB         955.14 kB        1.61 MB        2.21 MB |   108.21 kB   109.39 kB 1x1024 | 232.45 kB
+   3001   2001 |   1.90 MB           2.87 MB        4.84 MB        6.62 MB |   109.67 kB   110.93 kB 1x2048 | tree of merges
+  10000   6667 |   6.35 MB           9.55 MB       16.13 MB       22.06 MB |   112.88 kB   113.81 kB 1x8192 | tree of merges
+  30001  20001 |  19.04 MB          28.64 MB       48.40 MB       66.18 MB |   117.32 kB   118.31 kB 1x32768 | tree of merges
+ 100000  66667 |  63.47 MB          95.47 MB      161.33 MB      220.60 MB |   244.01 kB   245.52 kB 2x65536 | tree of merges
+1000000 666667 | 634.67 MB         954.67 MB        1.61 GB        2.21 GB |     1.40 MB     1.41 MB 11x65536 | tree of merges
+crossover (smallest n at which the Dovetail certificate is smaller than the list):
+  OTS 952 B in-protocol: n = 169 (q = 113)
+  OTS for an outside verifier (1,432 B): n = 112 (q = 75)
+  ML-DSA-44 list: n = 67 (q = 45)
+  ML-DSA-65 list: n = 49 (q = 33)
+
+== 2. Vote-and-certificate traffic per decided block (block payload excluded) ==
+flat-OTS: every validator sends a 1,036 B notar vote and a 76 B final reveal to every other (Quantumglow-style).
+flat-ML-DSA-65: two all-to-all vote steps with ML-DSA-65.   simplex-sigfree: 13 unsigned 64 B messages per peer + one signed COMMIT (scripts/costs.py model).
+linear-list: votes to one collector, which relays the q-signature list to all (HotStuff shape without aggregation).
+linear-Dovetail: votes to one collector, which relays one aggregate.  linear-leanVM: same with leanXMSS votes and a leanVM aggregate (252 KiB taken flat above 1,000 signers).
+      n | protocol           per validator in collector in collector out      total      messages
+    100 | flat-OTS                  110.09 kB    110.09 kB     110.09 kB   11.01 MB        19,800
+    100 | flat-ML-DSA-65            674.98 kB    674.98 kB     674.98 kB   67.50 MB        19,800
+    100 | simplex-sigfree           179.78 kB    179.78 kB     179.78 kB   17.98 MB       128,700
+    100 | linear-list-65            221.72 kB    340.90 kB      22.17 MB   22.51 MB           200
+    100 | linear-Dovetail-44        106.28 kB    252.00 kB      10.63 MB   10.88 MB           200
+    100 | linear-Dovetail-65        107.47 kB    340.90 kB      10.75 MB   11.09 MB           200
+    100 | linear-leanVM             189.45 kB    250.40 kB      18.95 MB   19.20 MB           200
+
+    301 | flat-OTS                  333.60 kB    333.60 kB     333.60 kB  100.41 MB       180,600
+    301 | flat-ML-DSA-65              2.05 MB      2.05 MB       2.05 MB  615.67 MB       180,600
+    301 | simplex-sigfree           544.80 kB    544.80 kB     544.80 kB  163.98 MB     1,173,900
+    301 | linear-list-65            665.15 kB      1.03 MB     200.21 MB  201.24 MB           602
+    301 | linear-Dovetail-44        106.31 kB    758.52 kB      32.00 MB   32.76 MB           602
+    301 | linear-Dovetail-65        107.50 kB      1.03 MB      32.36 MB   33.38 MB           602
+    301 | linear-leanVM             198.69 kB    753.70 kB      59.81 MB   60.56 MB           602
+
+   1000 | flat-OTS                    1.11 MB      1.11 MB       1.11 MB    1.11 GB     1,998,000
+   1000 | flat-ML-DSA-65              6.81 MB      6.81 MB       6.81 MB    6.81 GB     1,998,000
+   1000 | simplex-sigfree             1.81 MB      1.81 MB       1.81 MB    1.81 GB    12,987,000
+   1000 | linear-list-65              2.21 MB      3.41 MB       2.21 GB    2.21 GB         2,000
+   1000 | linear-Dovetail-44        108.21 kB      2.52 MB     108.21 MB  110.73 MB         2,000
+   1000 | linear-Dovetail-65        109.39 kB      3.41 MB     109.39 MB  112.80 MB         2,000
+   1000 | linear-leanVM             232.57 kB      2.50 MB     232.57 MB  235.08 MB         2,000
+
+   3001 | flat-OTS                    3.34 MB      3.34 MB       3.34 MB   10.01 GB    18,006,000
+   3001 | flat-ML-DSA-65             20.45 MB     20.45 MB      20.45 MB   61.38 GB    18,006,000
+   3001 | simplex-sigfree             5.45 MB      5.45 MB       5.45 MB   16.35 GB   117,039,000
+   3001 | linear-list-65              6.62 MB     10.23 MB      19.87 GB   19.88 GB         6,002
+   3001 | linear-Dovetail-44        109.67 kB      7.56 MB     329.13 MB  336.69 MB         6,002
+   3001 | linear-Dovetail-65        110.93 kB     10.23 MB     332.89 MB  343.13 MB         6,002
+   3001 | linear-leanVM             258.42 kB      7.51 MB     775.53 MB  783.04 MB         6,002
+
+  10000 | flat-OTS                   11.12 MB     11.12 MB      11.12 MB  111.19 GB   199,980,000
+  10000 | flat-ML-DSA-65             68.17 MB     68.17 MB      68.17 MB  681.73 GB   199,980,000
+  10000 | simplex-sigfree            18.16 MB     18.16 MB      18.16 MB  181.58 GB 1,299,870,000
+  10000 | linear-list-65             22.06 MB     34.09 MB     220.62 GB  220.66 GB        20,000
+  10000 | linear-Dovetail-44        112.88 kB     25.20 MB       1.13 GB    1.15 GB        20,000
+  10000 | linear-Dovetail-65        113.81 kB     34.09 MB       1.14 GB    1.17 GB        20,000
+  10000 | linear-leanVM             259.30 kB     25.04 MB       2.59 GB    2.62 GB        20,000
+
+ 100000 | flat-OTS                  111.20 MB    111.20 MB     111.20 MB   11.12 TB 19,999,800,000
+ 100000 | flat-ML-DSA-65            681.79 MB    681.79 MB     681.79 MB   68.18 TB 19,999,800,000
+ 100000 | simplex-sigfree           181.60 MB    181.60 MB     181.60 MB   18.16 TB 129,998,700,000
+ 100000 | linear-list-65            220.61 MB    340.90 MB      22.06 TB   22.06 TB       200,000
+ 100000 | linear-Dovetail-44        244.01 kB    252.00 MB      24.40 GB   24.65 GB       200,000
+ 100000 | linear-Dovetail-65        245.52 kB    340.90 MB      24.55 GB   24.89 GB       200,000
+ 100000 | linear-leanVM             270.55 kB    250.40 MB      27.05 GB   27.31 GB       200,000
+
+ratios, per-validator inbound, flat-OTS over linear-Dovetail-44 and flat-ML-DSA-65 over linear-Dovetail-65:
+  n=    100: 1.0x, 6.3x; simplex-sigfree over Dovetail-44: 1.7x
+  n=    301: 3.1x, 19.0x; simplex-sigfree over Dovetail-44: 5.1x
+  n=   1000: 10.3x, 62.3x; simplex-sigfree over Dovetail-44: 16.8x
+  n=   3001: 30.4x, 184.4x; simplex-sigfree over Dovetail-44: 49.7x
+  n=  10000: 98.5x, 599.0x; simplex-sigfree over Dovetail-44: 160.9x
+  n= 100000: 455.7x, 2777.0x; simplex-sigfree over Dovetail-44: 744.2x
+
+== 3. Ducros-Loss-Rambaud Thm 13 accounting: transmissions in a fault-free synchronous view ==
+The theorem counts each signature in a bundle separately and each plain message once; bound eps*n*t/3.
+An aggregate is one message that is evidence of q signers; the idealized-signature model has no such object.
+  n=100: n*t/3 = 1,100; flat votes: 9,900 signature transmissions per step; linear-list: 6,800; linear-aggregate: 100 signatures to the collector + 100 aggregates
+  n=1000: n*t/3 = 111,000; flat votes: 999,000 signature transmissions per step; linear-list: 668,000; linear-aggregate: 1,000 signatures to the collector + 1,000 aggregates
+  n=10000: n*t/3 = 11,110,000; flat votes: 99,990,000 signature transmissions per step; linear-list: 66,680,000; linear-aggregate: 10,000 signatures to the collector + 10,000 aggregates
+
+== 4. Latency of the chained two-phase linear protocol with a proving collector ==
+view = delta (proposal out) + delta (votes in) + check votes natively + prove.  A block commits when the QC of its child is seen:
+commit latency from proposal ~ 5 delta + 2 (check + prove) + QC check.  All-to-all three-step protocols: ~3 delta.
+prove = Dovetail Table 6 (M5 Max, 18 threads); native check and QC check = Table 6, one thread.
+-- ML-DSA-44
+      n    batch  prove s native check s QC check s | view, commit at delta=50 ms | view, commit at delta=150 ms | flat 3-delta
+    100    1x256    0.165          0.001      0.024 |  0.27 s,  0.61 s          |  0.47 s,  1.11 s          | 0.15 / 0.45 s
+    301    1x256    0.165          0.003      0.024 |  0.27 s,  0.61 s          |  0.47 s,  1.11 s          | 0.15 / 0.45 s
+   1000   1x1024    0.214          0.010      0.025 |  0.32 s,  0.72 s          |  0.52 s,  1.22 s          | 0.15 / 0.45 s
+   3001   1x2048    0.262          0.031      0.035 |  0.39 s,  0.87 s          |  0.59 s,  1.37 s          | 0.15 / 0.45 s
+  10000   1x8192    0.507          0.112      0.085 |  0.72 s,  1.57 s          |  0.92 s,  2.07 s          | 0.15 / 0.45 s
+  30001  1x32768    1.354          0.322      0.285 |  1.78 s,  3.89 s          |  1.98 s,  4.39 s          | 0.15 / 0.45 s
+  98000  1x65536    2.714          1.081      0.535 |  3.90 s,  8.38 s          |  4.10 s,  8.88 s          | 0.15 / 0.45 s
+-- ML-DSA-65
+      n    batch  prove s native check s QC check s | view, commit at delta=50 ms | view, commit at delta=150 ms | flat 3-delta
+    100    1x256    0.213          0.002      0.036 |  0.31 s,  0.72 s          |  0.51 s,  1.22 s          | 0.15 / 0.45 s
+    301    1x256    0.213          0.006      0.036 |  0.32 s,  0.72 s          |  0.52 s,  1.22 s          | 0.15 / 0.45 s
+   1000   1x1024    0.252          0.019      0.037 |  0.37 s,  0.83 s          |  0.57 s,  1.33 s          | 0.15 / 0.45 s
+   3001   1x2048    0.336          0.057      0.056 |  0.49 s,  1.09 s          |  0.69 s,  1.59 s          | 0.15 / 0.45 s
+  10000   1x8192    0.646          0.191      0.140 |  0.94 s,  2.06 s          |  1.14 s,  2.56 s          | 0.15 / 0.45 s
+  30001  1x32768    1.856          0.527      0.459 |  2.48 s,  5.47 s          |  2.68 s,  5.97 s          | 0.15 / 0.45 s
+  98000  1x65536    4.622          1.719      0.854 |  6.44 s, 13.79 s          |  6.64 s, 14.29 s          | 0.15 / 0.45 s
+
+== 5. View change with aggregates (Jolteon / Fast-HotStuff shape) ==
+A timeout certificate is q timeout signatures, each over (view, signer's high-QC view): distinct messages per record,
+which a Dovetail statement allows.  TC = one aggregate + 8 B per signer + the highest QC (a second aggregate).
+  n=   100 ML-DSA-65: TC 215.48 kB per validator (list form 443.94 kB); timeouts all-to-all cost each validator 337.49 kB in that view
+  n=  1000 ML-DSA-65: TC 224.11 kB per validator (list form 4.42 MB); timeouts all-to-all cost each validator 3.41 MB in that view
+  n= 10000 ML-DSA-65: TC 280.96 kB per validator (list form 44.18 MB); timeouts all-to-all cost each validator 34.09 MB in that view
+
+== 6. A cut over many classical instances: one aggregate for every instance's quorum ==
+m instances of n_i validators (n_i = 3f_i+1), each signs its head with 2f_i+1 ML-DSA-44 signatures.
+lists = what a verifier of all m heads downloads without aggregation; cut = Dovetail proofs + 80 B per head + bitmaps.
+     m   n_i validators     sigs |      lists        cut   ratio | prove s (parallel) prove s (sum) verify s, 1 thread | key registry
+    10     4         40       30 |   73.41 kB  107.08 kB    0.7x |               0.17          0.17              0.024 |     52.48 kB
+   100     4        400      300 |  734.10 kB  115.94 kB    6.3x |               0.20          0.20              0.019 |    524.80 kB
+  1000     4      4,000    3,000 |    7.34 MB  191.40 kB   38.4x |               0.36          0.36              0.062 |      5.25 MB
+    10    31        310      210 |  509.04 kB  107.11 kB    4.8x |               0.17          0.17              0.024 |    406.72 kB
+   100    31      3,100    2,100 |    5.09 MB  118.80 kB   42.8x |               0.36          0.36              0.062 |      4.07 MB
+  1000    31     31,000   21,000 |   50.90 MB  197.57 kB  257.7x |               1.35          1.35              0.285 |     40.67 MB
+  3000    31     93,000   63,000 |  152.71 MB  367.75 kB  415.3x |               2.71          2.71              0.535 |    122.02 MB
+    10   100      1,000      670 |    1.62 MB  109.02 kB   14.9x |               0.21          0.21              0.025 |      1.31 MB
+   100   100     10,000    6,700 |   16.22 MB  120.93 kB  134.2x |               0.51          0.51              0.085 |     13.12 MB
+   900   100     90,000   60,300 |  146.01 MB  199.45 kB  732.0x |               2.71          2.71              0.535 |    118.08 MB
+  3000   100    300,000  201,000 |  486.70 MB  742.02 kB  655.9x |               2.71         10.86              2.141 |    393.60 MB
+   100  1000    100,000   66,700 |  161.43 MB  252.01 kB  640.6x |               2.71          5.43              1.071 |    131.20 MB
+verify is for distinct keys with nothing cached; Dovetail s5.3 puts 67% of it in a per-distinct-key pass that a registry holder can precompute.
+
+== 7. Cross-instance atomic commit through one arbiter instance R (lock, resolve, apply) ==
+k participant instances of n_p validators, R of n_r validators, ML-DSA-65.  Receipt = 200 B leaf + Merkle path + head certificate.
+per-transaction evidence when one head certificate is shared by B transactions of the same block (depth-20 paths):
+  n_p=   4 n_r=  31 k=2 B=   1: R checks 21.53 kB (lists) / 21.53 kB (best of list or aggregate per head) per tx; participant checks 70.33 kB / 70.33 kB; joint proof of the k heads 107.46 kB against 19.85 kB
+  n_p=  31 n_r=  31 k=2 B=   1: R checks 140.66 kB (lists) / 140.66 kB (best of list or aggregate per head) per tx; participant checks 70.33 kB / 70.33 kB; joint proof of the k heads 107.46 kB against 138.98 kB
+  n_p=  31 n_r=  31 k=2 B= 100: R checks 3.07 kB (lists) / 3.07 kB (best of list or aggregate per head) per tx; participant checks 1.53 kB / 1.53 kB; joint proof of the k heads 107.46 kB against 138.98 kB
+  n_p= 100 n_r= 100 k=2 B=   1: R checks 445.09 kB (lists) / 216.60 kB (best of list or aggregate per head) per tx; participant checks 222.54 kB / 108.30 kB; joint proof of the k heads 107.46 kB against 443.41 kB
+  n_p= 100 n_r= 100 k=2 B=1000: R checks 2.12 kB (lists) / 1.89 kB (best of list or aggregate per head) per tx; participant checks 1.06 kB / 947 B; joint proof of the k heads 107.46 kB against 443.41 kB
+  n_p= 100 n_r= 100 k=5 B=1000: R checks 5.31 kB (lists) / 4.74 kB (best of list or aggregate per head) per tx; participant checks 1.06 kB / 947 B; joint proof of the k heads 109.03 kB against 1.11 MB
+  n_p=1000 n_r=1000 k=3 B=1000: R checks 9.14 kB (lists) / 2.85 kB (best of list or aggregate per head) per tx; participant checks 3.05 kB / 949 B; joint proof of the k heads 110.55 kB against 6.62 MB
+messages per transaction: each instance's own agreement (linear in its size) plus 2k+1 relays; no all-to-all across instances.
+
+== 8. Evidence of equivocation ==
+  n=   100: two conflicting aggregates convict >= 34 signers with 215.35 kB; two lists 443.41 kB; one culprit from retained raw votes 7.02 kB
+  n=  1000: two conflicting aggregates convict >= 334 signers with 219.17 kB; two lists 4.41 MB; one culprit from retained raw votes 7.02 kB
+  n= 10000: two conflicting aggregates convict >= 3334 signers with 228.03 kB; two lists 44.12 MB; one culprit from retained raw votes 7.02 kB
+
+== 9. pqtr-mpc: signed round roots (report s9: 2 ML-DSA-65 root signatures per party per session, posted on chain) ==
+  n=   16: each validator downloads 107.04 kB of root posts per session; with one aggregate per round 216.07 kB (0.5x); proving 0.21 s per round on the reference laptop
+  n=  100: each validator downloads 669.00 kB of root posts per session; with one aggregate per round 222.12 kB (3.0x); proving 0.21 s per round on the reference laptop
+  n= 1000: each validator downloads 6.69 MB of root posts per session; with one aggregate per round 290.52 kB (23.0x); proving 0.25 s per round on the reference laptop
+  n= 2000: each validator downloads 13.38 MB of root posts per session; with one aggregate per round 365.10 kB (36.6x); proving 0.34 s per round on the reference laptop
+
+== 10. One quorum of a very large set (every validator counted; epoch union of committees.md D2) ==
+votes ML-DSA-44; aggregators split the vote stream by key range; no recursion, so k proofs travel side by side.
+        n        q proofs certificate   raw list   ratio aggregator in (each) prove s each verify s 1 thr      keys
+   10,000    6,667      1   112.88 kB   16.13 MB    143x             16.80 MB         0.51           0.08  13.12 MB
+   65,536   43,691      1   123.95 kB  105.73 MB    853x            110.10 MB         2.71           0.54  85.98 MB
+  100,000   66,667      2   244.01 kB  161.33 MB    661x            165.15 MB         2.71           1.07 131.20 MB
+  300,000  199,999      4   500.52 kB  484.00 MB    967x            165.15 MB         2.71           2.14 393.60 MB
+1,000,000  666,667     11     1.40 MB    1.61 GB   1154x            165.15 MB         2.71           5.89   1.31 GB
+
+== 11. C1 v2 dealing checks: what a succinct proof could and could not move (HYPOTHESIS, no code exists) ==
+  measured (pqtr-c1-v2 s4.2): 667 Prep dealings x (29.4 + 48.2) ms = 52 CPU-s per validator per pool at n = 2000; network-wide 103,518 CPU-s; dealers spend 8,071 CPU-s.
+  the check applies a hash-derived 384 x 8192 matrix to the verifier's OWN secret share (crates/pqtr-c1/src/v3s.rs, verify_share):
+  it is not a public check, so a third-party aggregator cannot prove it for others.  Only the dealer could prove 'all n shares are consistent'.
+  ratio transfer (weak): Aerie proves at 8x and Dovetail at 22-33x the native one-thread cost of the checks they replace.
+    at  8x of the n share checks (2000 x 29.4 ms = 59 CPU-s): 470 CPU-s per dealing, 313,757 CPU-s per pool over all dealers, against 103,518 CPU-s of checking it would replace
+    at 22x of the n share checks (2000 x 29.4 ms = 59 CPU-s): 1,294 CPU-s per dealing, 862,831 CPU-s per pool over all dealers, against 103,518 CPU-s of checking it would replace
+    at 33x of the n share checks (2000 x 29.4 ms = 59 CPU-s): 1,940 CPU-s per dealing, 1,294,247 CPU-s per pool over all dealers, against 103,518 CPU-s of checking it would replace
+  bytes: 667 dealers x 2 V3S proofs x 384 x 667 x 8 B = 2.73 GB of projection polynomials per validator per pool;
+  667 succinct proofs at 110 kB = 73.37 MB (37x).  Bytes, not CPU, is what such a proof would change.
+
+== 12. Proving hardware ==
+  one thread, 32,768 ML-DSA-44: 11.31 s = 345 us per signature (Dovetail Table 7); 18 threads: 8.4x faster.
+  leanVM on an 8 GB fanless M2 Air: 1,500 leanXMSS signatures in 2.24 s (5 leaves + merge), 250 per ~1 s leaf.
+  measured in this lane (demo/measured.json):
+    a cloud build host (AMD EPYC-Genoa Processor, 16 vCPU) threads=16  ML-DSA-44 N=256    prove 0.536 s  verify 58.3 ms  proof 106,269 B  (median of 3, distinct keys, load 0.63)
+    a cloud build host (AMD EPYC-Genoa Processor, 16 vCPU) threads=4   ML-DSA-44 N=256    prove 0.523 s  verify 82.6 ms  proof 106,269 B  (median of 3, distinct keys, load 0.90)
+    a cloud build host (AMD EPYC-Genoa Processor, 16 vCPU) threads=1   ML-DSA-44 N=256    prove 1.106 s  verify 85.2 ms  proof 106,269 B  (median of 3, distinct keys, load 0.91)
+    a cloud build host (AMD EPYC-Genoa Processor, 16 vCPU) threads=16  ML-DSA-44 N=1024   prove 0.693 s  verify 84.7 ms  proof 108,085 B  (median of 3, distinct keys, load 0.91)
+    a cloud build host (AMD EPYC-Genoa Processor, 16 vCPU) threads=4   ML-DSA-44 N=1024   prove 0.608 s  verify 63.3 ms  proof 108,085 B  (median of 3, distinct keys, load 0.91)
+    a cloud build host (AMD EPYC-Genoa Processor, 16 vCPU) threads=1   ML-DSA-44 N=1024   prove 1.715 s  verify 95.8 ms  proof 108,085 B  (median of 3, distinct keys, load 0.92)
+    a cloud build host (AMD EPYC-Genoa Processor, 16 vCPU) threads=16  ML-DSA-44 N=4096   prove 0.826 s  verify 193.7 ms  proof 110,402 B  (median of 3, distinct keys, load 0.92)
+    a cloud build host (AMD EPYC-Genoa Processor, 16 vCPU) threads=4   ML-DSA-44 N=4096   prove 1.463 s  verify 197.1 ms  proof 110,402 B  (median of 3, distinct keys, load 0.93)
+    a cloud build host (AMD EPYC-Genoa Processor, 16 vCPU) threads=1   ML-DSA-44 N=4096   prove 4.398 s  verify 197.9 ms  proof 110,402 B  (median of 3, distinct keys, load 0.95)
+    a cloud build host (AMD EPYC-Genoa Processor, 16 vCPU) threads=16  ML-DSA-44 N=16384  prove 1.370 s  verify 346.5 ms  proof 112,763 B  (median of 3, distinct keys, load 0.95)
+    a cloud build host (AMD EPYC-Genoa Processor, 16 vCPU) threads=4   ML-DSA-44 N=16384  prove 3.501 s  verify 358.7 ms  proof 112,763 B  (median of 3, distinct keys, load 1.42)
+    a cloud build host (AMD EPYC-Genoa Processor, 16 vCPU) threads=1   ML-DSA-44 N=16384  prove 12.076 s  verify 358.2 ms  proof 112,763 B  (median of 3, distinct keys, load 1.32)
+    a cloud build host (AMD EPYC-Genoa Processor, 16 vCPU) threads=16  ML-DSA-65 N=256    prove 0.638 s  verify 87.2 ms  proof 107,461 B  (median of 3, distinct keys, load 1.61)
+    a cloud build host (AMD EPYC-Genoa Processor, 16 vCPU) threads=4   ML-DSA-65 N=256    prove 0.658 s  verify 101.6 ms  proof 107,461 B  (median of 3, distinct keys, load 1.61)
+    a cloud build host (AMD EPYC-Genoa Processor, 16 vCPU) threads=1   ML-DSA-65 N=256    prove 1.421 s  verify 101.2 ms  proof 107,461 B  (median of 3, distinct keys, load 1.56)
+    a cloud build host (AMD EPYC-Genoa Processor, 16 vCPU) threads=16  ML-DSA-65 N=1024   prove 0.756 s  verify 101.5 ms  proof 109,261 B  (median of 3, distinct keys, load 1.84)
+    a cloud build host (AMD EPYC-Genoa Processor, 16 vCPU) threads=4   ML-DSA-65 N=1024   prove 0.818 s  verify 104.2 ms  proof 109,261 B  (median of 3, distinct keys, load 1.84)
+    a cloud build host (AMD EPYC-Genoa Processor, 16 vCPU) threads=1   ML-DSA-65 N=1024   prove 2.113 s  verify 116.0 ms  proof 109,261 B  (median of 3, distinct keys, load 1.71)
+    a cloud build host (AMD EPYC-Genoa Processor, 16 vCPU) threads=16  ML-DSA-65 N=4096   prove 0.888 s  verify 229.1 ms  proof 111,580 B  (median of 3, distinct keys, load 1.71)
+    a cloud build host (AMD EPYC-Genoa Processor, 16 vCPU) threads=4   ML-DSA-65 N=4096   prove 1.678 s  verify 249.0 ms  proof 111,580 B  (median of 3, distinct keys, load 1.89)
+    a cloud build host (AMD EPYC-Genoa Processor, 16 vCPU) threads=1   ML-DSA-65 N=4096   prove 5.554 s  verify 249.5 ms  proof 111,580 B  (median of 3, distinct keys, load 1.64)
+    a cloud build host (AMD EPYC-Genoa Processor, 16 vCPU) threads=16  ML-DSA-65 N=16384  prove 1.676 s  verify 545.4 ms  proof 113,552 B  (median of 3, distinct keys, load 2.13)
+    a cloud build host (AMD EPYC-Genoa Processor, 16 vCPU) threads=4   ML-DSA-65 N=16384  prove 4.600 s  verify 551.7 ms  proof 113,552 B  (median of 3, distinct keys, load 2.54)
+    a cloud build host (AMD EPYC-Genoa Processor, 16 vCPU) threads=1   ML-DSA-65 N=16384  prove 16.000 s  verify 553.7 ms  proof 113,552 B  (median of 3, distinct keys, load 1.67)
+
+== 13. Architecture B's item stream: one authorization signature per item, aggregated per cut ==
+each item is 72 B (architectures.md s2.1) plus an authorizing signature by its instance's submitter.
+     100 items/s: base validator inbound    0.8 Mbit/s (OTS),    2.0 Mbit/s (ML-DSA-44 lists),  0.39 Mbit/s (72 B + one 256-record aggregate per second); proposer proves 0.17 s per second of items on the reference laptop
+    1000 items/s: base validator inbound    8.2 Mbit/s (OTS),   19.9 Mbit/s (ML-DSA-44 lists),  1.42 Mbit/s (72 B + one 1024-record aggregate per second); proposer proves 0.21 s per second of items on the reference laptop
+   10000 items/s: base validator inbound   81.9 Mbit/s (OTS),  199.4 Mbit/s (ML-DSA-44 lists),  6.31 Mbit/s (72 B + one 16384-record aggregate per second); proposer proves 0.78 s per second of items on the reference laptop
+   27000 items/s: base validator inbound  221.2 Mbit/s (OTS),  538.3 Mbit/s (ML-DSA-44 lists), 16.30 Mbit/s (72 B + one 32768-record aggregate per second); proposer proves 1.35 s per second of items on the reference laptop
+  27,000 signatures per second is the reference laptop's whole proving rate (Dovetail abstract).
+
+== 14. Following an instance through membership changes (no recursion: one hand-off certificate per change) ==
+  n=    31,  10 hand-offs, 10% of keys replaced each time: lists 755.40 kB, aggregates 755.40 kB; initial key list 60.51 kB
+  n=    31, 100 hand-offs, 10% of keys replaced each time: lists 7.55 MB, aggregates 7.55 MB; initial key list 60.51 kB
+  n=   100,  10 hand-offs, 10% of keys replaced each time: lists 2.41 MB, aggregates 1.27 MB; initial key list 195.20 kB
+  n=   100, 100 hand-offs, 10% of keys replaced each time: lists 24.12 MB, aggregates 12.70 MB; initial key list 195.20 kB
+  n=  1000,  10 hand-offs, 10% of keys replaced each time: lists 24.02 MB, aggregates 3.04 MB; initial key list 1.95 MB
+  n=  1000, 100 hand-offs, 10% of keys replaced each time: lists 240.23 MB, aggregates 30.45 MB; initial key list 1.95 MB
+  n= 10000,  10 hand-offs, 10% of keys replaced each time: lists 240.13 MB, aggregates 20.65 MB; initial key list 19.52 MB
+  n= 10000, 100 hand-offs, 10% of keys replaced each time: lists 2.40 GB, aggregates 206.46 MB; initial key list 19.52 MB

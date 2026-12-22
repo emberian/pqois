@@ -1,0 +1,245 @@
+{
+ "runs": [
+  {
+   "host": "a cloud build host (AMD EPYC-Genoa Processor, 16 vCPU)",
+   "set": "44",
+   "records": 256,
+   "threads": 16,
+   "prove_s": 0.535856083,
+   "verify_s": 0.058300773,
+   "proof_bytes": 106269,
+   "note": "median of 3, distinct keys, load 0.63"
+  },
+  {
+   "host": "a cloud build host (AMD EPYC-Genoa Processor, 16 vCPU)",
+   "set": "44",
+   "records": 256,
+   "threads": 4,
+   "prove_s": 0.522778273,
+   "verify_s": 0.082589692,
+   "proof_bytes": 106269,
+   "note": "median of 3, distinct keys, load 0.90"
+  },
+  {
+   "host": "a cloud build host (AMD EPYC-Genoa Processor, 16 vCPU)",
+   "set": "44",
+   "records": 256,
+   "threads": 1,
+   "prove_s": 1.105987009,
+   "verify_s": 0.085221524,
+   "proof_bytes": 106269,
+   "note": "median of 3, distinct keys, load 0.91"
+  },
+  {
+   "host": "a cloud build host (AMD EPYC-Genoa Processor, 16 vCPU)",
+   "set": "44",
+   "records": 1024,
+   "threads": 16,
+   "prove_s": 0.692581641,
+   "verify_s": 0.084710873,
+   "proof_bytes": 108085,
+   "note": "median of 3, distinct keys, load 0.91"
+  },
+  {
+   "host": "a cloud build host (AMD EPYC-Genoa Processor, 16 vCPU)",
+   "set": "44",
+   "records": 1024,
+   "threads": 4,
+   "prove_s": 0.607714521,
+   "verify_s": 0.06327492,
+   "proof_bytes": 108085,
+   "note": "median of 3, distinct keys, load 0.91"
+  },
+  {
+   "host": "a cloud build host (AMD EPYC-Genoa Processor, 16 vCPU)",
+   "set": "44",
+   "records": 1024,
+   "threads": 1,
+   "prove_s": 1.714761866,
+   "verify_s": 0.095817365,
+   "proof_bytes": 108085,
+   "note": "median of 3, distinct keys, load 0.92"
+  },
+  {
+   "host": "a cloud build host (AMD EPYC-Genoa Processor, 16 vCPU)",
+   "set": "44",
+   "records": 4096,
+   "threads": 16,
+   "prove_s": 0.825564338,
+   "verify_s": 0.193733857,
+   "proof_bytes": 110402,
+   "note": "median of 3, distinct keys, load 0.92"
+  },
+  {
+   "host": "a cloud build host (AMD EPYC-Genoa Processor, 16 vCPU)",
+   "set": "44",
+   "records": 4096,
+   "threads": 4,
+   "prove_s": 1.463114293,
+   "verify_s": 0.19708878,
+   "proof_bytes": 110402,
+   "note": "median of 3, distinct keys, load 0.93"
+  },
+  {
+   "host": "a cloud build host (AMD EPYC-Genoa Processor, 16 vCPU)",
+   "set": "44",
+   "records": 4096,
+   "threads": 1,
+   "prove_s": 4.398458506,
+   "verify_s": 0.197889844,
+   "proof_bytes": 110402,
+   "note": "median of 3, distinct keys, load 0.95"
+  },
+  {
+   "host": "a cloud build host (AMD EPYC-Genoa Processor, 16 vCPU)",
+   "set": "44",
+   "records": 16384,
+   "threads": 16,
+   "prove_s": 1.370302898,
+   "verify_s": 0.346480441,
+   "proof_bytes": 112763,
+   "note": "median of 3, distinct keys, load 0.95"
+  },
+  {
+   "host": "a cloud build host (AMD EPYC-Genoa Processor, 16 vCPU)",
+   "set": "44",
+   "records": 16384,
+   "threads": 4,
+   "prove_s": 3.500937652,
+   "verify_s": 0.358682944,
+   "proof_bytes": 112763,
+   "note": "median of 3, distinct keys, load 1.42"
+  },
+  {
+   "host": "a cloud build host (AMD EPYC-Genoa Processor, 16 vCPU)",
+   "set": "44",
+   "records": 16384,
+   "threads": 1,
+   "prove_s": 12.075701796,
+   "verify_s": 0.358165118,
+   "proof_bytes": 112763,
+   "note": "median of 3, distinct keys, load 1.32"
+  },
+  {
+   "host": "a cloud build host (AMD EPYC-Genoa Processor, 16 vCPU)",
+   "set": "65",
+   "records": 256,
+   "threads": 16,
+   "prove_s": 0.637943013,
+   "verify_s": 0.087216997,
+   "proof_bytes": 107461,
+   "note": "median of 3, distinct keys, load 1.61"
+  },
+  {
+   "host": "a cloud build host (AMD EPYC-Genoa Processor, 16 vCPU)",
+   "set": "65",
+   "records": 256,
+   "threads": 4,
+   "prove_s": 0.657897297,
+   "verify_s": 0.101598842,
+   "proof_bytes": 107461,
+   "note": "median of 3, distinct keys, load 1.61"
+  },
+  {
+   "host": "a cloud build host (AMD EPYC-Genoa Processor, 16 vCPU)",
+   "set": "65",
+   "records": 256,
+   "threads": 1,
+   "prove_s": 1.4210431049999999,
+   "verify_s": 0.101209714,
+   "proof_bytes": 107461,
+   "note": "median of 3, distinct keys, load 1.56"
+  },
+  {
+   "host": "a cloud build host (AMD EPYC-Genoa Processor, 16 vCPU)",
+   "set": "65",
+   "records": 1024,
+   "threads": 16,
+   "prove_s": 0.755987657,
+   "verify_s": 0.101501043,
+   "proof_bytes": 109261,
+   "note": "median of 3, distinct keys, load 1.84"
+  },
+  {
+   "host": "a cloud build host (AMD EPYC-Genoa Processor, 16 vCPU)",
+   "set": "65",
+   "records": 1024,
+   "threads": 4,
+   "prove_s": 0.817676775,
+   "verify_s": 0.10416965,
+   "proof_bytes": 109261,
+   "note": "median of 3, distinct keys, load 1.84"
+  },
+  {
+   "host": "a cloud build host (AMD EPYC-Genoa Processor, 16 vCPU)",
+   "set": "65",
+   "records": 1024,
+   "threads": 1,
+   "prove_s": 2.113371246,
+   "verify_s": 0.115968576,
+   "proof_bytes": 109261,
+   "note": "median of 3, distinct keys, load 1.71"
+  },
+  {
+   "host": "a cloud build host (AMD EPYC-Genoa Processor, 16 vCPU)",
+   "set": "65",
+   "records": 4096,
+   "threads": 16,
+   "prove_s": 0.88805626,
+   "verify_s": 0.229051415,
+   "proof_bytes": 111580,
+   "note": "median of 3, distinct keys, load 1.71"
+  },
+  {
+   "host": "a cloud build host (AMD EPYC-Genoa Processor, 16 vCPU)",
+   "set": "65",
+   "records": 4096,
+   "threads": 4,
+   "prove_s": 1.6778072960000001,
+   "verify_s": 0.249048894,
+   "proof_bytes": 111580,
+   "note": "median of 3, distinct keys, load 1.89"
+  },
+  {
+   "host": "a cloud build host (AMD EPYC-Genoa Processor, 16 vCPU)",
+   "set": "65",
+   "records": 4096,
+   "threads": 1,
+   "prove_s": 5.553929014,
+   "verify_s": 0.249535944,
+   "proof_bytes": 111580,
+   "note": "median of 3, distinct keys, load 1.64"
+  },
+  {
+   "host": "a cloud build host (AMD EPYC-Genoa Processor, 16 vCPU)",
+   "set": "65",
+   "records": 16384,
+   "threads": 16,
+   "prove_s": 1.6756383179999998,
+   "verify_s": 0.545357356,
+   "proof_bytes": 113552,
+   "note": "median of 3, distinct keys, load 2.13"
+  },
+  {
+   "host": "a cloud build host (AMD EPYC-Genoa Processor, 16 vCPU)",
+   "set": "65",
+   "records": 16384,
+   "threads": 4,
+   "prove_s": 4.600236438,
+   "verify_s": 0.551707224,
+   "proof_bytes": 113552,
+   "note": "median of 3, distinct keys, load 2.54"
+  },
+  {
+   "host": "a cloud build host (AMD EPYC-Genoa Processor, 16 vCPU)",
+   "set": "65",
+   "records": 16384,
+   "threads": 1,
+   "prove_s": 15.999799433,
+   "verify_s": 0.553716109,
+   "proof_bytes": 113552,
+   "note": "median of 3, distinct keys, load 1.67"
+  }
+ ],
+ "load_at_start": "0.63"
+}

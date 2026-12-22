@@ -1,0 +1,42 @@
+{
+ "n": 100,
+ "f": 33,
+ "q": 67,
+ "parameter_set": "65",
+ "qc_a": {
+  "proof_bytes": 107468,
+  "records": 256,
+  "verifies": true,
+  "distinct_signers": 67,
+  "accepted": true
+ },
+ "qc_b": {
+  "proof_bytes": 107405,
+  "records": 256,
+  "verifies": true,
+  "distinct_signers": 67,
+  "accepted": true
+ },
+ "conviction": {
+  "culprits": 34,
+  "matches_expected": true,
+  "evidence_bytes": 215099
+ },
+ "pad_attack": {
+  "verifies": true,
+  "distinct_signers": 1,
+  "accepted": false
+ },
+ "tc": {
+  "verifies": true,
+  "distinct_signers": 67,
+  "proof_bytes": 107402
+ },
+ "cut": {
+  "verifies": true,
+  "instances_with_quorum": 100,
+  "instances": 100,
+  "proof_bytes": 111601,
+  "list_bytes": 6948900
+ }
+}
