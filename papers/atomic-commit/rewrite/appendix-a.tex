@@ -29,7 +29,7 @@ that schedules are sampled. Runs supplement the proofs and do not replace them.
 \ref{cor:own} & participants as arbiters & M & \isa{corollary_4} & O \\
 \ref{prop:allunsafe} & all arbiters unsafe & P & & B \\
 \ref{thm:valid} & validity & M & \isa{theorem_6_validity} & B, V1 \\
-\ref{thm:contain} & containment of losses & (i), (ii) P; (iii) M & \isa{theorem_10_iii} & (iii): B, X \\
+\ref{thm:contain} & containment of losses & M & \isa{theorem_10_i}, \isa{theorem_10_ii_one_object}, \isa{theorem_10_ii_given_up}, \isa{theorem_10_ii_signed}, \isa{theorem_10_iii} & (iii): B, X \\
 \ref{thm:term} & termination & P & & B, without times \\
 \ref{prop:dead} & blocking by a crashed arbiter & P & & B \\
 \ref{thm:nontriv} & non-triviality & P & & N \\
@@ -39,7 +39,7 @@ that schedules are sampled. Runs supplement the proofs and do not replace them.
 \ref{prop:timeout} & locks with timeouts & P & & L1 \\
 \ref{prop:indep} & independent arbiters & P & & I1--I3 \\
 \ref{prop:prune} & deletion of outcome records & P & & P1, P2 \\
-\ref{prop:old} & old descriptors & P & & Q1--Q3 \\
+\ref{prop:old} & old descriptors & (a) P; (b) first claim M, second P & \isa{proposition_8b_stale} & Q1--Q3 \\
 \midrule
 \ref{thm:lower} & lower bound on liveness & M & \isa{theorem_11_tradeoff} & T1 \\
 \ref{thm:tight} & tightness & M & \isa{theorem_12_every_point}, \isa{theorem_12_agreement}, \isa{theorem_12_validity}, \isa{theorem_12_nontriviality}, \isa{theorem_12_termination}, \isa{theorem_12_termination_unsafe}, \isa{view_succeeds} & T2--T8 \\
@@ -47,7 +47,7 @@ that schedules are sampled. Runs supplement the proofs and do not replace them.
 \ref{thm:double} & double spending & (a), (c) P; (b) M & \isa{theorem_13b_lanes}, \isa{theorem_13b} & D1, signers \\
 \ref{prop:index} & shared first arbiter & P & & D7, D8 \\
 \ref{thm:joint} & joint custody & P & & D4--D6, D9, J0--J5 \\
-\ref{thm:exit} & cooperative termination & (a), (b) M; (c), (d) P & \isa{theorem_25a}, \isa{theorem_25b}, \isa{theorem_25b_safe}, \isa{theorem_25b_convicts} & E0--E10, X \\
+\ref{thm:exit} & cooperative termination & (a) to (c) M; (d) M up to delivery and ordering of requests & \isa{theorem_25a}, \isa{theorem_25b}, \isa{theorem_25b_safe}, \isa{theorem_25b_convicts}, \isa{theorem_6_validity}, \isa{theorem_25d_exit_enabled}, \isa{never_leaves} & E0--E10, X \\
 \ref{prop:seal} & encrypted payloads & P & & S1--S6 \\
 \bottomrule
 \end{tabularx}

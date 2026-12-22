@@ -369,7 +369,7 @@ points are impossible.}\label{fig:tradeoff}
 
 The inequality is Lamport's for consensus~\cite{lamport2002lower}, and Tas, Tse and Wang prove it for ledgers composed of ledgers~\cite{tas2024circuit}. We extend it to atomic commit, where the participants take part: they lock, $\com$ requires
 an action of each, and the termination property is that one participant's lock ends without the help of the others. The last condition is essential. If the participants agree to depend on
-each other, they can also terminate together after an arbiter has crashed. Appendix~\ref{app:exit} gives a cooperative termination protocol and its costs.
+each other, they can also terminate together after an arbiter has crashed. Appendix~\ref{app:exit} gives a cooperative termination protocol, its conditions and its costs.
 
 \para{Choosing arbiters.} Table~\ref{tab:arbiters} compares the choices. An external arbiter protects Alice against an outage of
 Bo's instance: if that instance crashes before locking, the transaction fails at the deadline and the deed is released. Using the participants as arbiters does not give this protection, but it adds
@@ -633,7 +633,7 @@ Appendix~\ref{app:full}, which contains the exact statements of all results.
 \ref{res:agree} & Agreement & machine-checked & \ref{thm:agree}, \ref{cor:own}: \isa{theorem_3_one_outcome}, \isa{theorem_3_agreement}, \isa{corollary_4} \\
 \ref{res:valid} & Validity & machine-checked & \ref{thm:valid}: \isa{theorem_6_validity} \\
 \ref{res:evidence} & Evidence for every disagreement & machine-checked & \ref{lem:across}, \ref{thm:contain}: \isa{theorem_10_iii}, \isa{lemma_24} \\
-\ref{res:loss} & Containment of losses & proved on paper & \ref{thm:contain} \\
+\ref{res:loss} & Containment of losses & machine-checked & \ref{thm:contain}: \isa{theorem_10_i}, \isa{theorem_10_ii_one_object}, \isa{theorem_10_ii_given_up} \\
 \ref{res:live} & Termination, non-triviality & proved on paper & \ref{thm:term}, \ref{thm:nontriv} \\
 \ref{res:price} & Lower bound on liveness, and its tightness & machine-checked & \ref{thm:lower}, \ref{thm:tight}: \isa{theorem_11_tradeoff}, \isa{theorem_12_every_point} \\
 \ref{res:double} & Double spending & the bound machine-checked; its attainment and the unbounded case proved on paper & \ref{thm:double}: \isa{theorem_13b_lanes} \\
@@ -683,7 +683,7 @@ statements, and does not execute any block.
 A safe participant changes only the object that $F$ names, and transfers it only by applying $\com$. If it does, and a participant that was to transfer an object in return is safe and
 applied $\fail$, then every arbiter is unsafe.
 \rpart{Assumes.} An effect changes only the object that it names.
-\rpart{Does not cover.} Losses in other transactions.
+\rpart{Does not cover.} Losses in other transactions. The last claim is for transactions without the cooperative termination of Appendix~\ref{app:exit}.
 \end{res}
 
 \begin{res}[termination and non-triviality]\label{res:live}
