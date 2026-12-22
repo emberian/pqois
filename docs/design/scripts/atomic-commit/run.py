@@ -1,0 +1,230 @@
+"""Run every configuration and write the results. Usage: python3 run.py"""
+import sys
+import time
+from itertools import chain, combinations
+
+import epochs
+import signers
+from model import Config, Lane, explore
+
+
+def subsets(xs):
+    return chain.from_iterable(combinations(xs, r) for r in range(len(xs) + 1))
+
+
+def swap(k, m):
+    return Lane("T", tuple(f"P{i + 1}" for i in range(k)),
+                tuple(f"R{i + 1}" for i in range(m)), (0,) * k)
+
+
+def show(title, cfg, expect):
+    """`expect`: the exact set of violated properties."""
+    r = explore(cfg)
+    ok = set(r.violated) == set(expect)
+    print(f"\n{title}\n  states {r.states}, longest shortest path {r.depth}; "
+          f"violated: {', '.join(sorted(r.violated)) or 'none'}"
+          f"{'' if ok else '   UNEXPECTED, wanted ' + str(expect)}")
+    for name, tr in sorted(r.violated.items()):
+        print(f"  {name}:")
+        for i, step in enumerate(tr, 1):
+            print(f"    {i}. {step}")
+    return ok
+
+
+def sweep(k, m, **kw):
+    lane = swap(k, m)
+    names = lane.parts + lane.arbs + (("X",) if kw.get("escape") == "X" else ())
+    n = states = big = 0
+    table = {}
+    for u in subsets(names):
+        for d in subsets(names):
+            r = explore(Config((lane,), frozenset(u), frozenset(d), **kw))
+            n, states, big = n + 1, states + r.states, max(big, r.states)
+            table[frozenset(u), frozenset(d)] = r
+    return lane, n, states, big, table
+
+
+def main():
+    t0 = time.time()
+    good = True
+    print("1. The protocol: every safe/unsafe and live/dead assignment\n"
+          "   k participants, m arbiters in a chain, one lane, complete "
+          "state spaces")
+    for k, m in ((2, 1), (2, 2), (2, 3), (3, 1), (3, 2)):
+        lane, n, states, big, table = sweep(k, m)
+        wrong = 0
+        for (u, d), r in table.items():
+            safe = [p for p in lane.parts if p not in u]
+            want = set()
+            if len(safe) > 1 and set(lane.arbs) <= u:
+                want.add("A1")
+            if set(lane.arbs) & d and any(p not in d for p in safe):
+                want.add("A3")
+            wrong += set(r.violated) != want
+            wrong += any(c != set(lane.arbs) for c in r.convicted)
+        good &= not wrong
+        print(f"   k={k} m={m}: {n} assignments, {states} states "
+              f"(largest {big}); mismatches with the prediction: {wrong}")
+    print("   Prediction, exact in both directions:\n"
+          "     A1 fails  iff every arbiter is unsafe (and two participants "
+          "are safe)\n"
+          "     A3 fails  iff some arbiter is dead (and a live safe "
+          "participant exists)\n"
+          "     A2, apply-once, no honest instance convicted: never fail\n"
+          "     in every state where A1 fails, the certificates convict "
+          "every arbiter")
+
+    print("\n2. A4, everyone safe, live and willing, deadline after the rest")
+    for k, m in ((2, 1), (2, 2), (2, 3), (3, 1), (3, 2)):
+        r = explore(Config((swap(k, m),), a4=True))
+        one = r.finals == {tuple((p, (("T", "commit"),))
+                                 for p in swap(k, m).parts)}
+        good &= one and not r.violated
+        print(f"   k={k} m={m}: {r.states} states, only final outcome is "
+              f"commit everywhere: {one}")
+
+    print("\n3. The cooperative exit (freeze), k=2,3, m=1")
+    for mode in ("vector", "X"):
+        for k in (2, 3):
+            lane, n, states, _, table = sweep(k, 1, escape=mode)
+            framed, bare = 0, 0
+            for (u, d), r in table.items():
+                framed += "FRAMED" in r.violated
+                bare += "NO-EVIDENCE" in r.violated
+            ps = set(lane.parts)
+            # Exact prediction.
+            miss = 0
+            for (u, d), r in table.items():
+                two = len(ps - u) > 1
+                if mode == "vector":
+                    want = two and ("R1" in u or bool(u & ps) and k > 2)
+                else:
+                    want = two and ("R1" in u or "X" in u and
+                                    bool(u & ps) and k > 2)
+                miss += ("A1" in r.violated) != want
+                if not u:
+                    others = any(ps - d - {p} != ps - {p} for p in ps - d)
+                    stuck = bool(ps - d) and (
+                        others or mode == "X" and "X" in d)
+                    miss += ("A3" in r.violated) != stuck
+            good &= not (miss or framed or bare)
+            print(f"   {mode}, k={k}: {n} assignments, {states} states; "
+                  f"mismatches {miss}; honest convicted {framed}; "
+                  f"A1 broken without evidence {bare}")
+    print("   Prediction, exact: A1 fails iff R1 is unsafe, or k = 3 and a "
+          "participant is\n"
+          "     unsafe (vector), or k = 3 and a participant and X are both "
+          "unsafe (X); two\n"
+          "     participants being safe. With all instances safe, A3 fails "
+          "iff a participant\n"
+          "     is dead, or X is; a dead R1 alone no longer blocks.")
+    R1, two, three = frozenset({"R1"}), swap(2, 1), swap(3, 1)
+    good &= show("3a. Exit by vector with one unsafe participant of three",
+                 Config((three,), frozenset({"P2"}), escape="vector"),
+                 {"A1", "A3"})
+    good &= show("3b. Exit without the refusal, every instance safe and live",
+                 Config((two,), escape="vector", refusal=False), {"A3"})
+    good &= show("3c. Exit with the refusal, same",
+                 Config((two,), escape="vector"), ())
+
+    print("\n4. Counterexamples: an assumption removed")
+    good &= show("4a. The single arbiter is unsafe",
+                 Config((two,), R1), {"A1"})
+    good &= show("4b. The arbiter is dead", Config((two,), dead=R1), {"A3"})
+    both = (Lane("T", ("P1", "P2"), ("R1",), (0, 0)),
+            Lane("U", ("P1", "P3"), ("R2",), (0, 0)))
+    good &= show("4c. Unsafe participant P1 locks one object in two lanes",
+                 Config(both, frozenset({"P1"})), {"DOUBLE-SALE"})
+    good &= show("4d. As 4c, locks co-signed by a safe endorser E",
+                 Config(both, frozenset({"P1"}), endorser=(("P1", "E"),)), ())
+    good &= show("4e. As 4d, E unsafe too",
+                 Config(both, frozenset({"P1", "E"}),
+                        endorser=(("P1", "E"),)), {"DOUBLE-SALE"})
+    same = (both[0], Lane("U", ("P1", "P3"), ("R1",), (0, 0)))
+    good &= show("4f. As 4c with one safe arbiter for both lanes, which "
+                 "commits an object version once",
+                 Config(same, frozenset({"P1"}), index=True), ())
+    good &= show("4g. As 4f without that rule",
+                 Config(same, frozenset({"P1"})), {"DOUBLE-SALE"})
+    good &= show("4h. Two lanes compete for a safe P1's object",
+                 Config(both), ())
+
+    print("\n5. Counterexamples: a rule removed, every instance safe and live "
+          "unless named")
+    good &= show("5a. Participants may unlock on their own timeout",
+                 Config((two,), lock_timeout=True), {"A1", "NO-EVIDENCE"})
+    good &= show("5b. Two arbiters decide independently, both must agree",
+                 Config((swap(2, 2),), unordered=True), {"A3"})
+    good &= show("5c. Three independent arbiters, any two suffice, R3 dead",
+                 Config((swap(2, 3),), dead=frozenset({"R3"}),
+                        unordered=True, quorum=2), {"A3"})
+    good &= show("5d. Three independent arbiters, any two suffice, R3 unsafe",
+                 Config((swap(2, 3),), frozenset({"R3"}),
+                        unordered=True, quorum=2), {"A1"})
+    good &= show("5e. Only the last arbiter's certificate is checked, R2 "
+                 "unsafe", Config((swap(2, 2),), frozenset({"R2"}),
+                                  last_only=True), {"A1"})
+    good &= show("5f. Commit accepted without the lock receipts, R1 unsafe",
+                 Config((two,), R1, no_receipts=True), {"A1", "A2"})
+    good &= show("5g. The arbiter forgets a settled lane",
+                 Config((two,), forget=True), {"A1", "FRAMED"})
+
+    print("\n6. Replay across steps")
+    good &= show("6a. Record omits object versions; the object locks again",
+                 Config((two,), unversioned=True, max_version=2), {"ONCE"})
+    good &= show("6b. With versions, same bound",
+                 Config((two,), max_version=2), ())
+    good &= show("6c. P2 only creates an output and does not lock",
+                 Config((two,), output_only=frozenset({"P2"})), {"ONCE"})
+
+    print("\n7. Payload sealed to the outcome, two arbiters; P1 pays the "
+          "sealer")
+    R2 = frozenset({"R2"})
+    good &= show("7a. Each arbiter releases after its own decision, R2 unsafe",
+                 Config((swap(2, 2),), R2, seal="own"), {"SEAL-EARLY"})
+    good &= show("7b. Each releases after the whole chain's certificate, R2 "
+                 "unsafe", Config((swap(2, 2),), R2, seal="final"), ())
+    good &= show("7c. Single unsafe arbiter",
+                 Config((two,), R1, seal="final"),
+                 {"A1", "SEAL-EARLY", "SEAL-LOST"})
+    good &= show("7d. Sealed to the arbiter, with the exit, everyone safe",
+                 Config((two,), escape="vector", seal="final"), {"SEAL-LOST"})
+    good &= show("7e. Sealed to P1's own apply, with the exit, everyone safe",
+                 Config((two,), escape="vector", seal="apply"), ())
+    good &= show("7f. Sealed to P1's own apply, R1 unsafe",
+                 Config((two,), R1, seal="apply"), {"A1"})
+
+    print("\n8. Certificates across a roster change of the arbiter")
+    for rule, bad in (("none", True), ("track", True), ("fence", False)):
+        n, tr = epochs.explore(rule)
+        good &= bool(tr) == bad
+        print(f"   rule {rule}: {n} states, A1 "
+              f"{'fails:' if tr else 'holds'}")
+        for i, step in enumerate(tr, 1):
+            print(f"    {i}. {step}")
+
+    print("\n9. Signers convicted by two contradictory certificates")
+    for n, f, c, k1, k2 in ((4, 1, 0, 3, 3), (4, 1, 0, 3, 4), (6, 1, 1, 4, 4),
+                            (6, 1, 1, 4, 5), (7, 2, 0, 5, 5)):
+        res = signers.check(n, k1, k2)
+        need = k1 + k2 - n
+        ok = all(p == (b >= need) and (not p or few >= need) and not fr
+                 for b, (p, few, fr) in res.items())
+        good &= ok and need >= f + 1
+        print(f"   n={n} f={f} c={c} k={k1},{k2}: a pair exists iff at least "
+              f"{need} are Byzantine, convicts at least {need}, never an "
+              f"honest member: {ok}")
+    res = signers.check(4, 2, 2)
+    print(f"   n=4 with certificates of only f+1=2: fewest convicted by a "
+          f"pair, by Byzantine count: { {b: r[1] for b, r in res.items()} }")
+    res = signers.check(4, 3, 3, lost=1)
+    print(f"   n=4 k=3, one honest member restored an old record: honest "
+          f"member convictable at b=1: {res[1][2]}")
+
+    print(f"\nall as predicted: {good}")
+    print(f"{time.time() - t0:.0f} s", file=sys.stderr)
+    return not good
+
+
+if __name__ == "__main__":
+    sys.exit(main())
