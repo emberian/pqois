@@ -268,15 +268,20 @@ def main():
                 print(f"   {name}:")
                 for i, step in enumerate(tr, 1):
                     print(f"    {i}. {step}")
-    print("   Two hand-offs; members of roster 3 follow them from epoch 1")
-    for rule, want in (("next", {"TWO CHAINS"}), ("later", set())):
-        n, traces = roster.joiners(rule)
-        good &= set(traces) == want
-        print(f"   rule {rule}: {n} states; violated: "
-              f"{', '.join(sorted(traces)) or 'none'}")
-        for name, tr in sorted(traces.items()):
-            for i, step in enumerate(tr, 1):
-                print(f"    {i}. {step}")
+    print("   Several hand-offs; verifiers and members of later rosters start "
+          "from true anchors")
+    for epochs in (3, 4):
+        for protect, bind in (("verifiers", False), ("next", False),
+                              ("later", False), ("verifiers", True)):
+            n, traces = roster.joiners(epochs, protect, bind)
+            want = set() if bind or protect == "later" else {"TWO CHAINS"}
+            good &= set(traces) == want
+            print(f"   {epochs} epochs, protect {protect}"
+                  f"{', closing digest in the signed bytes' * bind}: {n} "
+                  f"states; violated: {', '.join(sorted(traces)) or 'none'}")
+            if epochs == 3 and protect == "next":
+                for i, step in enumerate(traces["TWO CHAINS"], 1):
+                    print(f"    {i}. {step}")
 
     print("\n9. Signers convicted by two contradictory certificates")
     for n, f, c, k1, k2 in ((4, 1, 0, 3, 3), (4, 1, 0, 3, 4), (6, 1, 1, 4, 4),

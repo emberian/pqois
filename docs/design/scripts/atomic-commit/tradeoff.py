@@ -11,6 +11,12 @@ Part 2 checks agreement for the protocol that meets the bound: arbiters that
 vote in views with quorums of l. Every safe arbiter may accept every justified
 outcome, so coordinators are not modelled and all their behaviours are covered.
 Unsafe arbiters certify everything that verifies.
+
+Part 3 simulates the termination of that protocol message by message for m = 3
+and l = 2. A and B are live. C is not live and not dead: it certifies
+statements, and they reach the others when the scheduler likes. Two rules for
+entering a view are compared: on one statement of a higher view, and on
+statements of m - l + 1 arbiters with a timer that waits for l.
 """
 import random
 from collections import Counter, deque
@@ -205,6 +211,127 @@ def views(m, l, bad, V):
     return False, len(seen)
 
 
+UNIT = 10                                   # ticks of the first view
+
+
+class Arbiter:
+    def __init__(self, me, quorum):
+        self.me, self.quorum = me, quorum
+        self.view, self.ticks, self.running = 1, 0, True
+        self.heard = {}                     # arbiter -> highest view it stated
+        self.new, self.proposed, self.prepared = {}, {}, {}
+        self.accepted, self.said, self.out = None, set(), []
+
+    def say(self, *statement):
+        if statement not in self.said:
+            self.said.add(statement)
+            self.out.append((self.me, statement))
+
+    def enter(self, v):
+        self.view, self.ticks, self.running = v, 0, not self.quorum
+        self.say("new", v, self.accepted)
+
+    def tick(self):
+        if self.view == 1 and self.me == 0:
+            self.say("propose", 1, "fail")
+        if self.running:
+            self.ticks += 1
+            if self.ticks >= self.view * UNIT:
+                self.enter(self.view + 1)
+        self.act()
+
+    def take(self, sender, st):
+        kind, v = st[:2]
+        self.heard[sender] = max(v, self.heard.get(sender, 1))
+        if kind == "started":               # carries statements of l arbiters
+            for a, u in st[2]:
+                self.heard[a] = max(u, self.heard.get(a, 1))
+        if kind == "new":
+            self.new.setdefault(v, {})[sender] = st[2]
+        if kind == "propose" and sender == (v - 1) % 3:
+            self.proposed.setdefault(v, st[2])
+        if kind == "prepare":
+            self.prepared.setdefault((v, st[2]), set()).add(sender)
+        self.act()
+
+    def act(self):
+        views = sorted(self.heard.values(), reverse=True)
+        need = 2 if self.quorum else 1      # m - l + 1 for m = 3, l = 2
+        if len(views) >= need and views[need - 1] > self.view:
+            self.enter(views[need - 1])
+        v = self.view
+        ahead = tuple(sorted((a, u) for a, u in self.heard.items() if u >= v))
+        if not self.running and len(ahead) >= 2:
+            self.running = True
+            self.say("started", v, ahead)
+        if v > 1 and (v - 1) % 3 == self.me and len(self.new.get(v, ())) >= 2 \
+                and not any(x[:2] == ("propose", v) for x in self.said):
+            known = [p for p in self.new[v].values() if p and p[0] < v]
+            self.say("propose", v, max(known)[1] if known else "fail")
+        if v in self.proposed and not any(x[:2] == ("prepare", v)
+                                          for x in self.said):
+            self.say("prepare", v, self.proposed[v])
+        for (u, o), senders in list(self.prepared.items()):
+            if u == v and len(senders) >= 2:
+                self.accepted = (v, o)
+                self.say("accept", v, o)
+
+
+def simulate(quorum, scheduler, rounds, seed=0, unstable=40):
+    """The view in which A and B both accept, or None. For `unstable` rounds
+    nothing is delivered. After that, what A or B certifies
+    is consumed by both in the next round, and nobody ticks twice in a round.
+    "aimed": C is safe. Its statement of the next view is shown to A and B when
+    they stand together in a view that one of them coordinates. "random": C is
+    safe, its statements are shown at random. "unsafe": as random, and C also
+    claims views at will."""
+    rng, X = random.Random(seed), [Arbiter(i, quorum) for i in range(3)]
+    fresh, held, accepts = [], [], {}
+    for now in range(rounds):
+        live = X[:2]
+        if now >= unstable:
+            for m in fresh:
+                for a in X:
+                    a.take(*m)
+            fresh = []
+        together = live[0].view == live[1].view
+        v = max(a.view for a in live)
+        if now < unstable:
+            show, ticking = [], True
+        elif scheduler == "aimed":
+            show = [m for m in held if m[1][1] == v + 1] \
+                if together and (v - 1) % 3 != 2 else []
+            ticking = quorum or (v - 1) % 3 != 2 or X[2].view >= v + 3
+        else:
+            show = [m for m in held if rng.random() < .1]
+            ticking = True
+            if scheduler == "unsafe" and rng.random() < .3:
+                w = v + rng.randint(0, 3)
+                show += [(2, ("new", w, None)), (2, ("prepare", v, "fail"))]
+        held = [m for m in held if m not in show]
+        for m in show:
+            for a in live:
+                a.take(*m)
+        for a in live:
+            if ticking and (scheduler == "aimed" or rng.random() < .8):
+                a.tick()
+        X[2].tick()
+        for a in X:
+            for m in a.out:
+                if a.me == 2:
+                    X[2].take(*m)
+                    held.append(m)
+                else:
+                    fresh.append(m)
+                    if m[1][0] == "accept":
+                        accepts.setdefault(m[1][1:], set()).add(a.me)
+            a.out = []
+        for (u, _), who in accepts.items():
+            if len(who) == 2:
+                return u
+    return None
+
+
 def report(samples=1500):
     good, rng = True, random.Random(7)
     print("   The proof run on random protocols; chain and quorum rules "
@@ -235,6 +362,19 @@ def report(samples=1500):
             print(f"   m={m} l={l}, {safe} arbiters safe, {V} views: "
                   f"{n} states{' until a split' if broken else ''}; "
                   f"agreement {'fails' if broken else 'holds'}")
+    print("   Termination, m=3, l=2, A and B live, C neither live nor dead")
+    for quorum in (False, True):
+        rule = "statements of m-l+1, timer on l" if quorum else "one statement"
+        v = simulate(quorum, "aimed", 20000)
+        good &= (v is None) != quorum
+        print(f"   enter a view on {rule}: aimed schedule, "
+              f"{f'both accept in view {v}' if v else 'no outcome in 20000 rounds'}")
+        for scheduler in ("random", "unsafe") if quorum else ():
+            ends = [simulate(True, scheduler, 6000, seed)
+                    for seed in range(200)]
+            good &= None not in ends
+            print(f"     200 {scheduler} schedules: {ends.count(None)} without "
+                  f"an outcome, latest view {max(e or 0 for e in ends)}")
     return good
 
 

@@ -12,7 +12,17 @@
 7. With the exit, a participant must remember which lane consumed each version. The exit's apply is a statement of its own, `EXITED` (§2.5).
 8. A receipt from before a hand-off stays good under the closing digest; nothing has to be certified again (§1.4, §4.3).
 9. The fence must protect the members of *every* later roster while they catch up, not only the next one (§4.3).
+   *Superseded by item 12.*
 10. Joint holding needs the pair fixed by the object's identifier, and does not compose with the exit (§3.5).
+
+A second reader (`SECOND-READER.md` there) added these:
+
+11. **Fail on a free object** needs the owner's signature on the record and a height below a_j, or a receipt that the other holder of a jointly held object locked or failed it (§2.1). Otherwise a stranger's record, or an old one, cancels what the owner signed since.
+12. **The signed bytes carry the closing digest of the previous epoch**, and a follower counts only messages with the digest it recorded. The fence then protects verifiers only. Retired rosters owe nothing to members who join later (§4.3).
+13. **A refusal is kept** until the object has passed version v_j or the height a_j is reached, not only while the version is unchanged (§2.5).
+14. **Records kept for ever go into authenticated dictionaries**; the instance stores roots and requests bring paths (§1.2).
+15. **Lemma 1 covers statements made in the epoch of the roster that certified them.** A later roster inherits an old chain and signs over whatever is on it, so receipts of its for inherited statements convict nobody (§1.3).
+16. Every point of the trade-off was known to be attained for consensus and for ledgers; only the transfer to commit is ours. Its termination needs a rule for entering views that one arbiter cannot abuse (§3.6).
 
 **Tags.** `[READ x]`: read in this lane, at the place named; §9 says how much of each source. `[READ via X]`: another file says so and I did not open the source. `[RAN n]`: section n of `scripts/atomic-commit/run.out`. `[MEMORY]`: recall, unchecked. `[INFERRED]`: my reasoning.
 
@@ -72,13 +82,15 @@ It must also never stop answering. Anyone may submit a signed record at any time
 
 A later arbiter has no height at which its record is final. It keeps one outcome per lane as long as the lane can be asked about.
 
+Anyone can add to these records by founding lanes, so they must not grow in the state. Each kind (committed lanes by deadline, endorsed outcomes by lane, consumed versions by object) is an authenticated dictionary. The instance stores the root; a request brings the path that shows an entry present or absent. The entries are on the chain, and someone has to serve them.
+
 ### 1.3 What a certificate proves, and whom two of them convict
 
 A **receipt** is a statement leaf, its path to a chain digest, and κ RATIFY signatures on that digest (core §1.2). Statements used here: `LOCKED(T, x, v)`, `REFUSED(T)`, `COMMIT(T)`, `FAIL(T)`, `ENDORSED(T, o)`, `APPLIED(T, o)`, `EXITED(T, o)`, `FROZEN(T)`, `LEFT(T, o)`. Attached receipts belong to requests and not to statements, so a relay may replace one by any other valid receipt for the same statement.
 
 **The contradictory pairs** are: `COMMIT`/`FAIL`; two endorsements; `APPLIED` with two outcomes; `LOCKED(T, x, v)`/`LOCKED(T′, x, v)`; `FROZEN`/`LEFT`; and two hand-offs of one epoch to different rosters. `FROZEN`/`EXITED` is *not* one: everyone who leaves by the exit certifies both.
 
-**Lemma 1 (contradiction convicts).** Call two statements contradictory if no valid execution of the instance contains both. Take two receipts of one roster, for contradictory statements, with thresholds k and k′. At least k + k′ − n members signed both digests, and every one of them is Byzantine.
+**Lemma 1 (contradiction convicts).** Call two statements contradictory if no sequence of valid blocks contains both, from whatever state it starts. Take two receipts of one roster in one epoch, for contradictory statements made in that epoch, with thresholds k and k′. At least k + k′ − n members signed both digests, and every one of them is Byzantine.
 
 *Proof.* The count is quorum intersection. An honest member signs only digests that extend its last one, and only after executing the chain. Its two digests would therefore lie on one chain that it had executed, and that chain would contain both statements. ∎
 
@@ -111,7 +123,7 @@ A **receipt** is a statement leaf, its path to a chain digest, and κ RATIFY sig
 4. **Decide.** Anyone relays the k lock receipts. R₁ orders `COMMIT(T)` in a block of height below d if all k verify and no outcome is recorded. From height d the outcome is `FAIL(T)`. R₁ may also record fail early, on a `REFUSED(T)` receipt or a signed withdrawal by a party named in F.
 5. **Apply.** I_j, holding `LOCKED(T, v_j)`, orders the outcome:
    - *commit* on R₁'s receipt for `COMMIT(T)` **and the lock receipts of all other participants**;
-   - *fail* on R₁'s receipt for `FAIL(T)`. This is also allowed when x_j is still `FREE(v_j)`: it retires the record.
+   - *fail* on R₁'s receipt for `FAIL(T)`. This is also allowed when x_j is still `FREE(v_j)`, if x_j's owner signed F and I_j's height is below a_j: it retires the record. For a jointly held object the height does not matter if the request shows that the other holder locked or failed it for T `[RAN 10]`. Every request carries F, and every guard checks that all owners it names have signed it.
 
    It then sets the object to `FREE(v_j + 1)` in the successor state and certifies `APPLIED(T, o)`. The receipts it relied on stay in its block, as evidence.
 
@@ -154,7 +166,7 @@ The second row deserves attention. In a swap, each party already depends on both
 
 If an arbiter dies, every locked object waits for it. If F allows the exit, the participants can leave without it. This is the old cooperative termination idea for two-phase commit `[MEMORY]`, with certificates and an irrevocable step.
 
-1. A participant in `LOCKED(T)` may order **freeze**: it certifies `FROZEN(T)` and will no longer accept the arbiters' outcome directly. One that has neither locked nor applied T certifies the same and will never do either. The question is about the past, so a participant keeps the lane that consumed each version. One that forgets certifies `FROZEN` after `LEFT`, the others fail while it committed, and its honest members are convicted, with everyone safe `[RAN 5k]`.
+1. A participant in `LOCKED(T)` may order **freeze**: it certifies `FROZEN(T)` and will no longer accept the arbiters' outcome directly. One that has neither locked nor applied T certifies the same and will never do either. The refusal is kept until the object has passed version v_j or the height a_j is reached: if it is dropped when an earlier version is consumed, the old record can lock after the others left with fail `[RAN 10]`. The question is about the past, so a participant keeps the lane that consumed each version. One that forgets certifies `FROZEN` after `LEFT`, the others fail while it committed, and its honest members are convicted, with everyone safe `[RAN 5k]`.
 2. A participant that has already applied o certifies `LEFT(T, o)`, with the final receipts for o. It certifies one of `FROZEN` and `LEFT`, never both.
 3. With one such statement from every participant: if some `LEFT(T, o)` is present, the outcome is o; if all are `FROZEN`, the outcome is fail. The participant certifies `EXITED(T, o)`, not `LEFT`.
 
@@ -271,7 +283,7 @@ On the model, every state in which A1 fails carries a contradictory pair for eve
 | 5 | 3 | 4 | circuit |
 | 7 | 5 | 5 | circuit |
 
-The inequality is Lamport's N > 2F + M for consensus, with F = m − l silent and M = m − s lying members `[READ his 2002 note, Approximate Theorem 1]`. UpRight's 2u + r + 1 and Flexible BFT's quorum conditions are the same trade-off `[READ in part]`. TTW show that every point meeting the bound is achievable for ledgers `[READ TTW Theorem 1, Lemmas 7–9]`; the paper's Theorem 12 gives a commit protocol for every point, a view-based agreement among the arbiters with quorums of l, whose agreement holds in the model exactly down to s = 2(m − l) + 1 `[RAN 11]`. So a lane that must survive a dead arbiter cannot also rest on a single safe one. The liveness-favouring points need a real agreement protocol run among the arbiters. Letting three arbiters decide independently and taking any two is not one: it gets stuck when one is dead, and splits when one is unsafe `[RAN 5c, 5d]`.
+The inequality is Lamport's N > 2F + M for consensus, with F = m − l silent and M = m − s lying members `[READ his 2002 note, Approximate Theorem 1]`. UpRight's 2u + r + 1 and Flexible BFT's quorum conditions are the same trade-off `[READ in part]`. TTW show that every point meeting the bound is achievable for ledgers `[READ TTW Theorem 1, Lemmas 7–9]`; the paper's Theorem 12 gives a commit protocol for every point, the agreement of Castro and Liskov among the arbiters with quorums of l, whose agreement holds in the model exactly down to s = 2(m − l) + 1 `[RAN 11]`. That the bound is attained is known (Lamport's note names Castro–Liskov). An arbiter must enter a higher view only on statements of m − l + 1 others and start its timer on l: with one statement, a single arbiter that is neither live nor dead prevents every outcome `[RAN 11, a simulation]`. So a lane that must survive a dead arbiter cannot also rest on a single safe one. The liveness-favouring points need a real agreement protocol run among the arbiters. Letting three arbiters decide independently and taking any two is not one: it gets stuck when one is dead, and splits when one is unsafe `[RAN 5c, 5d]`.
 
 The exit escapes the bound only because it uses the participants.
 
@@ -309,7 +321,9 @@ Byzcuit's session number is a maximum over the objects' sequence numbers, which 
 **Across membership changes** there is a real gap, which epoch numbers do not close `[RAN 8]`: the arbiter commits in epoch 1 and hands off to epoch 2. Later the retired epoch-1 members are corrupted, and certify fail in epoch 1's name. A participant that has not heard of the hand-off accepts it. Checking hand-offs when they are presented does not help, since the attacker does not present them.
 
 Any one of these closes it:
-1. **Fence.** The retired roster keeps its duty until every participant holding a lock on the arbiter has recorded the hand-off, *and every member of a later roster has passed that epoch*. Protecting only the next roster is not enough: a member of roster 3 that starts from an anchor at epoch 1 can be led to a false history by the corrupted roster 1, and then signs it `[RAN 8, rules next and later]`. The model holds under the full rule. A dead participant extends the duty. New members should be given an anchor in the epoch before their own.
+1. **Fence.** The retired roster keeps its duty until every participant holding a lock on the arbiter has recorded the hand-off. The model holds under this rule. A dead participant extends the duty.
+   - This is enough only if every finality message carries the closing digest of the epoch before, and followers count only messages with the digest they recorded. Without it, a member of roster 3 that starts from an anchor at epoch 1 can be led to a false history by the corrupted roster 1, and verifiers would accept what it signs. The alternative is that roster 1 stays safe until every member of every later roster has passed its epoch `[RAN 8]`.
+   - Misled members cost liveness. New members should be given an anchor in the epoch before their own.
 2. **A window.** Each side accepts receipts only while its anchor is younger than a stated period, and rosters stay accountable for that long after retiring. For lock receipts this is automatic if the period exceeds W, since the arbiter takes them only before d. A participant still waiting after the window must fetch a fresh anchor from a source it trusts.
 3. **Erasure.** Honest retiring members destroy their ratify keys. It cannot be audited.
 

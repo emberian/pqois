@@ -4,7 +4,9 @@ It differs from model.py where that one abstracts: the first arbiter has
 heights; an object may have several holders, and then every statement about it
 counts only with a receipt from each; `exited` is a statement of its own; what
 a participant remembers is explicit; freezing is voluntary unless another
-participant is seen to be out.
+participant is seen to be out. With `last`, each participant has a last height
+for a record, after which it takes no lock for it and applies no fail to a free
+object, unless the other holder of the object shows that it did either.
 """
 from collections import deque
 from itertools import chain, combinations
@@ -22,11 +24,22 @@ class Cfg:
     """lanes: name -> (((holders, version), ...), arbiters)"""
 
     def __init__(self, lanes, unsafe=(), dead=(), exit=False, settled=True,
-                 prune=False, index=False, void=True, deadline=1):
+                 prune=False, index=False, void=True, deadline=1, last=False,
+                 other="", keep=True, late_fail=False, foreign=(),
+                 signed=True):
         self.lanes, self.exit, self.settled = lanes, exit, settled
         self.unsafe, self.dead = frozenset(unsafe), frozenset(dead)
         self.prune, self.index, self.deadline = prune, index, deadline
         self.void = void    # fail may be applied to a free object
+        self.last = last
+        # An operation outside the lanes: "before" raises a version below the
+        # one that the record names; "after" is signed by the owner on the
+        # record's own version once no holder can lock for the record.
+        self.other = other
+        self.keep = keep            # a refusal outlives a version change
+        self.late_fail = late_fail  # fail on a free object at any height
+        self.foreign = foreign      # (lane, holder): owner has not signed
+        self.signed = signed        # the guard of fail checks the signature
 
 
 def counts(certs, holders, *st):
@@ -76,7 +89,26 @@ def successors(c, S):
                     continue
                 ver, lk, frozen, own, mem, hist = H[h]
                 live, refused = h not in c.dead, ("refused", T) in mem
-                if lk is None and ver == v and own and not refused:
+                closed = ("closed", T) in mem
+                alien = (T, h) in c.foreign
+                if c.last and not closed:
+                    # From here on a refusal of T has nothing left to stop.
+                    emit((), False, h={h: (ver, lk, frozen, own,
+                         mem - {("refused", T)} | {("closed", T)}, hist)})
+                if c.other == "before" and lk is None and ver < v:
+                    kept = mem if c.keep else mem - {("refused", T)}
+                    emit((), False,
+                         h={h: (ver + 1, None, False, own, kept, hist)})
+                if c.other == "after":
+                    if all(H[g][0] == v and H[g][1] is None
+                           and ("closed", T) in H[g][4] for g in hs):
+                        emit([(h, "owner", v)], False)
+                    if lk is None and ver == v and any(
+                            (g, "owner", v) in certs for g in hs):
+                        emit((), live, h={h: (ver + 1, None, False, own,
+                             mem | {("renewed", v)}, hist)})
+                if lk is None and ver == v and own and not refused \
+                        and not closed and not alien:
                     emit([(h, "lock", T, v)], False,
                          h={h: (ver, T, False, own, mem, hist)})
 
@@ -90,7 +122,13 @@ def successors(c, S):
                         if final(c, certs, T, o):
                             leave(o, (h, "in", T, o))
                 if c.void and lk is None and ver == v and own \
-                        and not refused and final(c, certs, T, F):
+                        and not refused \
+                        and not (alien and c.signed) \
+                        and (not closed or c.late_fail or any(
+                            (g, "lock", T, v) in certs
+                            or (g, "in", T, F) in certs
+                            for g in hs if g != h)) \
+                        and final(c, certs, T, F):
                     leave(F, (h, "in", T, F))
                 if not c.exit:
                     continue
@@ -173,7 +211,7 @@ def run(c):
             bad.add("FRAMED")
         for T, (parts, _) in c.lanes.items():
             res = set()
-            for hs, _ in parts:
+            for hs, v in parts:
                 safe = [h for h in hs if h in H]
                 for h in safe:
                     mine = [o for t, o in H[h][5] if t == T]
@@ -182,8 +220,16 @@ def run(c):
                         bad.add("TWICE")
                     if quiet and H[h][1] == T and h not in c.dead:
                         bad.add("A3")
-                if quiet and len({H[h][0] for h in safe}) > 1:
+                if quiet and len({(H[h][0], ("renewed", v) in H[h][4])
+                                  for h in safe}) > 1:
                     bad.add("HALVES APART")
+                if any((h, "owner", v) in s[0] for h in hs) and any(
+                        H[h][0] > v and ("renewed", v) not in H[h][4]
+                        for h in safe):
+                    bad.add("CANCELLED")
+                if any((T, h) in c.foreign and any(t == T for t, _ in H[h][5])
+                       for h in safe):
+                    bad.add("STRANGER")
             if len(res) > 1:
                 bad.add("A1")
                 evidence.append(guilty)
@@ -276,6 +322,45 @@ def report():
     show("jointly held object, all safe", Cfg(pair), ())
     show("jointly held object with the exit, all safe and live",
          Cfg(pair, exit=True), {"A1", "A3", "HALVES APART"})
+    miss = n = states = 0
+    for k, m in ((2, 1), (2, 2)):
+        L = lane(k, m)
+        P, R = {"P1", "P2"}, set(L["T"][1])
+        for u in subsets(P | R):
+            for d in subsets(P | R):
+                bad, _, size = run(Cfg(L, u, d, last=True))
+                want = {"A1"} if not P & u and R <= u else set()
+                if R & d and P - u - d:
+                    want.add("A3")
+                n, states, miss = n + 1, states + size, miss + (bad != want)
+    good &= not miss
+    print(f"   chain with last heights, k=2, m=1, 2: {n} assignments, "
+          f"{states} states; mismatches {miss}")
+    show("exit with last heights, all safe",
+         Cfg(two, exit=True, last=True), ())
+    ahead = {"T": (((("P1",), 0), (("P2",), 1)), ("R1",))}
+    show("exit, P2's object one version early, refusals dropped when the "
+         "version changes, all safe",
+         Cfg(ahead, exit=True, last=True, other="before", keep=False),
+         {"A1", "FRAMED"})
+    show("the same, a refusal kept until the last height",
+         Cfg(ahead, exit=True, last=True, other="before"), ())
+    show("a record that the owner of P2's object did not sign, fail does not "
+         "check", Cfg(two, foreign=(("T", "P2"),), signed=False),
+         {"STRANGER"})
+    show("the same, every guard checks",
+         Cfg(two, foreign=(("T", "P2"),)), ())
+    show("one holder, the owner reuses the version after the last height, "
+         "fail at any height",
+         Cfg(two, last=True, other="after", late_fail=True), {"CANCELLED"})
+    show("the same, no fail on a free object after the last height",
+         Cfg(two, last=True, other="after"), ())
+    show("two holders, the owner reuses the version after both last heights, "
+         "fail at any height",
+         Cfg(pair, last=True, other="after", late_fail=True),
+         {"CANCELLED", "HALVES APART"})
+    show("the same, fail after the last height only if the other holder acted",
+         Cfg(pair, last=True, other="after"), ())
     print("   One object in two lanes; the unsafe sets for which both commit:")
     for text, second in (("arbiters R1, R2", "R2"),
                          ("R1 in both lanes, one commit per version", "R1")):

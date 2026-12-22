@@ -8,26 +8,29 @@ Roots: `M/` = `docs/design/scripts/atomic-commit/` in this repository. `D` = `do
 the local paper library; "mirror" = the local IACR ePrint mirror.
 
 Tags: **PAPER** proved on paper in the draft. **REF** the proof was checked by the referee of `REFEREE.md`, who did not
-write it. **NEW** statement or proof written by that referee when applying the report; nobody else has read it.
+write it. **REF2** checked by the second reader of `SECOND-READER.md`. **NEW** written after both; nobody but the
+person who applied the reports has read it.
 **RAN n** section n of `M/run.out`. **READ-ME** the cited part of the primary source was read for this draft.
 **ABSTRACT** only the abstract was read. **READ-LANE** a sibling design file read it and I rely on that. **ARGUED**
 reasoning without a proof.
 
 ## Pending before deposit
 
-1. **A second reader for the NEW proofs.** The referee pass covers the first draft only. In order of risk:
-   - Theorem 12 (every point is attained): the view change and the termination argument, in particular that views grow
-     longer than the unknown delay in every live arbiter's own ticks, and the tick clause added to the model of Section 5.
-   - Proposition 21 (the fence) with rules (V1) and (V2): the induction, and that the honest signer of an epoch is itself
-     a protected follower.
-   - Theorem 13(b) (the bound on victims) and the remark on later versions in Section 13.
-   - Theorem 22(b) without an assumption on the arbiters.
-   - The remark after Theorem 11 that lost statements do not matter.
-   - Proposition 19 (old records).
-   - Table 1's new clause: fail may be applied to a free object.
-2. **`REFEREE.md` describes the first draft** (commit dec3966). Its line numbers, statement numbers and "Table 4" refer to that
-   text. New numbers: old 12 is 13, 13 is 14, 14 is 15, 15 is 16, 16 is 17, 17 is 18, 18 is 20, 19 is 21, 20 is 22, 21
-   is 23. New statements are 12 and 19.
+1. **What nobody but its writer has read (NEW).** The referee pass covers the first draft, the second reader's the draft at
+   commit 48d7968. In order of risk:
+   - Lemma 2's restriction to statements made in the epoch of the roster, and (F1) read per epoch from the start. Without the
+     restriction the lemma convicted honest members of a later roster that inherited two contradictory statements from an unsafe
+     one. Neither reader raised this. Lemma 1 is reworded to match.
+   - Proposition 21 (the fence) with the closing digest in the signed bytes and verifiers only. The second reader proposed the
+     rule and modelled it; the proof is new.
+   - Theorem 12, step 5 and the termination proof: the second reader's repair, expanded.
+   - Table 1's rule for fail on a free object, with the exception for a jointly held one. The second reader proposed it; it now has runs.
+   - Theorem 13(c): the second reader's construction, written as a proof.
+   - The paragraph on authenticated dictionaries: ARGUED only.
+   - Section 8.1: a refusal may be dropped at the last height as well as after the version has passed.
+2. **The two reports describe earlier drafts.** `REFEREE.md`: commit dec3966. `SECOND-READER.md`: commit 48d7968. Statement
+   numbers of the second report are current. For the first: old 12 is 13, 13 is 14, 14 is 15, 15 is 16, 16 is 17, 17 is 18, 18
+   is 20, 19 is 21, 20 is 22, 21 is 23.
 3. **Reading gaps that remain.**
    - Guerraoui 1995: abstract only. The paper cites it for the two statements in its abstract.
    - Guerraoui-Wang 2017: abstract, Section 1 and Section 2 (definitions) read; no proofs.
@@ -66,28 +69,28 @@ reasoning without a proof.
    Theorem 12.
 6. **Differences between the paper's protocol and the model.**
    - `model.py` has no heights. A deadline and a last lock height are events. `cross.py` has heights at the first arbiter
-     and no last lock height.
+     and last heights as events.
    - Lock receipts are in a global pool, so the relay's finding them on the arbiter's chain is not modelled.
-   - The path form of an old deadline (a root and a path supplied by the requester) is not modelled; the model's arbiter
-     just always answers.
+   - Authenticated dictionaries are not modelled; a safe instance of the model simply remembers and answers.
    - Thresholds are absent, and unsafe instances certify anything, so Theorem 13(b) is checked only by the count in
      `signers.py`.
    - `roster.py`: a statement that is under a closing digest is marked genuine; the verifier is given that fact in place
-     of a path. One hand-off each for one participant and the arbiter; the joiner model has two hand-offs and no lane.
+     of a path. One hand-off each for one participant and the arbiter; the joiner model has up to three hand-offs and no lane, and one honest member
+     stands for a roster.
    - Exit: in `model.py` every live locked participant owes a freeze; in `cross.py` a freeze is owed only when another
      participant is seen to be out.
    - Joint holding in `model.py` (rows D4 to D6) asks for the second signature on locks only; `cross.py` (rows D9, J)
      asks for it on every statement.
-   - `tradeoff.py`, second part: coordinators, Lambda and time are not modelled, and there are three views. The proof of
-     termination in Theorem 12 has no counterpart in the model.
+   - `tradeoff.py`, second part: coordinators, Lambda and time are not modelled, and there are three views. Its third part
+     simulates termination for m = 3, l = 2 on sampled schedules. The proof of termination has no exhaustive counterpart.
    - Effects are not modelled. Rows E3 and part of E4 use the thin sweep. The refusal of a far deadline is not modelled.
 7. **Dropped from the design file and not in the paper:** early fail on a certified refusal or a withdrawal; the label that
    binds a sealed payload to its lane; the per-receipt byte table from `aggregation.md`.
 8. **Sibling files.** `D`, `open-problems.md` (A.1, A.4 items 2 and 5), `architecture-v2.md` (2.4 and the tables that quote it),
    `core-v3.md` (1.6 item 1) and `aggregation.md` (5.4) are corrected.
-9. **Companion archive.** To assemble: `M/` with `run.out`, and `REFEREE.md`. Then add the phrase "and the internal review
+9. **Companion archive.** To assemble: `M/` with `run.out`, `REFEREE.md` and `SECOND-READER.md`. Then add the phrase "and the internal review
    reports" to the reproducibility paragraph as in the sibling papers.
-10. **Run record, for the archive README.** `python3 -I run.py > run.out`, six and a half minutes on a laptop with Python 3.15. `run.py`
+10. **Run record, for the archive README.** `python3 -I run.py > run.out`, about eight minutes on a laptop with Python 3.15. `run.py`
     exits non-zero if any result differs from its prediction.
 11. **Machine-checking.** Nothing is. The paper names Lemma 2 and Theorem 3 as the first targets.
 
@@ -95,38 +98,40 @@ reasoning without a proof.
 
 | Claim (paper) | Evidence |
 |---|---|
-| Lemma 1 (one chain), Lemma 2 (contradiction convicts) | PAPER, REF. Lemma 2 enumerated for n = 4, 6, 7: RAN 9 |
-| The list of contradictory pairs | PAPER, REF; the hand-off pair and the split of `In` and `Exited` are NEW. `Exited` beside `Out` convicts nobody: RAN 10 |
+| Lemma 1 (one chain), Lemma 2 (contradiction convicts) | PAPER, REF, REF2 within one epoch; the restriction to statements of the epoch is NEW. Lemma 2 enumerated for n = 4, 6, 7: RAN 9 |
+| The list of contradictory pairs | PAPER, REF; the hand-off pair and the split of `In` and `Exited`: REF2. `Exited` beside `Out` convicts nobody: RAN 10 |
 | Remark: f + 1 signatures give no evidence; one restored member is convicted | RAN 9. Herlihy-Liskov-Shrira's f + 1: READ-ME, their Section 6.5 |
 | Theorem 3 (agreement) | PAPER, REF. RAN 1 (row B), RAN 10 (row X) |
 | Corollary 4 (participants as arbiters) | PAPER, REF with the condition of one threshold per instance. RAN 1 (row O) |
 | Proposition 5 | PAPER, REF. RAN 4a |
 | Theorem 6 (validity) | PAPER, REF. RAN 1; without the check: RAN 5f (row V1) |
-| Theorem 7 (termination) | PAPER, REF; the time of a late lock is NEW. The models have no time; RAN 1 and 10 give "A3 fails iff an arbiter is dead" |
+| Theorem 7 (termination) | PAPER, REF, REF2. The models have no time; RAN 1 and 10 give "A3 fails iff an arbiter is dead" |
 | Remark on unsafe arbiters that answer | ARGUED, and RAN 1 |
 | Proposition 8 | PAPER, REF. RAN 4b |
 | Theorem 9 (non-triviality) | PAPER, REF. RAN 2 (row N) |
 | Theorem 10 (containment) | PAPER, REF. (iii): RAN 1, 10. (i), (ii): not modelled |
-| Theorem 11 (liveness trade-off) | PAPER, REF. The proof run on random protocols: RAN 11 (row T1). The remark on delivery is NEW |
-| The bound is Lamport's | READ-ME: his note, Approximate Theorem 1; UpRight; Flexible BFT; Tas-Tse-Wang |
-| Theorem 12 (every point is attained) | PAPER, NEW. Agreement with three views: RAN 11 (row T2) |
+| Theorem 11 (liveness trade-off) | PAPER, REF. The proof run on random protocols: RAN 11 (row T1). The remark on delivery and the fair rule: REF2 |
+| The bound is Lamport's and known to be attained | READ-ME: his note, Approximate Theorem 1; UpRight; Flexible BFT; Tas-Tse-Wang |
+| Theorem 12 (every point is attained) | PAPER. Agreement: REF2, and RAN 11 with three views (row T2). Termination: repaired by REF2, text NEW; simulated in RAN 11 (row T3) |
 | Theorem 13(a) (N steps) | PAPER, REF. N = 2: RAN 4c (row D1) |
-| Theorem 13(b) (the number of victims) | PAPER, NEW. RAN 9, last lines. The figures for n = 31 are arithmetic |
+| Theorem 13(b), (c) (the number of victims) | PAPER, (b) REF2, (c) after REF2. RAN 9, last lines. The figures for n = 31 are arithmetic |
 | Proposition 14 and its limit | PAPER, REF. RAN 4f, 4g (row D7); the next version: RAN 10 (row D8) |
 | Co-signed locks are not enough | RAN 4d, 4e, 4i (row D3) |
-| Theorem 15 (joint holding) | PAPER, REF; the clause on the identifier is NEW. RAN 4j to 4m (rows D4 to D6), RAN 10 (row D9) |
+| Theorem 15 (joint holding) | PAPER, REF; the clause on the identifier: REF2. RAN 4j to 4m (rows D4 to D6), RAN 10 (row D9) |
 | Joint holding: the copies part; it does not compose with the exit | RAN 10 (rows J0 to J2) |
+| Reuse of a version of a jointly held object | RAN 10 (rows J3, J4) |
+| Fail on a free object: signature and last height | RAN 10 (rows F1 to F3) |
 | Proposition 16 (local timeouts) | PAPER, REF. RAN 5a (row L1) |
 | Proposition 17 (independent arbiters) | PAPER, REF. RAN 5b to 5d (rows I1 to I3) |
 | Checking only the last arbiter | RAN 5e (row C1) |
 | Proposition 18 (pruning) | PAPER, REF as restated. RAN 5g (row P1), RAN 10 (row P2) |
-| Proposition 19 (old records) | PAPER, NEW. RAN 5h to 5j (rows Q1 to Q3) |
+| Proposition 19 (old records) | PAPER, REF2; (b) as restated is NEW. RAN 5h to 5j (rows Q1 to Q3) |
 | Proposition 20 (a retired roster) | PAPER, REF as restated. RAN 8, rules "none" and "track" (rows H1, H2) |
 | (V2), closed histories stay usable | RAN 8, (b) and (c) (rows H3 to H5) |
-| Proposition 21 (the fence) | PAPER, NEW in this form. RAN 8 (rows H3, H4; H6 and H7 for the joining member) |
+| Proposition 21 (the fence) | PAPER, NEW in this form. RAN 8 (rows H3, H4; H6 to H9 for joining members) |
 | IBC's trusting period is the window rule | READ-ME: ICS-7 `initialise` and `verifyHeader` |
-| Theorem 22 (exit) | PAPER, REF; (b) as stated is NEW. RAN 3 (rows E0 to E3), RAN 10 (row X) |
-| Participants must remember settled lanes | RAN 5k (row E5), RAN 10 |
+| Theorem 22 (exit) | PAPER, REF; (b) as stated: REF2. RAN 3 (rows E0 to E3), RAN 10 (row X) |
+| Participants must remember settled lanes and refusals | RAN 5k (row E5), RAN 10 (rows E7, E8) |
 | One unsafe participant forces the exit | ARGUED, RAN 10 (row E6) |
 | Fallback arbiter | RAN 3, lines "X" (row E4). No proof |
 | Proposition 23 (sealing) | PAPER, REF, given the release rule. RAN 7a to 7f (rows S1 to S6) |
@@ -139,5 +144,5 @@ reasoning without a proof.
 
 B, O: section 1. N: section 2. E1, E3, E4: section 3 summary lines; E2: 3a; E0: 3b. E5: 5k. V1: 5f; L1: 5a; I1 to I3: 5b to
 5d; C1: 5e; P1: 5g; Q1 to Q3: 5h to 5j. Y1 to Y3: 6a to 6c. D1: 4c; D2: 4d; D7: 4f; D3: 4i; D4: 4j; D5: 4k; D6: 4l. S1 to S6:
-7a to 7f. H1, H2: section 8 (a). H3, H4: (a) and (b). H5: (c), rules fence and window. H6, H7: rules next and later.
-X, E6, P2, D8, D9, J0 to J2: section 10. T1, T2: section 11. Rows with several assignments are sums over the lines of a section.
+7a to 7f. H1, H2: section 8 (a). H3, H4: (a) and (b). H5: (c), rules fence and window. H6 to H9: the last lines of section 8.
+X, E6 to E8, F1 to F3, P2, D8, D9, J0 to J4: section 10. T1 to T3: section 11. Rows with several assignments are sums over the lines of a section.

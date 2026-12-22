@@ -205,6 +205,7 @@ def steps(cfg, s):
                        part=(p, (ver, lock, frozen, hist + ((T, "refused"),))))
                 if lock is None and ver == v0 and not refused and not gone \
                         and p not in cfg.output_only \
+                        and (p, T) not in s.expired \
                         and final_ok(cfg, s.certs, l, F):
                     add = [("applied", p, T, F)]
                     if cfg.escape:

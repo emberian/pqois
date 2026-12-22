@@ -468,20 +468,22 @@
     7. R records P1's hand-off
     8. the deadline passes
    (c) rule window: 64868 states; violated: A3
-   Two hand-offs; members of roster 3 follow them from epoch 1
-   rule next: 191 states; violated: TWO CHAINS
+   Several hand-offs; verifiers and members of later rosters start from true anchors
+   3 epochs, protect verifiers: 913 states; violated: TWO CHAINS
+   3 epochs, protect next: 550 states; violated: TWO CHAINS
     1. roster 1 hands off
     2. roster 2 hands off
-    3. V1 records the hand-off of roster 1
-    4. V1 records the hand-off of roster 2
-    5. V2 records the hand-off of roster 1
-    6. M2 records the hand-off of roster 1
-    7. retired roster 1 is corrupted
-    8. M3 records a false hand-off of epoch 1
-    9. M3 records a false hand-off of epoch 2
-    10. roster 3 certifies on the false history
-    11. V1 accepts it
-   rule later: 160 states; violated: none
+    3. retired roster 1 is corrupted
+    4. M3 starts at epoch 1
+    5. M3 records a false hand-off of epoch 1
+    6. M3 records a false hand-off of epoch 2
+    7. V1 starts at epoch 3
+   3 epochs, protect later: 456 states; violated: none
+   3 epochs, protect verifiers, closing digest in the signed bytes: 816 states; violated: none
+   4 epochs, protect verifiers: 22316 states; violated: TWO CHAINS
+   4 epochs, protect next: 9950 states; violated: TWO CHAINS
+   4 epochs, protect later: 5285 states; violated: none
+   4 epochs, protect verifiers, closing digest in the signed bytes: 17090 states; violated: none
 
 9. Signers convicted by two contradictory certificates
    n=4 f=1 c=0 k=3,3: a pair exists iff at least 2 are Byzantine, convicts at least 2, never an honest member: True
@@ -520,6 +522,16 @@
    jointly held object, fail applied only to a locked one, all safe: 59 states; violated: HALVES APART
    jointly held object, all safe: 96 states; violated: none
    jointly held object with the exit, all safe and live: 555 states; violated: A1, A3, HALVES APART
+   chain with last heights, k=2, m=1, 2: 320 assignments, 63856 states; mismatches 0
+   exit with last heights, all safe: 531 states; violated: none
+   exit, P2's object one version early, refusals dropped when the version changes, all safe: 947 states; violated: A1, FRAMED
+   the same, a refusal kept until the last height: 704 states; violated: none
+   a record that the owner of P2's object did not sign, fail does not check: 12 states; violated: STRANGER
+   the same, every guard checks: 8 states; violated: none
+   one holder, the owner reuses the version after the last height, fail at any height: 225 states; violated: CANCELLED
+   the same, no fail on a free object after the last height: 204 states; violated: none
+   two holders, the owner reuses the version after both last heights, fail at any height: 1465 states; violated: CANCELLED, HALVES APART
+   the same, fail after the last height only if the other holder acted: 1224 states; violated: none
    One object in two lanes; the unsafe sets for which both commit:
      arbiters R1, R2; held by I; second version 0: I, I+R1, I+R2, I+R1+R2
        8 assignments, 12352 states; with only I unsafe 400
@@ -560,5 +572,10 @@
    m=4 l=3, 2 arbiters safe, 3 views: 209 states until a split; agreement fails
    m=5 l=4, 3 arbiters safe, 3 views: 192430 states; agreement holds
    m=5 l=4, 2 arbiters safe, 3 views: 209 states until a split; agreement fails
+   Termination, m=3, l=2, A and B live, C neither live nor dead
+   enter a view on one statement: aimed schedule, no outcome in 20000 rounds
+   enter a view on statements of m-l+1, timer on l: aimed schedule, both accept in view 2
+     200 random schedules: 0 without an outcome, latest view 2
+     200 unsafe schedules: 0 without an outcome, latest view 2
 
 all as predicted: True

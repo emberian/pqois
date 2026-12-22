@@ -20,18 +20,24 @@ the anchor in the founding record (epoch 1).
 that it is shown to be under the closing digest of the old epoch. Without it a
 statement of epoch 1 has to be certified again by the roster of epoch 2.
 
-Part 2, `joiners`. One instance hands off twice. Verifiers and the honest
-members of rosters 2 and 3 follow the hand-offs from an anchor at epoch 1. A
-corrupted roster can hand off to a false history. The accepted statements of
-epoch 3 must lie on one chain.
+Part 2, `joiners`. One instance hands off several times. Two verifiers and one
+honest member of each later roster follow the hand-offs, each from a true
+anchor at any epoch and from any time on. A roster that is not corrupted
+certifies on the history that its honest member has recorded. A corrupted one
+certifies anything. The violation is a verifier that accepts, or follows, a
+history that is not the true one.
 
-  rule "next"    roster e stays honest while a verifier or an honest member
-                 of roster e + 1 has e as its newest epoch
-  rule "later"   the same for an honest member of any later roster
+  protect "verifiers"  roster e stays honest while a verifier has e as its
+                       newest epoch
+  protect "next"       the same for an honest member of roster e + 1 as well
+  protect "later"      the same for an honest member of any later roster
+  bind                 a finality message of epoch e carries the closing digest
+                       of epoch e - 1, and a follower counts only messages with
+                       the digest that it has recorded
 
-The rule is a hypothesis on whole runs. A run in which a follower that the
-rule protects reaches an epoch whose roster is already corrupted is outside it
-and is cut there.
+The protection is a hypothesis on whole runs. A run in which a protected
+follower reaches an epoch whose roster is already corrupted is outside it and
+is cut there.
 """
 from collections import deque
 
@@ -174,60 +180,72 @@ def explore(rule, closing=True, stop=None):
     return search(s0, lambda s: steps(rule, s, closing, stop), check)
 
 
-def joiners(rule):
-    """State: the epoch last handed off to; corrupted rosters; per follower
-    its newest epoch and whether its history is the true one; the chains on
-    which roster 3 has certified a statement; the chains accepted from it."""
-    who = ("V1", "V2", "M2", "M3")   # verifiers, honest members of 2 and of 3
-    s0 = (1, frozenset(), tuple((w, (1, True)) for w in who), frozenset(),
-          frozenset())
+def joiners(epochs, protect, bind):
+    """State: the current epoch; corrupted rosters; per follower None or its
+    newest epoch and whether the history it has recorded is the true one."""
+    who = ("V1", "V2") + tuple(f"M{e}" for e in range(2, epochs + 1))
+    role = {w: 0 if w[0] == "V" else int(w[1:]) for w in who}
 
-    def guard(e):
-        if rule == "later":
-            return ["V1", "V2"] + [f"M{j}" for j in range(e + 1, 4)]
-        return ["V1", "V2", f"M{e + 1}"]
+    def protected(w, e):
+        return not role[w] or protect == "later" and role[w] > e \
+            or protect == "next" and role[w] == e + 1
+
+    def certifies(cor, pos, e, history, carried):
+        """Is there a certificate of roster e on a history, true or not, that
+        carries the closing digest of the history `carried`?"""
+        if e in cor:
+            return True
+        if e == 1:
+            return history and carried
+        m = pos[f"M{e}"]
+        return m == (e, history) and carried == history
+
+    def acceptable(cor, pos, at, history):
+        """to a follower at (epoch, own history)"""
+        if not at[1] and not history:
+            return True                     # it follows a roster of a forger
+        return any(certifies(cor, pos, at[0], history, x)
+                   for x in ((at[1],) if bind else (True, False)))
 
     def succ(s):
-        now, cor, at, signed, taken = s
+        now, cor, at = s
         pos, out = dict(at), []
 
-        def at_with(w, x):
+        def put(w, x):
             return tuple(sorted({**pos, w: x}.items()))
-        if now < 3:
-            out.append((f"roster {now} hands off", (now + 1, cor, at, signed,
-                                                    taken), False))
+        if now < epochs:
+            out.append((f"roster {now} hands off", (now + 1, cor, at), False))
         for e in range(1, now):
-            if e not in cor and not any(pos[w][0] == e for w in guard(e)):
+            if e not in cor and not any(x and x[0] == e and protected(w, e)
+                                        for w, x in at):
                 out.append((f"retired roster {e} is corrupted",
-                            (now, cor | {e}, at, signed, taken), False))
-        for w in who:
-            e, true = pos[w]
-            barred = e + 1 in cor and w in guard(e + 1)
-            if e < 3 and (w != "M2" or e < 2) and not barred:
-                if true and now > e:
-                    out.append((f"{w} records the hand-off of roster {e}",
-                                (now, cor, at_with(w, (e + 1, True)), signed,
-                                 taken), False))
-                # A false roster hands off as it is told.
-                if not true or e in cor:
-                    out.append((f"{w} records a false hand-off of epoch {e}",
-                                (now, cor, at_with(w, (e + 1, False)), signed,
-                                 taken), False))
-        if pos["M3"][0] == 3:
-            x = pos["M3"][1]
-            if x not in signed:
-                out.append((f"roster 3 certifies on the "
-                            f"{'true' if x else 'false'} history",
-                            (now, cor, at, signed | {x}, taken), False))
-        for w in ("V1", "V2"):
-            for x in signed:
-                if pos[w][0] == 3 and (w, x) not in taken:
-                    out.append((f"{w} accepts it", (now, cor, at, signed,
-                                taken | {(w, x)}), False))
+                            (now, cor | {e}, at), False))
+        for w, x in at:
+            last = role[w] or epochs
+            if x is None:
+                for e in range(1, min(now, last) + 1):
+                    if not (e in cor and protected(w, e)):
+                        out.append((f"{w} starts at epoch {e}",
+                                    (now, cor, put(w, (e, True))), False))
+                continue
+            e = x[0]
+            if e == last or e + 1 in cor and protected(w, e + 1):
+                continue
+            for history in (True, False):
+                if history and not (x[1] and now > e):
+                    continue
+                if history or acceptable(cor, pos, x, False):
+                    out.append((f"{w} records a {'true' if history else 'false'}"
+                                f" hand-off of epoch {e}",
+                                (now, cor, put(w, (e + 1, history))), False))
         return out
 
     def check(s, quiet):
         pos = dict(s[2])
-        if any(pos[w][1] != x for w, x in s[4]):
-            yield "TWO CHAINS"
-    return search(s0, succ, check)
+        for w in ("V1", "V2"):
+            if pos[w] and (not pos[w][1]
+                           or acceptable(s[1], pos, pos[w], False)):
+                yield "TWO CHAINS"
+                return
+    return search((1, frozenset(), tuple((w, None) for w in sorted(who))),
+                  succ, check)
