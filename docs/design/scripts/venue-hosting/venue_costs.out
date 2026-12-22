@@ -1,10 +1,16 @@
-1. Public bytes per batch by order format (orders only)
+1. Public bytes per batch by order format (requests, one block receipt, cells)
   format                                                 B=100          B=1000
-  F1 public shares                                   27.869 MB      278.686 MB
-  F2 shared-matrix                                   18.849 MB      188.486 MB
-  F3 private delivery                                 0.405 MB        4.046 MB
-  F4 mask tickets                                     0.079 MB        0.786 MB
-  validator posts, all n (if published)               0.270 MB        2.610 MB
+  F1 public shares                                   28.063 MB      279.107 MB
+  F2 shared-matrix                                   19.043 MB      188.907 MB
+  F3 private delivery                                 0.599 MB        4.467 MB
+  F4 mask tickets                                     0.272 MB        1.201 MB
+    of it receipts, one block of requests             179.9 kB        278.9 kB
+    the same, requests spread over 10 blocks         1699.8 kB       1798.8 kB
+    one receipt per order (before)                   16.898 MB      168.981 MB
+    one 2.2 kB QUASI attestation per block instead         13.2 kB        112.2 kB
+  F4, bytes per order, all in                           2721 B          1201 B
+  F1 with one receipt per order (before)             44.778 MB      447.777 MB
+  validator posts, all n (if published)               0.105 MB        0.983 MB
   result: price + padded fills + Q attestation          2.4 kB          4.2 kB
 
 2. Price of one MB of public data, USD
@@ -19,17 +25,21 @@
   Sui object storage: $4.27 per MB (99.99% rebated on deletion)
   Sui pure-argument data: $0.0132 per MB (128 kB tx, computation only)
 
-3. Per-batch cost, USD, by host and format (orders + result; settlement separate)
+3. Per-batch cost, USD, by host and format (requests, one receipt, orders, result; settlement separate)
   -- F4 mask tickets
-     B=100   ETH calldata $0.7405 / $0.9798 (5.9 Mgas, 0.10 blocks) | ETH blobs $0.3568 (1 blobs, 0.0 blocks at 21 max) | ETH root + Celestia $0.3515 | Celestia only $0.0007 | Solana $0.0073 (25 tx) | Sui args $0.0034 (2 tx)
-     B=1000  ETH calldata $4.33 / $6.72 (34.2 Mgas, 0.57 blocks) | ETH blobs $0.3767 (7 blobs, 0.3 blocks at 21 max) | ETH root + Celestia $0.3722 | Celestia only $0.0068 | Solana $0.0613 (211 tx) | Sui args $0.0135 (8 tx)
+     B=100   ETH calldata $1.72 / $2.55 (13.6 Mgas, 0.23 blocks) | ETH blobs $0.3586 (3 blobs, 0.1 blocks at 21 max) | ETH root + Celestia $0.3532 | Celestia only $0.0023 | Solana $0.0221 (76 tx) | Sui args $0.0067 (4 tx)
+     B=1000  ETH calldata $6.43 / $10.08 (50.8 Mgas, 0.85 blocks) | ETH blobs $0.3793 (10 blobs, 0.5 blocks at 21 max) | ETH root + Celestia $0.3758 | Celestia only $0.0103 | Solana $0.0932 (321 tx) | Sui args $0.0185 (11 tx)
   -- F3 private delivery
-     B=100   ETH calldata $2.39 / $3.62 (18.9 Mgas, 0.31 blocks) | ETH blobs $0.3595 (4 blobs, 0.2 blocks at 21 max) | ETH root + Celestia $0.3543 | Celestia only $0.0035 | Solana $0.0322 (111 tx) | Sui args $0.0084 (5 tx)
-     B=1000  ETH calldata $20.83 / $33.12 (164.6 Mgas, 2.74 blocks) | ETH blobs $0.3988 (32 blobs, 1.5 blocks at 21 max) | ETH root + Celestia $0.4002 | Celestia only $0.0348 | Solana $0.3104 (1069 tx) | Sui args $0.0556 (33 tx)
+     B=100   ETH calldata $3.37 / $5.19 (26.7 Mgas, 0.44 blocks) | ETH blobs $0.3603 (5 blobs, 0.2 blocks at 21 max) | ETH root + Celestia $0.3560 | Celestia only $0.0051 | Solana $0.0470 (162 tx) | Sui args $0.0101 (6 tx)
+     B=1000  ETH calldata $22.96 / $36.53 (181.5 Mgas, 3.02 blocks) | ETH blobs $0.4023 (36 blobs, 1.7 blocks at 21 max) | ETH root + Celestia $0.4038 | Celestia only $0.0384 | Solana $0.3427 (1180 tx) | Sui args $0.0607 (36 tx)
   -- F1 public shares
-     B=100   ETH calldata $141.40 / $226.04 (1117.5 Mgas, 18.62 blocks) | ETH blobs $0.5503 (220 blobs, 10.5 blocks at 21 max) | ETH root + Celestia $0.5905 | Celestia only $0.2396 | Solana $2.13 (7338 tx) | Sui args $0.3690 (219 tx)
-     B=1000  ETH calldata $1,411 / $2,257 (11150.2 Mgas, 185.84 blocks) | ETH blobs $2.31 (2195 blobs, 104.5 blocks at 21 max) | ETH root + Celestia $2.76 | Celestia only $2.40 | Solana $21.30 (73343 tx) | Sui args $3.67 (2179 tx)
+     B=100   ETH calldata $142.38 / $227.61 (1125.2 Mgas, 18.75 blocks) | ETH blobs $0.5521 (222 blobs, 10.6 blocks at 21 max) | ETH root + Celestia $0.5921 | Celestia only $0.2413 | Solana $2.15 (7389 tx) | Sui args $0.3724 (221 tx)
+     B=1000  ETH calldata $1,413 / $2,261 (11167.1 Mgas, 186.12 blocks) | ETH blobs $2.31 (2199 blobs, 104.7 blocks at 21 max) | ETH root + Celestia $2.77 | Celestia only $2.40 | Solana $21.33 (73454 tx) | Sui args $3.68 (2182 tx)
   -- own CometBFT chain or pqois-lite, n=100, one batch per 30 s: $0.3472-$1.16 per batch of validator operation, any format, bytes not priced
+  F4 with the requests spread over 10 blocks, B=1000: ETH blobs 22 blobs, Solana 720 tx
+  F4 on Solana, one transaction per request and per order, B=100: $0.0732 (252 tx)
+  F4 on Solana, one transaction per request and per order, B=1000: $0.6035 (2078 tx)
+  checking a block receipt on Ethereum as a QUASI attestation: 2.7 Mgas = $0.3417 per block of requests
 
 4. Settlement, per order, Ethereum L1 at the measured gas price
   deposit into escrow (one new slot): 108,000 gas = $0.0137
@@ -37,7 +47,9 @@
   Solana claim: $0.0003 per transaction (base fee)
 
 5. Release latency, rounds -> seconds [INFERRED]
-  off-chain committee, 0.2-0.5 s per broadcast round, bisection (27 rounds): 5-14 s
+  off-chain committee, 0.2-0.5 s per broadcast round, bisection (29 rounds): 6-14 s
+  off-chain committee, 0.2-0.5 s per broadcast round, 4-way (17 rounds): 3-8 s
   off-chain committee, 0.2-0.5 s per broadcast round, 16-way (9 rounds): 2-4 s
-  CometBFT heights, 1-3 s per height, bisection (27 rounds): 27-81 s
+  CometBFT heights, 1-3 s per height, bisection (29 rounds): 29-87 s
+  CometBFT heights, 1-3 s per height, 4-way (17 rounds): 17-51 s
   CometBFT heights, 1-3 s per height, 16-way (9 rounds): 9-27 s

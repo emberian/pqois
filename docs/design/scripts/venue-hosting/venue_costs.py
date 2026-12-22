@@ -3,7 +3,8 @@
 A model with named constants, not a measurement. Every constant carries its
 source tag; see docs/design/venue-hosting.md for the reading.
 n = 100 validators, f = 33, 256 price levels, field 2^13-1, owner-clamp
-tie rule, bisection search (function-release REPORT section 0 and numbers.out).
+tie rule. F4 and the receipts are measured (function-release-rs REPORT, mask
+tickets, 22 December 2026); F1 to F3 are kept for comparison.
 """
 
 N = 100
@@ -19,11 +20,24 @@ FORMATS = {
     # shares delivered point to point; 32 B per member public + ~160 B header
     # [INFERRED transfer of ef-mempool-a private variant, not designed for frel]
     "F3 private delivery": 32 * N + 160 + CELL,
-    # mask tickets: L - rho and masked bits, ~100 B [INFERRED frel REPORT section 7, not built]
-    "F4 mask tickets": 100 + CELL,
+    # mask tickets, built: 94 B unit order (92 B header, 2 B payload; a block order is 95 B)
+    # [RAN function-release-rs driver]
+    "F4 mask tickets": 94 + CELL,
 }
+# --- reservations: what every format needs before its order -----------------
+REQUEST = 142           # reservation 78, funding reference 32, contact 32 [RAN driver]
+SIG, ACK = 3_309, 3_311  # ML-DSA-65; with its signer index
+QUORUM = N // 2 + 1
+GRANT = 110             # a reservation and its funding reference inside a receipt
+RECEIPT_OLD = 78 + 32 + 8 + 2 + QUORUM * ACK  # one receipt per order, until 22 December
+def receipts(b, blocks):
+    """One receipt per block that holds reservations [RAN 278,875 B at b=1000, blocks=1]."""
+    return blocks * (14 + QUORUM * ACK) + b * GRANT
+RESERVATION_BLOCKS = (1, 10)
 # validator posts per validator per batch, owner clamps, bisection [RAN numbers.out section 3]
-POSTS_PER_VALIDATOR = {100: 2_700, 1000: 26_100}
+# mask tickets, 2-bit digits: 9,828 B at 1,000 orders, 29 rounds [RAN driver]; at 100
+# orders 6 posts an order and 48 others at 13 bits [INFERRED from the same count]
+POSTS_PER_VALIDATOR = {100: 1_053, 1000: 9_828}
 FILL_BYTES = 2          # one padded 13-bit fill per order, rounded up [INFERRED]
 ATTEST_Q = 2_200        # QUASI 67-of-100 attestation [RAN integration_costs.out via integration.md 3.2]
 
@@ -51,8 +65,9 @@ def usd_eth_gas(gas, gwei=GWEI):
     return gas * gwei * 1e-9 * ETH
 
 
-def per_batch(fmt, b):
-    return FORMATS[fmt] * b
+def per_batch(fmt, b, blocks=1):
+    """Everything the host carries before the result: requests, receipts, cells."""
+    return (FORMATS[fmt] + REQUEST) * b + receipts(b, blocks)
 
 
 def row(label, vals):
@@ -67,10 +82,16 @@ def money(x):
     return f"${x:.4f}"
 
 
-print("1. Public bytes per batch by order format (orders only)")
+print("1. Public bytes per batch by order format (requests, one block receipt, cells)")
 row("format", [f"B={b}" for b in BATCHES])
 for fmt in FORMATS:
     row(fmt, [f"{per_batch(fmt, b)/1e6:.3f} MB" for b in BATCHES])
+row("  of it receipts, one block of requests", [f"{receipts(b, 1)/1e3:.1f} kB" for b in BATCHES])
+row("  the same, requests spread over 10 blocks", [f"{receipts(b, 10)/1e3:.1f} kB" for b in BATCHES])
+row("  one receipt per order (before)", [f"{RECEIPT_OLD*b/1e6:.3f} MB" for b in BATCHES])
+row("  one 2.2 kB QUASI attestation per block instead", [f"{(ATTEST_Q + GRANT*b)/1e3:.1f} kB" for b in BATCHES])
+row("F4, bytes per order, all in", [f"{per_batch('F4 mask tickets', b)/b:.0f} B" for b in BATCHES])
+row("F1 with one receipt per order (before)", [f"{((FORMATS['F1 public shares']+REQUEST-32+RECEIPT_OLD)*b)/1e6:.3f} MB" for b in BATCHES])
 row("validator posts, all n (if published)", [f"{N*POSTS_PER_VALIDATOR[b]/1e6:.3f} MB" for b in BATCHES])
 row("result: price + padded fills + Q attestation", [f"{(2+FILL_BYTES*b+ATTEST_Q)/1e3:.1f} kB" for b in BATCHES])
 
@@ -87,7 +108,7 @@ print(f"  Solana account state: {money(1e6*SOL_RENT_PER_BYTE*SOL)} per MB locked
 print(f"  Sui object storage: {money(1e6*SUI_STORAGE_PER_BYTE*SUI)} per MB (99.99% rebated on deletion)")
 print(f"  Sui pure-argument data: {money(1e6/SUI_TX_MAX*SUI_TX*SUI)} per MB (128 kB tx, computation only)")
 
-print("\n3. Per-batch cost, USD, by host and format (orders + result; settlement separate)")
+print("\n3. Per-batch cost, USD, by host and format (requests, one receipt, orders, result; settlement separate)")
 def eth_calldata(fmt, b, floor):
     gas = per_batch(fmt, b) * floor + Q_GAS + FILL_BYTES * b * floor
     return usd_eth_gas(gas), gas
@@ -127,6 +148,14 @@ lo, hi = appchain()
 print(f"  -- own CometBFT chain or pqois-lite, n={N}, one batch per {BATCH_INTERVAL_S} s:"
       f" {money(lo)}-{money(hi)} per batch of validator operation, any format, bytes not priced")
 
+print("  F4 with the requests spread over 10 blocks, B=1000:"
+      f" ETH blobs {-(-per_batch('F4 mask tickets', 1000, 10) // BLOB_USABLE)} blobs,"
+      f" Solana {-(-per_batch('F4 mask tickets', 1000, 10) // SOL_TX_PAYLOAD['4 KB (now)']) + Q_CU_TXS + 1} tx")
+for b in BATCHES:
+    txs = 2 * b + -(-receipts(b, 1) // SOL_TX_PAYLOAD["4 KB (now)"]) + Q_CU_TXS + 1
+    print(f"  F4 on Solana, one transaction per request and per order, B={b}: {money(txs*SOL_TX_FEE*SOL)} ({txs} tx)")
+print(f"  checking a block receipt on Ethereum as a QUASI attestation: {Q_GAS/1e6:.1f} Mgas = {money(usd_eth_gas(Q_GAS))} per block of requests")
+
 print("\n4. Settlement, per order, Ethereum L1 at the measured gas price")
 for what, gas in (("deposit into escrow (one new slot)", 108_000), ("claim with Merkle path to fill root", 90_000)):
     print(f"  {what}: {gas:,} gas = {money(usd_eth_gas(gas))}")
@@ -135,5 +164,5 @@ print(f"  Solana claim: {money(SOL_TX_FEE*SOL)} per transaction (base fee)")
 print("\n5. Release latency, rounds -> seconds [INFERRED]")
 for name, per_round in (("off-chain committee, 0.2-0.5 s per broadcast round", (0.2, 0.5)),
                         ("CometBFT heights, 1-3 s per height", (1.0, 3.0))):
-    for rounds, label in ((27, "bisection"), (9, "16-way")):
+    for rounds, label in ((29, "bisection"), (17, "4-way"), (9, "16-way")):
         print(f"  {name}, {label} ({rounds} rounds): {rounds*per_round[0]:.0f}-{rounds*per_round[1]:.0f} s")
