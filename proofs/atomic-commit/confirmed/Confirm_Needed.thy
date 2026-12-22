@@ -118,13 +118,14 @@ end
 
 section \<open>The class of protocols\<close>
 
-text \<open>An instance can be asked to hand over to its next validator set, also before it has locked, and then certifies a handover and has not locked.\<close>
+text \<open>An instance can be asked to hand over to its next validator set at any time, also before it has locked. It then certifies a handover. This does not lock.\<close>
 
 locale commit_protocol_with_handover = commit_protocol Ps As emit within applied engaged
   for Ps As :: "'i set" and emit :: "'i \<Rightarrow> ('i, 'c, 'r) input list \<Rightarrow> 'c list" and within :: "'i \<times> 'c \<Rightarrow> ('i \<times> 'c) set"
     and applied :: "'i \<Rightarrow> ('i, 'c, 'r) input list \<Rightarrow> outcome \<Rightarrow> bool" and engaged :: "'i \<Rightarrow> ('i, 'c, 'r) input list \<Rightarrow> bool" +
   fixes handover :: "'c \<Rightarrow> bool" and hand :: 'r
-  assumes hands_over: "\<not> engaged A xs \<Longrightarrow> (\<exists>H \<in> set (emit A (xs @ [Request hand])). handover H) \<and> \<not> engaged A (xs @ [Request hand])"
+  assumes hands_over: "\<exists>H \<in> set (emit A (xs @ [Request hand])). handover H"
+    and handing_is_no_vote: "\<not> engaged A xs \<Longrightarrow> \<not> engaged A (xs @ [Request hand])"
 begin
 
 text \<open>Termination: all arbiters are safe and live, and a corrupted validator set of one participant \<open>A\<close> certifies what it likes. Every other participant that is live and has locked applies an outcome.\<close>
@@ -133,11 +134,14 @@ definition TERMINATES :: bool where
   "TERMINATES \<longleftrightarrow> (\<forall>A \<in> Ps. \<forall>e L \<beta> g. (\<forall>n. grun (bad A) (pre e n)) \<longrightarrow> L \<subseteq> Ps \<union> As \<longrightarrow> As \<subseteq> L \<longrightarrow> live L \<beta> g e
      \<longrightarrow> (\<forall>p \<in> L \<inter> Ps - {A}. \<forall>n. engaged p (hist p (pre e n)) \<longrightarrow> (\<exists>n' oc. applied p (hist p (pre e n')) oc)))"
 
-text \<open>Agreement in the same executions, for the participants in \<open>X A\<close>. All arbiters are safe. \<open>others\<close>: \<open>A\<close> is unsafe, and the other participants agree. \<open>everybody\<close>: also \<open>A\<close>, whose steps are
-  correct, agrees with them although a retired validator set of it is corrupted. This is agreement among correct participants, as the paper has it.\<close>
+text \<open>Agreement for the participants in \<open>X A\<close>. All instances are correct, but once \<open>A\<close> has handed over, its retired validator set can be corrupted at any time. \<open>others\<close>: the participants other than \<open>A\<close>
+  agree. \<open>everybody\<close>: \<open>A\<close> agrees with them too. This is agreement among correct participants, as the paper has it.\<close>
+
+abbreviation retired :: "'i \<Rightarrow> ('i, 'c, 'r) event list \<Rightarrow> 'i \<Rightarrow> bool" where
+  "retired A \<equiv> \<lambda>E j. j = A \<and> (\<exists>H \<in> certified A E. handover H)"
 
 definition AGREE :: "('i \<Rightarrow> 'i set) \<Rightarrow> bool" where
-  "AGREE X \<longleftrightarrow> (\<forall>A \<in> Ps. \<forall>E. grun (bad A) E \<longrightarrow> (\<forall>p \<in> X A. \<forall>q \<in> X A. \<not> (applied p (hist p E) Com \<and> applied q (hist q E) Fail)))"
+  "AGREE X \<longleftrightarrow> (\<forall>A \<in> Ps. \<forall>E. grun (retired A) E \<longrightarrow> (\<forall>p \<in> X A. \<forall>q \<in> X A. \<not> (applied p (hist p E) Com \<and> applied q (hist q E) Fail)))"
 
 abbreviation others :: "'i \<Rightarrow> 'i set" where "others A \<equiv> Ps - {A}"
 abbreviation everybody :: "'i \<Rightarrow> 'i set" where "everybody A \<equiv> Ps"
@@ -223,6 +227,20 @@ proof (induction Q rule: rev_induct)
   qed (use ih e in simp)
 qed simp
 
+lemma after_handover:
+  assumes "\<exists>H \<in> certified A P. handover H" "grun (retired A) P"
+  shows "grun (bad A) (P @ Q) \<Longrightarrow> grun (retired A) (P @ Q)"
+proof (induction Q rule: rev_induct)
+  case (snoc e Q)
+  obtain i x where e: "e = (i, x)" by (cases e)
+  have "grun (bad A) ((P @ Q) @ [(i, x)])" using snoc.prems e by simp
+  note d = grun_snocD[OF this]
+  have h: "\<exists>H \<in> certified A (P @ Q). handover H" using assms(1) certified_mono[of A P Q] by blast
+  have "grun (retired A) ((P @ Q) @ [(i, x)])"
+    by (rule grun_snoc) (use d snoc.IH h in \<open>auto simp: gen_def simp del: hist_simps\<close>)
+  then show ?case using e by simp
+qed (use assms(2) in simp)
+
 theorem unaware_no_commit:
   assumes T: TERMINATES and V: VALID and G: "AGREE X"
     and AB: "A \<in> Ps" "B \<in> Ps" "A \<noteq> B" and D: "D \<in> X A" "B \<in> X A" "X A \<subseteq> Ps" "D \<noteq> B"
@@ -233,23 +251,25 @@ proof
   obtain E1 E2 where E: "E = E1 @ E2" and n: "\<not> engaged A (hist A E1)"
     and k: "\<And>j c c'. \<lbrakk>(B, Shown j c) \<in> set E2; (A, c') \<in> within (j, c)\<rbrakk> \<Longrightarrow> c' \<in> certified A E1" using u unfolding unaware_def by blast
   obtain H where H: "H \<in> set (emit A (hist A E1 @ [Request hand]))" "handover H" "\<not> engaged A (hist A E1 @ [Request hand])"
-    using hands_over[OF n] by blast
+    using hands_over[of A "hist A E1"] handing_is_no_vote[OF n] by blast
   let ?h = "(A, Request hand)"
   have r1: "run {} (E1 @ [?h])" using run_prefix r AB(1) unfolding E by (intro run_snoc) auto
   have Hc: "H \<in> certified A (E1 @ [?h])" using H(1) by (simp add: said_snoc)
   have Hg: "genuine {} (E1 @ [?h]) A H" using run_certified[OF r1 Hc] .
-  \<comment> \<open>\<open>B\<close> is given the handover after \<open>E\<close>, and runs on with the arbiters.\<close>
-  let ?F = "E @ [(B, Shown A H)]"
+  \<comment> \<open>\<open>A\<close> hands over after \<open>E\<close>. Its retired validator set is corrupted and gives \<open>B\<close> the other handover, and \<open>B\<close> runs on with the arbiters.\<close>
+  let ?E = "E @ [?h]"
+  let ?F = "?E @ [(B, Shown A H)]"
+  have rE: "run {} ?E" using r AB(1) by (intro run_snoc) auto
   have F: "grun (bad A) ?F"
-  proof (rule grun_snoc[OF run_grun[OF r]])
+  proof (rule grun_snoc[OF run_grun[OF rE]])
     show "B \<in> Ps \<union> As" using AB(2) by blast
     fix j c assume "Shown A H = Shown j c"
     then have j: "j = A" "c = H" by simp_all
-    show "gen (\<lambda>j. j = A) E j c" unfolding gen_def
+    show "gen (\<lambda>j. j = A) ?E j c" unfolding gen_def
     proof (intro ballI, clarify)
-      fix j' c' assume w: "(j', c') \<in> within (j, c)" "c' \<notin> certified j' E"
+      fix j' c' assume w: "(j', c') \<in> within (j, c)" "c' \<notin> certified j' ?E"
       have "c' \<in> certified j' (E1 @ [?h])" using Hg w(1) unfolding j genuine_def by blast
-      then show "j' = A" using w(2) said_mono[of emit j' "hist j' E1" "hist j' E2"] unfolding E by (auto split: if_splits)
+      then show "j' = A" using w(2) certified_mono[of j' E1 "E2 @ [?h]"] unfolding E by (cases "j' = A") auto
     qed
   qed
   have DP: "D \<in> Ps - {B}" using D by blast
@@ -261,9 +281,11 @@ proof
   from terminates_alone[OF T AB(1) F S _ AB(2) _ this] AB(3) obtain q oc where q: "applied B (hist B (alone ?S ?F q)) oc" by auto
   obtain Y where Y: "alone ?S ?F q = ?F @ Y" using alone_extends by blast
   have W: "grun (bad A) (?F @ Y)" using grun_alone[OF F S(1), of q] unfolding Y .
-  have "applied D (hist D (?F @ Y)) Com" using applied_stays[OF c, of "hist D ((B, Shown A H) # Y)"] by simp
-  then have oc: "applied B (hist B (?F @ Y)) Com"
-    using G[unfolded AGREE_def, rule_format, OF AB(1) W D(1,2)] q unfolding Y by (cases oc) auto
+  have "applied D (hist D (?F @ Y)) Com" using applied_stays[OF c, of "hist D (?h # (B, Shown A H) # Y)"] by (simp split: if_splits)
+  have hd: "\<exists>H \<in> certified A ?E. handover H" using hands_over[of A "hist A E"] by (auto simp: said_snoc)
+  have W': "grun (retired A) (?F @ Y)" using after_handover[OF hd run_grun[OF rE], of "(B, Shown A H) # Y"] W by simp
+  have oc: "applied B (hist B (?F @ Y)) Com"
+    using G[unfolded AGREE_def, rule_format, OF AB(1) W' D(1,2)] \<open>applied D (hist D (?F @ Y)) Com\<close> q unfolding Y by (cases oc) auto
   \<comment> \<open>The same inputs reach \<open>B\<close> when \<open>A\<close> is correct, has handed over, and never locks.\<close>
   let ?B = "filter (\<lambda>e. fst e = B)"
   let ?P = "E1 @ [?h]"
@@ -305,7 +327,7 @@ corollary step_needed:
   shows "\<not> applied D (hist D (E @ E')) Com"
   using unaware_no_commit[OF assms] hist_filter[of "\<lambda>i. i \<noteq> B" D E'] assms(10) by simp
 
-text \<open>Three participants or more: it is enough that agreement holds among the participants other than the unsafe one.\<close>
+text \<open>Three participants or more: it is enough that agreement holds among the participants other than \<open>A\<close>.\<close>
 
 corollary step_needed_three:
   assumes "TERMINATES" "VALID" "AGREE others" "A \<in> Ps" "B \<in> Ps" "D \<in> Ps" "A \<noteq> B" "D \<noteq> A" "D \<noteq> B" "run {} E" "unaware A B E"
