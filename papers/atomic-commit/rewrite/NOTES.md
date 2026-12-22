@@ -54,8 +54,11 @@ When the rewrite was made, two pieces of work were present in the tree and not c
 
 This section supersedes section 1 and item 3 of section 2. The sections above use the old vocabulary; `TERMS.md` maps it to the paper's.
 
-- **Folded in:** the round-5 repairs (`../CHANGES-ROUND-5.md`), the mechanization as of commit d4b5bd8 (`../MECHANIZED.md`), and the prior-art corrections (`../PRIOR-ART.md`). `refs-extra.bib` is merged into `../refs.bib`.
+- **Folded in:** the round-5 repairs (`../CHANGES-ROUND-5.md`), the mechanization as of commit 14d9675 (`../MECHANIZED.md`), and the prior-art corrections (`../PRIOR-ART.md`). `refs-extra.bib` is merged into `../refs.bib`.
 - **Defect 5 of `../MECHANIZED.md` (commit d4b5bd8) is repaired in B.2.** Part (d) of the theorem on cooperative termination now assumes a canonical checkpoint and (S2) for every arbiter, and the text after it gives the countermodel. The old draft still has the false statement.
+- **Defect 6 (commit 14d9675) is repaired.** The termination of a commit now assumes a canonical checkpoint and (S2) for every other participant: abstract, problem statement, Section 5 with Table 3, Section 6.5, Result 7, Limitations, Theorem A.14 with the countermodel after it, A.21(b), and the third cost in B.2. The old draft still has the false statement.
+  C in A.14 now includes the time to record missing handovers. The old bound did not say so.
+- The three smaller points at the end of the defects in `../MECHANIZED.md` were already in the text: only the boundary digests between the two statements (A.4), the pairs of a participant (A.4), and only a correct participant in the first sentence of A.9.
 - **Double spending is now Section 8 and Result 9.** Theorem A.24 is the old B.1; the countermeasures stay in B.1. The count is attributed to Zeno and ZLB. `theorem_13b_lanes` joins it to validity.
 - **Attainment for commit by the overlay ledger of Tas, Tse and Wang** (related work) is an inference recorded in `../PRIOR-ART.md`, not a statement of their paper.
 - **Figures** with the new terms are in `figures/`; those in `../figures/` belong to the old draft.

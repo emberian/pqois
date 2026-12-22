@@ -8,20 +8,21 @@ that schedules are sampled. Runs supplement the proofs and do not replace them.
 \begin{table*}[p]
 \caption{Status of every statement. M: machine-checked in Isabelle/HOL. P: proved on paper.}\label{tab:all}
 \centering\footnotesize
+\renewcommand{\isa}[1]{{\footnotesize\path{#1}}}
 \begin{tabularx}{\textwidth}{@{}l>{\RR}p{0.19\textwidth}>{\RR}p{0.13\textwidth}>{\RR}X>{\RR}p{0.12\textwidth}@{}}
 \toprule
  & Statement & Status & Theorems & Runs \\
 \midrule
 \ref{lem:one} & one chain & M & \isa{lemma_1_one_chain} & \\
 \ref{lem:convict} & incompatible statements & M & \isa{lemma_2_contradiction_convicts}, \isa{guilty_is_corrupt} & G1--G4, signers \\
-\ref{lem:closings} & conflicting digests and handovers & M & \isa{lemma_20_forks_and_closings_convict}, \isa{lemma_20_two_closings_convict} & G5, G6 \\
+\ref{lem:closings} & conflicting digests and handovers & M & \isa{lemma_20_forks_and_closings_convict}, \isa{lemma_20_two_closings_convict}, \isa{proper_extension_needed} & G5, G6 \\
 \ref{lem:thresholds} & thresholds & M & \isa{agreement_threshold}, \isa{conviction_threshold}, \isa{proper_rule_meets_both}, \isa{sound_numbers_needed},
   \isa{stated_size_must_be_counted} & G8, G9 \\
 \ref{lem:pairs} & incompatible pairs & M, dictionaries as functions & \isa{decided_contradictory}, \isa{endorsed_contradictory}, \isa{applied_contradictory}, \isa{out_in_contradictory},
   \isa{locked_contradictory}, \isa{hand_offs_contradictory} & K1, K2, K4, K5 \\
 \midrule
 \ref{prop:fence} & one chain across validator-set changes & M & \isa{proposition_22a}, \isa{proposition_22_fence}, \isa{own_and_accepted}, \isa{proposition_22b_accepted}, \isa{proposition_22b_own}, \isa{sufficient_condition},
-  \isa{fence_general} & H3, H4, H8, H9, H12, H16, H17 \\
+  \isa{fence_general}, \isa{all_can_be_shown} & H3, H4, H8, H9, H12, H16, H17 \\
 \ref{prop:needed} & necessity of (S1), (S2) & (a), (b) for one instance M; in a transaction P & \isa{S1_needed}, \isa{S2_needed} & H1, H2, H19, H20 \\
 \ref{prop:shortcuts} & insufficient verification rules & the acceptance of incompatible statements M; in a transaction P & \isa{proposition_23a}, \isa{proposition_23b_grows}, \isa{proposition_23b_shrinks}, \isa{numbers_in_the_entry_needed} & H10, H11, H13, H14, H18 \\
 \midrule
@@ -30,7 +31,7 @@ that schedules are sampled. Runs supplement the proofs and do not replace them.
 \ref{prop:allunsafe} & all arbiters unsafe & P & & B \\
 \ref{thm:valid} & validity & M & \isa{theorem_6_validity} & B, V1 \\
 \ref{thm:contain} & containment of losses & M & \isa{theorem_10_i}, \isa{theorem_10_ii_one_object}, \isa{theorem_10_ii_given_up}, \isa{theorem_10_ii_signed}, \isa{theorem_10_iii} & (iii): B, X \\
-\ref{thm:term} & termination & P & & B, without times \\
+\ref{thm:term} & termination & P; the last step and the necessity of the condition for a commit M & \isa{theorem_7_apply_enabled}, \isa{committed_and_locked}, \isa{others_safe}, \isa{never_applies} & B, without times \\
 \ref{prop:dead} & blocking by a crashed arbiter & P & & B \\
 \ref{thm:nontriv} & non-triviality & P & & N \\
 \midrule
@@ -39,7 +40,7 @@ that schedules are sampled. Runs supplement the proofs and do not replace them.
 \ref{prop:timeout} & locks with timeouts & P & & L1 \\
 \ref{prop:indep} & independent arbiters & P & & I1--I3 \\
 \ref{prop:prune} & deletion of outcome records & P & & P1, P2 \\
-\ref{prop:old} & old descriptors & (a) P; (b) first claim M, second P & \isa{proposition_8b_stale} & Q1--Q3 \\
+\ref{prop:old} & old descriptors & (a) P; (b) first claim M, second P & \isa{proposition_8b_stale}, \isa{fail_on_free}, \isa{no_effect} & Q1--Q3, F1--F3 \\
 \midrule
 \ref{thm:lower} & lower bound on liveness & M & \isa{theorem_11_tradeoff} & T1 \\
 \ref{thm:tight} & tightness & M & \isa{theorem_12_every_point}, \isa{theorem_12_agreement}, \isa{theorem_12_validity}, \isa{theorem_12_nontriviality}, \isa{theorem_12_termination}, \isa{theorem_12_termination_unsafe}, \isa{view_succeeds} & T2--T8 \\
@@ -47,8 +48,10 @@ that schedules are sampled. Runs supplement the proofs and do not replace them.
 \ref{thm:double} & double spending & (a), (c) P; (b) M & \isa{theorem_13b_lanes}, \isa{theorem_13b} & D1, signers \\
 \ref{prop:index} & shared first arbiter & P & & D7, D8 \\
 \ref{thm:joint} & joint custody & P & & D4--D6, D9, J0--J5 \\
-\ref{thm:exit} & cooperative termination & (a) to (c) M; (d) M up to delivery and ordering of requests & \isa{theorem_25a}, \isa{theorem_25b}, \isa{theorem_25b_safe}, \isa{theorem_25b_convicts}, \isa{theorem_6_validity}, \isa{theorem_25d_exit_enabled}, \isa{never_leaves} & E0--E10, X \\
+\ref{thm:exit} & cooperative termination & (a) to (c) M; (d) M up to delivery and ordering of requests & \isa{theorem_25a}, \isa{theorem_25b}, \isa{theorem_25b_safe}, \isa{theorem_25b_convicts}, \isa{theorem_6_validity}, \isa{freeze_enabled}, \isa{theorem_25d_exit_enabled}, \isa{never_leaves}, \isa{refusal_invariant}, \isa{refusal_kept_while_needed}, \isa{refusal_dropped_early} & E0--E10, X \\
 \ref{prop:seal} & encrypted payloads & P & & S1--S6 \\
+\midrule
+\S\ref{sec:across} & dictionaries with positions determined by the key; missing Merkle paths; sorted lists; block tree & M, not joined to the protocol & \isa{one_leaf}, \isa{dictionary_is_a_function}, \isa{updates_look}, \isa{written_entry_stays}, \isa{unopenable_stays}, \isa{sorted_list_fails}, \isa{sorted_list_honest}, \isa{blocks_shown}, \isa{position_must_be_checked}, \isa{planted_block} & K1, K2, K5 \\
 \bottomrule
 \end{tabularx}
 \end{table*}
@@ -136,6 +139,8 @@ statement accepted on a Merkle path is in a canonical boundary digest.
 (S2) holds if the validator set of each canonical consensus state, from $F$'s checkpoint on, stays safe until every correct instance of the transaction has recorded the next one. The proof needs less than (S2). It is sufficient that any two certificates which correct instances of the transaction used under one consensus state of a verified sequence share a signer who was honest at the
 later of the two uses. Then no two incompatible statements are accepted, even if the checkpoint in $F$ is not canonical, as long as it is the same for all verifiers. A canonical checkpoint is what places the accepted statements on the chain on which $X$ itself acts.
 
+Part (c) has a consequence that the proofs of Theorems~\ref{thm:term} and~\ref{thm:exit}(d) use. If $F$'s checkpoint for $X$ is canonical and (S2) holds, every statement that one correct instance of the transaction accepted from $X$ can be accepted by every other one: it records the handovers that it lacks, and then accepts the statement on the certificate or on a Merkle path (\isa{all_can_be_shown}).
+
 \begin{prop}[necessity of both conditions]\label{prop:needed}
 \begin{enumerate}[label=(\alph*),leftmargin=2.1em]
 \item There is an execution in which $X$ is correct, the checkpoint is canonical, all verifiers obey (V1) and (V2), only a retired validator set is corrupted, and two incompatible statements of $X$ are accepted.
@@ -170,7 +175,7 @@ For a fixed number between $f(e) + 1$ and $q(e)$ no false certificate arises whi
 
 \subsection{Properties of the protocol}
 
-In this subsection $F$ does not allow the cooperative termination of Appendix~\ref{app:exit}.
+In this subsection $F$ does not allow the cooperative termination of Appendix~\ref{app:exit}. If validator sets change, ``safe'' means safe for $T$.
 
 \begin{thm}[agreement]\label{thm:agree}
 No correct participant applies two outcomes of $T$. If for at least one arbiter the checkpoint in $F$ is canonical and (S2) holds, no two correct participants apply different outcomes of $T$.
@@ -220,16 +225,20 @@ A participant that is safe and has crashed does not make an owner worse off. The
 
 \begin{thm}[termination]\label{thm:term}
 Let every arbiter of $T$ be safe and live, and let the transaction have a relayer that forwards every receipt it can fetch to every instance that can act on it. Let $I_j$ be a live safe participant that locks for $T$, and $t$ the latest of the time at which the network stabilizes, the time
-at which $R_1$ certifies a block of height at least $d$, and the time at which $I_j$ certifies its lock. Then $I_j$ applies an outcome by $t + (m+1)C + m\delta$. The other participants may be unsafe or crashed.
+at which $R_1$ certifies a block of height at least $d$, and the time at which $I_j$ certifies its lock. Let $C$ bound the time in which a live instance certifies a request, including requests to record handovers that it needs first. $R_1$ issues receipts for exactly one outcome $o$. If $o = \com$, let $F$'s checkpoint be canonical and (S2) hold for every other participant. Then $I_j$ applies $o$ by $t + (m+1)C + m\delta$. The other participants may have crashed. If $o = \fail$, nothing is assumed about them.
 \end{thm}
 \begin{proof}
 At $t$ the relayer submits $\st{Fail}(F)$ to $R_1$. If $\com$ is recorded, a receipt for it exists, and otherwise one for $\fail$ exists by $t + C$. $R_1$ has receipts for exactly one outcome $o$. Suppose $R_1, \dots, R_{i-1}$ have receipts for $o$. The relayer submits the endorsement of $o$ to $R_i$. If its guard fails, $R_i$ has recorded an
-outcome already. It did so on a receipt of $R_1$, so the outcome is $o$. Either way $R_i$ has a receipt for $o$ within $C + \delta$. After the last arbiter an outcome certificate exists. For $\com$ its $\Lambda$ is the one that $R_1$ verified, and is on the chain of $R_1$. $I_j$ orders the application within $C + \delta$.
+outcome already. It did so on a receipt of $R_1$, so the outcome is $o$. Either way $R_i$ has a receipt for $o$ within $C + \delta$. After the last arbiter an outcome certificate exists. For $\com$ its $\Lambda$ is the one that $R_1$ verified, and is on the chain of $R_1$. By the assumption on the participants, each later arbiter and $I_j$ can accept every lock receipt in it, after recording the handovers that they lack (\isa{all_can_be_shown}). $I_j$ orders the application within $C + \delta$. That $I_j$ has a valid $\st{Apply}$ once these statements are certified is machine-checked (\isa{theorem_7_apply_enabled}).
 \end{proof}
+
+The condition on the other participants is necessary for a commit. Suppose that the validator set of $I_1$ is corrupt. It certifies its lock on one chain and, on a conflicting chain without the lock, a handover. $I_2$ receives the handover first and records it. The only arbiter $R_1$ receives the lock receipt and certifies $\com$. $R_1$ and $I_2$ are safe for $T$. $I_2$ needs a lock receipt of $I_1$, and by (V2) none can count any more:
+the lock is not on the chain of the boundary digest that $I_2$ recorded, and the first next consensus state recorded is kept. $R_1$ never certifies $\fail$. Hence $I_2$ stays locked, whatever requests it executes (\isa{never_applies}). A later arbiter that has recorded the handover cannot endorse, for the same reason. The lock receipt and the handover receipt are for conflicting digests, so they identify at least $f+1$ validators of
+$I_1$ as faulty (Lemma~\ref{lem:closings}). The condition is not needed for a participant for which no handover is certified, because all verifiers then use the same consensus state. Such a participant may be unsafe.
 
 A participant may lock after the deadline. It then waits for a fail. A lock receipt stays usable if its instance crashes, also after a handover, by the second case of (V2). If verifiers bound the age of a checkpoint, they need in addition a current one, and the time to obtain it is not included.
 
-The theorem requires safe arbiters only so that their answers are consistent. If every arbiter, safe or not, issues a receipt for some outcome for which those before it exist, the same induction yields an outcome certificate. An unsafe arbiter need not do so. In the model termination
+The theorem requires safe arbiters only so that their answers are consistent. If every arbiter, safe or not, issues a receipt for some outcome for which those before it exist, the same induction yields an outcome certificate. An unsafe arbiter need not do so. In the model without validator-set changes, termination
 fails exactly when an arbiter has crashed (run B).
 
 \begin{prop}[blocking by a crashed arbiter]\label{prop:dead}
@@ -313,7 +322,7 @@ $R_1$ commits. After height $d$, in the same epoch, the record is deleted, $\st{
 \begin{prop}[old descriptors]\label{prop:old}
 \begin{enumerate}[label=(\alph*),leftmargin=2.1em]
 \item Let $R_1$ stop answering for a transaction at some time after the deadline. Then there is an execution with every instance safe and live in which a participant stays locked forever, also with the guard on the height $a_j$.
-\item From height $a_j$ on, a descriptor $F$ that has neither locked $x_j$ nor failed on it has no effect on $x_j$, if $I_j$ is safe and is the only instance that holds $x_j$. If $F$ has locked $x_j$ and the arbiters answer for every past deadline, $x_j$ is free again within the time of Theorem~\ref{thm:term}, under its hypotheses.
+\item From height $a_j$ on, a descriptor $F$ that has neither locked $x_j$ nor failed on it has no effect on $x_j$, if $I_j$ is safe and is the only instance that holds $x_j$. If $F$ has locked $x_j$ and the arbiters answer for every past deadline, $x_j$ is free again within the time of Theorem~\ref{thm:term}, under its hypotheses. If the outcome is $\com$, these include that every other participant has a canonical checkpoint and satisfies (S2). Otherwise $x_j$ can stay locked forever.
 \end{enumerate}
 \end{prop}
 \begin{proof}
@@ -362,7 +371,7 @@ state of $W^2_{j+1}$ and group~1 in that of $W^1_j$. Run group~2 until $P_2$ app
 The loss of a crashed instance's undelivered statements is not essential. If every statement certified in $E_j$ is delivered to all instances, $c^a_j$ depends on the histories and on these statements, the first two steps are as before, and at the last step group~2 continues from $E_{j+1}$ and group~1 from $E_j$, wherever $z_{j+1}$ occurs. If it is at a member of group~1 only, exchange the groups.
 
 \begin{thm}[tightness]\label{thm:tight}
-Let $m/2 < l \le m$ and $2(m-l) + 1 \le s \le m$. There is a commit protocol with $m$ arbiters that satisfies NT, V, AG for $s$, and IT for $l$. It satisfies IT also if the $m - l$ arbiters that are not live are unsafe.
+Let $k \ge 2$, $m/2 < l \le m$ and $2(m-l) + 1 \le s \le m$. There is a commit protocol with $k$ participants and $m$ arbiters that satisfies NT, V, AG for $s$, and IT for $l$. It satisfies IT also if the $m - l$ arbiters that are not live are unsafe.
 \end{thm}
 \begin{proof}
 The arbiters run one instance of the agreement protocol of Castro and Liskov~\cite{castro1999practical} with quorums of $l$. Participants lock once, on their owner's request, and certify it. $\Lambda$ is as before, and every statement for $\com$ contains it and is invalid without it. The arbiters go through \emph{views} $1, 2, \dots$, whose coordinators are chosen in rotation. All of the following are certified
