@@ -1,0 +1,15 @@
+session Atomic_Commit_Rosters = HOL +
+  description "Roster changes, evidence and agreement for atomic commit across BFT instances"
+  options [document = false]
+  sessions
+    "HOL-Library"
+  theories
+    Instances
+    Fence
+    Evidence
+    Lane_Machine
+    Agreement
+    Exit
+    Thresholds
+    Countermodels
+    Witness

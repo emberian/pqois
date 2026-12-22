@@ -1,0 +1,105 @@
+# What is machine-checked, and what the proofs found
+
+Isabelle2026 development in `proofs/atomic-commit/` (session `Atomic_Commit_Rosters`, plain HOL), against `main.tex` at commit 2461f1f and
+`CHANGES-ROUND-4.md`. Numbers are those of that text. Everything listed as proved builds without `sorry`, axioms or oracles.
+
+**Result.** The rules as repaired in round 4 are right: Lemma 20, Proposition 22 (both parts), Theorem 3, Corollary 4, Theorem 6 and Lemma 24 go through, with rosters
+corrupted at any time after they retire, strangers' records with any anchor, numbers and rule, members misled by old anchors, and unsafe rosters that sign any digest with any
+claimed state. Several hold under less than the paper asks. No rule had to be changed for a proof. Four sentences need repair or precision (below), of which the
+first is a real gap for an implementer.
+
+## Statements
+
+"Stronger", "weaker" and "wider" compare with the paper.
+
+| Paper | Status | Theorem | Remark |
+|---|---|---|---|
+| Lemma 1 (one chain) | proved as stated | `lemma_1_one_chain` | |
+| Lemma 2 (contradiction convicts) | proved as stated | `lemma_2_contradiction_convicts`, `guilty_is_corrupt` | any number of corrupt members; the two certificates may carry different closing digests; contradiction is needed only for the valid blocks of one epoch |
+| The pairs called contradictory (3.2, 8.1) | proved, each from every state | `decided_`, `endorsed_`, `applied_`, `out_in_`, `locked_contradictory`; `hand_offs_contradictory` | with the version check of `Apply` and `Exit`, the overwritten consumer entry, and the refusal always recorded |
+| "At least f + 1" | proved | `overlap_bound`, `proper_rule_meets_both` | needs sound numbers; for the quorum rule soundness is also necessary (`sound_numbers_needed`) |
+| Agreement needs b ≤ 2κ − n − 1 | proved, both directions | `agreement_threshold` | b, κ ≤ n |
+| Conviction of j needs 2κ − n ≥ j | proved, both directions | `conviction_threshold` | with j = f + 1 it is the same condition as agreement at b = f |
+| Lemma 20 (forks and closings) | proved as stated | `lemma_20_forks_and_closings_convict`, `lemma_20_two_closings_convict` | one digest with two hand-offs is Lemma 2, `hand_offs_contradictory` |
+| Proposition 22(a) | proved as stated | `proposition_22a`, `one_true_entry`, `one_valid_chain` | |
+| Proposition 22(b) | proved as stated | `proposition_22_fence`, `own_and_accepted`; for a lane `proposition_22b_accepted`, `proposition_22b_own` | the first half needs only a true anchor and (S2), the second only steadiness |
+| — its weakest form | proved under a weaker hypothesis | `fence_general`, `no_contradiction_from_any_anchor` | see "The fence" |
+| The condition after it (safe until every steady verifier has recorded) | proved | `sufficient_condition` | |
+| (S1) and (S2) are both needed | countermodels | `S1_needed`, `S2_needed` | one roster of four in each epoch |
+| Entries need the numbers (1a, Proposition 23(c)) | countermodel | `numbers_in_the_entry_needed` | the step that breaks agreement: one corrupt member closes a true and safe entry in favour of a stranger's roster |
+| A digest adds a block (3a) | countermodel | `proper_extension_needed` | |
+| Proposition 23(a), (b) | not reached | | the positive side, that strangers' records do no harm, is in Proposition 22 |
+| Theorem 3, no two outcomes at one participant | proved under a weaker hypothesis | `theorem_3_one_outcome` | the participant is steady; nothing about (S2) |
+| Theorem 3, agreement | proved under a weaker hypothesis | `theorem_3_agreement` | the two participants steady, one arbiter safe. Of the arbiter the proof uses its true anchor and (S2), and not that it is steady |
+| Corollary 4 | proved as stated | `corollary_4` | uses one anchor and one rule for both roles |
+| Theorem 6 (validity) | proved as stated | `theorem_6_validity` | the applying participant only steady; a receipt from every participant; a safe one has the lock on its chain and holds it until an application |
+| Theorem 10(iii) | proved, wider | `theorem_10_iii` | for each arbiter some roster loses at least f + 1 members, whether one roster made both statements or two did; for lanes without the exit, and `lemma_24` for any two final certificates |
+| Lemma 24 (evidence across rosters) | **proved**, wider | `lemma_24`, `evidence_across_rosters`, `judged_guilty` | the judge's nine tests are listed in `judged`; none executes a block. See "Evidence" |
+| Theorem 13(b) (count) | proved for certificates of one roster | `theorem_13b` | the step from "a participant applies" to "a lock receipt exists" is Theorem 6 and is not joined to it |
+| Theorem 25(a) | proved as stated | `theorem_25a` | "safe" in the sense of (S1), (S2) for the participants too |
+| Theorem 25(b) | proved as stated | `theorem_25b_safe`, `theorem_25b` | with participants that are only steady there is one more case, see defect 4 |
+| Refusals may be dropped when the object has passed v_j or the height has reached a_j | proved | `out_in_contradictory` (request `Forget`) | from every inherited state |
+| Fail on a free object | proved as part of the machine | `exec` (`Apply`), `out_in_contradictory` | that it cannot cancel a later use of the version is the guard and has no separate theorem |
+| Dictionaries placed by key; a planted tree of blocks (7.3) | assumed | | records are functions of the key and a path is a fact about the chain; the encoding is not modelled |
+| Theorems 7, 9, 12, 13(a), (c), 15, 25(c), (d); Propositions 5, 8, 14, 16 to 19, 21, 26; Theorem 11 | not reached | | `S2_needed` is the execution inside Proposition 21 |
+
+The assumptions can be met: `Witness` is a lane with two participants and one arbiter in which every instance is safe and both participants apply commit;
+`proposition_22_satisfiable` has a hand-off whose retired roster is corrupted right afterwards. No single run combines a whole lane with a hand-off.
+
+## The fence: the weakest hypothesis
+
+The proof uses one fact about each entry: any two certificates that steady verifiers of the lane used under it, on the way of a walk from F's anchor, share a signer who was still honest at the
+later of the two uses (`linked`). (S2) gives this by counting. Compared with (S2):
+
+- Only entries that some walk of the lane reads matter. A successor recorded for a true entry that no walk of the lane reaches may be false.
+- **F's anchor need not be true for agreement.** It must be the same for all verifiers, and the uses under the entries reached from it must be linked. Then no two contradictory statements are accepted. A true
+  anchor is what joins the accepted statements to the instance's own chain, so Corollary 4 and Theorem 6 need it.
+- Steadiness of the followed instance is not used for what others accept. It is used for what the instance does itself.
+
+(S2) as written cannot be dropped, and neither can (S1): both countermodels keep everything else.
+
+## Evidence
+
+Lemma 24 is true, and more is. For any instance, whatever its rosters did, let two verifiers with one anchor and one rule accept statements p and q. If p leaves a record that no rule removes and that blocks q,
+and q leaves such a record against p or the two are separated by a height, then at least 2κ − n ≥ f + 1 members of one roster are convicted and all are corrupt.
+
+- The participants in the lemma need not be steady in any further sense than that the final certificates are on their certified chain, and the arbiter's anchor need not be true.
+- For R_1 no record of a fail is needed: the height decides.
+- Only the closing digests between the two statements have to be opened, not all on the two walks.
+- **The pairs of a participant are covered as well** (`participant_pairs_across_rosters`), which Section 13 lists as open: `Out(T)` against `In(T, o)`, `In(T, commit)` against `In(T, fail)`, and two locks on one
+  version. The records are the object with its version and lock, the consumer of the version, and the refusal. For two locks of different lanes the two records must give the instance the same anchor and the same rule. If refusals are
+  dropped at the height a_j, the judge also reads the height of the digest.
+- What stays open is what the paper says: a state that nobody opens.
+
+## Defects
+
+**1. The size of a roster must be counted (2.1, 7.4). Gap.** The rule says that a roster is "a list of members with signature keys, and three numbers, which are its size n, its quorum q, and the number f", and that the numbers are sound if q ≤ n and 2q − n ≥ f + 1.
+Nothing makes a follower compare n with the list, or the listed keys with each other. An unsafe roster can hand off to a list of seven members with the stated numbers n = 4, q = 3, f = 1. These are sound, and two
+quorums of three among seven need not meet, so nobody is convicted, which is G8 again (`stated_size_must_be_counted`). In the proofs n is the number of members, and they fail with a stated one.
+*Repair:* "The numbers are sound if the members are distinct, n is their number, q ≤ n and 2q − n ≥ f + 1." Or leave n out of the hand-off and count.
+
+**2. (S2) does not say when a verifier acts. Imprecise.** "Whenever a steady verifier of the lane records a successor …, the roster of that entry is safe at that time." The verifier is an instance. Its members execute the block that
+records at different times, and a member that catches up executes it long after the retired roster has been released. Read that way, (S2) never holds once a retired roster is corrupted, and the sufficient condition after the proposition
+is false. The proofs need one moment only: the first at which the verifier's chain has a timely certificate over the block.
+*Repair:* add "An instance records or accepts at the moment when a timely certificate of its own first covers the block in which it does so. An honest signer has checked the foreign certificate by then."
+
+**3. "Serves" depends on F's rule. Unstated consequence (7.4).** The roster of an entry serves until a hand-off receipt *that counts under the entry* exists, hence one with κ(e) signatures. An instance hands off with its own quorum. If F asks for more and the
+missing members never sign, the roster serves for ever in the sense of (S1) although the instance has moved on, (S1) then asks that it is never corrupted, and no statement of a later roster is accepted in the lane. No theorem is wrong, since such an instance is not live at the threshold.
+*Repair:* one sentence: "With a rule above the quorum, both the end of a roster's service and the lane's progress wait for a hand-off receipt at F's threshold."
+
+**4. The proof of Theorem 25(b) uses that the participants are safe for the lane, (S2) included.** It excludes p'' = p "because p froze and a safe participant with a frozen lock never certifies In". That speaks of p's own chain, while p' holds a *receipt* of In(T, commit) by p.
+If p is only steady and a retired roster of p is corrupted, p' can exit on a forged In of p. With "safe" as now defined the step is right.
+*Repair:* "… never certifies In, and by Proposition 22(b) p' accepts no other statement of p." The same half-sentence belongs where the proof of Theorem 25 says "being safe it never certified Out(T)".
+
+**Smaller points.**
+- Lemma 24 asks for the record under "every closing digest on the two walks". Those from the epoch of the earlier statement up to the one before the later statement suffice.
+- Section 13 can drop the sentence that there is no such lemma for pairs of a participant, if the paper takes the extension above.
+- Theorem 3's first sentence needs only that the participant is steady.
+
+The holes of the earlier rounds are all test cases here: the retired roster corrupted later (`S2_needed`), the member misled by an old anchor (any signature that carries a false closing digest is allowed, and counts under no true entry), two hand-offs of one epoch and the
+honest successor (`evidence_across_rosters`), the poisoned anchor (successors are recorded for any entry and rule), the size-changing roster (thresholds per entry), the entry without the quorum, "safe" without the serving roster (`S1_needed`), and planted state (all pairs from every state).
+
+## What the model leaves out
+
+Signatures and hashes are perfect: a certificate exists exactly when its named signers have signed, and a digest fixes its chain and state. A member is honest for one epoch key; a member that restores an old record counts as corrupt. Relays, time bounds and liveness are absent. That a
+valid request carries only existing certificates is what an honest member checks before it signs (assumption `honest_checks` of the locale `lanes`).
