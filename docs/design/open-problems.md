@@ -238,3 +238,13 @@ What it decides: whether the once-per-epoch key mint is affordable at the classi
 - (a) and (b) meet at the arbiter: the instance everyone accepts for cross-instance steps is the instance whose membership most relying parties credit, so the widest arbiter is where B-relying-party matters most.
 - (b) and (c) meet at the mint: admission keys shuffled by an instance give an anonymity set as large as the set of parties who credit that instance.
 - (a) and (c) meet at sealed delivery: a step whose payload is sealed to the arbiter's commit atom hides content; who took part is hidden only if the participants' submissions were themselves shuffled.
+
+---
+
+## (d) Signature-free agreement with crash faults on top (added 2026-12-21)
+
+Stated in full in `core-v3.md` §2. Find a deterministic, partially synchronous SMR protocol over pairwise-authenticated channels only, at n ≥ 3f + 2c + 1. It must tolerate f Byzantine and c permanently crashed processes (a crash may cut a broadcast short), decide in 3δ in the good case (optimal for n ≤ 5f + 3c − 2), have views of bounded length, and keep O(1) or O(n) persistent words. Its decision must be a local event that a ratify step can compose over.
+- **Known:** the c = 0 cases (Forget-IT, UAC, 1/3-VA, Floor-IT); signed hybrid protocols (Hydrangea, Orcaella, Hydrozoan); and UpRight's MAC-based system at n = 2u + r + 1, which has no IT-model proof.
+- **Found here:** UAC's exclusion rule needs q > 2n/3, which forces n ≥ 3(f + c) + 1. Forget-IT's absence inference survives with one correct member to spare. Totality under permanent crashes has to be re-proved step by step.
+- **First experiment:** state the protocol in Lean over abstract thresholds with named intersection and totality hypotheses, then instantiate it at 3f + 1 and at 3f + 2c + 1 (core-v3 §2.4 item 2).
+- **Fallback until then:** count crashes as Byzantine. That costs c more members for the same budget, or ⌈c/3⌉ fewer silent members tolerated at the same n.

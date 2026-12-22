@@ -305,3 +305,9 @@ What v2 refuses outright: a sampled committee as an authority; a staked token; a
 ## Files
 
 - `scripts/v2/instance_params.py`, `scripts/v2/instance_params.out`: the fault-budget table of §2.1.
+
+## Superseded in part by core v3 (2026-12-21)
+
+`core-v3.md` replaces the instance core of §2.1–2.2. Agreement is MAC-authenticated (Generic Simplex 1/3-VA or Forget-IT). Each validator signs one RATIFY message per height, and that message is the receipt, the accountability evidence, the carrier of its release share and the input to a Dovetail aggregate. Release follows a rule the sender chooses: a threshold k plus a timing, on ratify, after certificate, or after a horizon (core-v3 §3). The round-key layer of §2.2 leaves the core. Two caveats:
+- No signature-free protocol is proved at n ≥ 3f + 2c + 1, so the core runs with c = 0 until open problem (d) is solved (core-v3 §2, `open-problems.md`).
+- A fork of the MAC'd core above f convicts nobody (core-v3 §1.6).

@@ -1,0 +1,84 @@
+== Per validator per height, payload excluded ==
+n=100 f=20 c=19 q=61
+  ratify message                3,405 B
+  MAC'd agreement, good case    12.7 kB in
+  MAC'd agreement, one bad view 57.0 kB in
+  flat ratify (all-to-all)      337.1 kB in and out; total in 349.8 kB
+  collector: out 6.8 kB, cert in 111.5 kB, total in 124.2 kB; collector in 340.5 kB
+  list certificate for outsiders 204.3 kB; aggregate 111.5 kB
+n=100 f=33 c=0 q=67
+  ratify message                3,405 B
+  MAC'd agreement, good case    12.7 kB in
+  MAC'd agreement, one bad view 57.0 kB in
+  flat ratify (all-to-all)      337.1 kB in and out; total in 349.8 kB
+  collector: out 6.8 kB, cert in 111.5 kB, total in 124.2 kB; collector in 340.5 kB
+  list certificate for outsiders 224.4 kB; aggregate 111.5 kB
+n=1000 f=200 c=199 q=601
+  ratify message                3,405 B
+  MAC'd agreement, good case    127.9 kB in
+  MAC'd agreement, one bad view 575.4 kB in
+  flat ratify (all-to-all)      3.40 MB in and out; total in 3.53 MB
+  collector: out 6.8 kB, cert in 149.4 kB, total in 277.3 kB; collector in 3.40 MB
+  list certificate for outsiders 2.01 MB; aggregate 149.4 kB
+n=1000 f=333 c=0 q=667
+  ratify message                3,405 B
+  MAC'd agreement, good case    127.9 kB in
+  MAC'd agreement, one bad view 575.4 kB in
+  flat ratify (all-to-all)      3.40 MB in and out; total in 3.53 MB
+  collector: out 6.8 kB, cert in 149.4 kB, total in 277.3 kB; collector in 3.40 MB
+  list certificate for outsiders 2.23 MB; aggregate 149.4 kB
+
+== Latency (message delays; seconds at delta = 50 ms, cloud proving) ==
+n=100
+  inner decide (Forget-IT / UAC good case)      3 delta  = 0.15 s
+  R1 release on ratify, flat                    4 delta  = 0.20 s
+  R1 release on ratify, collector               5 delta + prove  = 0.89 s
+  R2 release after certificate, flat            5 delta  = 0.25 s
+  R2 release after certificate, collector       6 delta + prove  = 0.94 s
+  Floor-IT core (5f-1) + ratify, flat           3 delta  = 0.15 s
+  R3 = R2 + 2 Delta* (sender-chosen recovery horizon)
+n=1000
+  inner decide (Forget-IT / UAC good case)      3 delta  = 0.15 s
+  R1 release on ratify, flat                    4 delta  = 0.20 s
+  R1 release on ratify, collector               5 delta + prove  = 1.01 s
+  R2 release after certificate, flat            5 delta  = 0.25 s
+  R2 release after certificate, collector       6 delta + prove  = 1.06 s
+  Floor-IT core (5f-1) + ratify, flat           3 delta  = 0.15 s
+  R3 = R2 + 2 Delta* (sender-chosen recovery horizon)
+
+== Release rules at one roster: threshold k chosen by the sender ==
+t_S = 2k - n - 1 (one branch reaches k);  t_L = n - k (silent members tolerated);
+R1 kept by replica-only recovery when 2b < 2k - n - c + m (Orcaella Thm 3), m = 0 for an IT-core fork;
+R2 kept when b < k - c (Orcaella Lemma 6, synchronous recovery). Both columns are at least f: below f the core cannot fork.
+n=100 f=20 c=19 q=61
+     k   t_S   t_L   R1 kept for b <=   R2 kept for b <=   secrecy before decision b <=
+    61    21    39                 20                 21                   60
+    67    33    33                 20                 33                   66
+    75    49    25                 20                 49                   74
+    80    59    20                 20                 59                   79
+n=1000 f=200 c=199 q=601
+     k   t_S   t_L   R1 kept for b <=   R2 kept for b <=   secrecy before decision b <=
+   601   201   399                200                201                  600
+   667   333   333                200                333                  666
+   750   499   250                200                499                  749
+   800   599   200                200                599                  799
+
+== Fallback: count crashes as Byzantine ==
+   f    c   hybrid 3f+2c+1   fallback 3(f+c)+1   Floor-IT fallback 5(f+c)-1   Orcaella signed 5f+3c-1
+   1    1                6                   7                            9                         7
+  10    4               39                  43                           69                        61
+  20   19               99                 118                          194                       156
+  25   11               98                 109                          179                       157
+ 200  199              999                1198                         1994                      1596
+ 250  124              999                1123                         1869                      1621
+Same n, crashes counted as Byzantine: f' = floor((n-1)/3), silent tolerated f' instead of f + c
+  n=100 (f,c)=(20,19): hybrid silent 39, Byzantine 20; fallback silent 33, Byzantine 33
+  n=100 (f,c)=(25,11): hybrid silent 36, Byzantine 25; fallback silent 33, Byzantine 33
+  n=1000 (f,c)=(200,199): hybrid silent 399, Byzantine 200; fallback silent 333, Byzantine 333
+  n=1000 (f,c)=(250,124): hybrid silent 374, Byzantine 250; fallback silent 333, Byzantine 333
+
+== Identities at the minimal hybrid roster n = 3f + 2c + 1 ==
+  f=1 c=0 n=4: q=3, (n+f+1)/2=3.0, 2q-n=2, q-f-c=2, q-f=2, q>2n/3: True
+  f=1 c=1 n=6: q=4, (n+f+1)/2=4.0, 2q-n=2, q-f-c=2, q-f=3, q>2n/3: False
+  f=20 c=19 n=99: q=60, (n+f+1)/2=60.0, 2q-n=21, q-f-c=21, q-f=40, q>2n/3: False
+  f=7 c=4 n=30: q=19, (n+f+1)/2=19.0, 2q-n=8, q-f-c=8, q-f=12, q>2n/3: False
