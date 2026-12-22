@@ -114,7 +114,7 @@ def compute(text):
     st("H2", "8", r"\(a\) rule track", count=1)
     st("H3", "8", r"\([ab]\) rule fence", count=2)
     st("H4", "8", r"\([ab]\) rule window", count=2)
-    st("H5", "8", r"\(c\) rule (fence|window)", count=2)
+    st("H5", "8", r"\(d\) rule (fence|window)", count=2)
     st("H6", "8", r"protect verifiers: ", count=2)
     st("H7", "8", r"protect next: ", count=2)
     st("H8", "8", r"protect later: ", count=2)
