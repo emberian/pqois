@@ -340,6 +340,7 @@ def report(seeds=25):
             latest = max(x for x, _ in res)
             good &= latest == (4 if l < m else 3) * beta
             print(f"   m={m} l={l} beta={beta}: {latest}; "
+                  f"{len(res)} choices of coordinator and arbiter, "
                   f"{sum(n for _, n in res)} states")
     print("   The whole protocol, late views with a live coordinator")
     for m, l in pairs:

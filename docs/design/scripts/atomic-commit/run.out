@@ -584,17 +584,17 @@
 12. Termination of the view protocol for m = 3, 4, 5
    One view with a live coordinator, every schedule: the last tick of the first arbiter to leave at
    which some live one has not accepted
-   m=3 l=2 beta=1: 4; 398 states
-   m=3 l=2 beta=2: 8; 931 states
-   m=3 l=3 beta=1: 3; 1104 states
-   m=3 l=3 beta=2: 6; 2420 states
-   m=4 l=3 beta=1: 4; 5686 states
-   m=4 l=3 beta=2: 8; 15363 states
-   m=4 l=4 beta=1: 3; 7072 states
-   m=5 l=3 beta=1: 4; 11650 states
-   m=5 l=3 beta=2: 8; 36325 states
-   m=5 l=4 beta=1: 4; 45288 states
-   m=5 l=5 beta=1: 3; 47040 states
+   m=3 l=2 beta=1: 4; 4 choices of coordinator and arbiter, 398 states
+   m=3 l=2 beta=2: 8; 4 choices of coordinator and arbiter, 931 states
+   m=3 l=3 beta=1: 3; 6 choices of coordinator and arbiter, 1104 states
+   m=3 l=3 beta=2: 6; 6 choices of coordinator and arbiter, 2420 states
+   m=4 l=3 beta=1: 4; 6 choices of coordinator and arbiter, 5686 states
+   m=4 l=3 beta=2: 8; 6 choices of coordinator and arbiter, 15363 states
+   m=4 l=4 beta=1: 3; 6 choices of coordinator and arbiter, 7072 states
+   m=5 l=3 beta=1: 4; 6 choices of coordinator and arbiter, 11650 states
+   m=5 l=3 beta=2: 8; 6 choices of coordinator and arbiter, 36325 states
+   m=5 l=4 beta=1: 4; 6 choices of coordinator and arbiter, 45288 states
+   m=5 l=5 beta=1: 3; 6 choices of coordinator and arbiter, 47040 states
    The whole protocol, late views with a live coordinator
    m=3 l=2, 1 slow: 75 schedules; accepted by all live in 1563, not in 0; without an outcome 0
    m=3 l=2, 1 unsafe: 75 schedules; accepted by all live in 1523, not in 0; without an outcome 0

@@ -1,0 +1,13 @@
+Two certificates at threshold k of n validators share at least 2k - n signers
+  n=31 k=21: at least 11 in common; safe with up to 10 corrupt; f=10, 2k - n >= f + 1: True
+  n=100 k=67: at least 34 in common; safe with up to 33 corrupt; f=33, 2k - n >= f + 1: True
+Transactions that can commit on locks of one version, floor((n - b) / (k - b))
+  n=31 k=21 b=11: 2
+  n=31 k=21 b=16: 3
+A list of 7 keys stated as n=4, q=3, f=1
+  accepted: True; two quorums of 3 among 7 share at least 0
+Certificates with ML-DSA-65 signatures of 3,309 bytes
+  n=31, 21 signatures: 69,489 bytes, 69 kB
+  n=100, 67 signatures: 221,703 bytes, 222 kB
+Smallest s for each l > m/2, s = 2(m - l) + 1, for five arbiters
+  l=3: s=5, l=4: s=3, l=5: s=1

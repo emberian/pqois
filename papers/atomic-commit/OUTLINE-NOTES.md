@@ -6,7 +6,7 @@ it is kept for the record of sources only. This file is a working note, not part
 
 `M/` = `docs/design/scripts/atomic-commit/` in this repository. `D` = `docs/design/atomic-commit.md`.
 
-Tags: **MECH** a theorem of the session `Atomic_Commit_Rosters` in `proofs/atomic-commit/`; `MECHANIZED.md` compares each with the statement in the old draft's numbering. **PAPER** proved in the appendices. **RAN** a row of Tables 8 to 11.
+Tags: **MECH** a theorem of the session `Atomic_Commit_Rosters` in `proofs/atomic-commit/`, built at the tree of commit 14d9675 (`proofs/atomic-commit/BUILD-RECORD.txt`); `MECHANIZED.md` compares each with the statement in the old draft's numbering. **PAPER** proved in the appendices. **RAN** a row of Tables 8 to 11.
 
 ## Pending before deposit
 
@@ -31,7 +31,7 @@ Tags: **MECH** a theorem of the session `Atomic_Commit_Rosters` in `proofs/atomi
 | 114 kB and one kilobyte per doubling (B.5) | the abstract of the cited paper |
 | "Signers" in B.7 | `M/signers.py`, section 9 of `M/run.out` |
 
-To rebuild: `python3 -I run.py > run.out`, then `python3 -I tables.py ../../../../papers/atomic-commit/runs.tex > tables.out` and `python3 -I figures.py > figures.out`, all in `M/`. `run.py` exits non-zero if a result differs from its prediction.
+To rebuild: `python3 -I run.py > run.out`, then `python3 -I tables.py ../../../../papers/atomic-commit/runs.tex > tables.out` and `python3 -I figures.py > figures.out`, all in `M/`. `run.py` takes about 18 minutes and 1 GB of memory, and exits non-zero if a result differs from its prediction.
 
 ## Claims
 

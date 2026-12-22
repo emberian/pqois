@@ -1,0 +1,29 @@
+Session Atomic_Commit_Rosters, built once from the theories below (the tree of commit 14d9675), Isabelle2026, 22 December 2026:
+    isabelle build -b -v -d . Atomic_Commit_Rosters
+
+Building Atomic_Commit_Rosters ...
+Timing Atomic_Commit_Rosters (4 threads, 172.504s elapsed time, 151.207s cpu time, 11.528s GC time, factor 0.88)
+Finished Atomic_Commit_Rosters (0:03:12 elapsed time, 0:02:49 cpu time, factor 0.88)
+
+sha256 of the sources:
+2d004d99f6fe227d2ddd0866a813c8e1cc7dc400da6c0403713caed5ef3c59fa  ROOT
+7ee36b185b4e6477a804b4b441589f20293b00b6fe96deffb8017c94aac98df3  Agreement.thy
+65b7be36f70db38cd87b03357b6263340f5821fd2f70af6dad0468684b7cd6b3  Commit_Blocked.thy
+90569cbd3450a33a0dd0e24b06f8e1dd01b450bc210c057dcd502f76b6c7a8c3  Countermodels.thy
+9e00cc7a9cc79a53ab473b22c54e5be5a12aa01925e4eff51cfaf4092b9b9fbe  Dictionaries.thy
+7ae7f45289ffef3eda68be904f11f079e5a7086529e9663fccc512ce7c0942bb  Evidence.thy
+dd83dd80aca6bb7df894e2f03f920f152a1770b1435c28b4114ea4bf27098a62  Exit_Blocked.thy
+5026e19916fc7ce94775717c01ed975fe4a2e2acf31621ceb752551a786cc883  Exit.thy
+3b6857355a40a0b17056eb1c60e8425c1c344b75b0fc09eb8d3d3807bcb89cda  Fence.thy
+9ed485b0a356d3c7c09d3cb17a5c1094511e68bf9d22103748a6dd699cbef8a0  Handoff_Witness.thy
+31a8588c3a5165e607019ff8a88efeefcc586a0cb93de4f889e9acb8d605d309  Instances.thy
+f9cdbefe8db2d4cb73a5a19d3b2078646a6e12b078f7d962194f8696838d37cb  Lane_Machine.thy
+46912ebce4b24c5c50dacf914143510d683f3308b939f02bf5dd5805b70307fe  Leave.thy
+54d757cf376e3959265fd8b17ac51bd31ab8518f44995f82861d5bd924912d41  Outcomes.thy
+ccdc9227781dbe0014b9d45b9cc3d4c2cf394001b1edb81ef86cb95397463bb3  Rules.thy
+56d8b0736d56e775add596e61263fb76e4d0620cc919f58ae7469db1c198cce1  Sales.thy
+9c033fea3c10f821b5d550dffe0990ca0a0dc46766de05289d9e58fc44349a3d  Thresholds.thy
+993d1cae45ce47dfc94f36278fe7286e44d09cc64767c82f0e6edbbb6b27d1d5  Tradeoff.thy
+b2210811ee4e527fdd9a4866de48f315cdef6ea8b3db99cbd0bd94c245e3d686  View_Protocol.thy
+942d36c7e123e8f7fc3d4170e15fbbf47b6834a8d9cee359aac272879a9dbba8  View_Termination.thy
+b1b16438b3c96eaa762925217be0802bbe7910ea91d91e04e666bbdb505dfb02  Witness.thy

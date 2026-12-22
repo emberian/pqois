@@ -1,0 +1,191 @@
+B.n                 6,720   section 1: sum over 6 lines
+B.s             2,320,880   section 1: sum over 6 lines
+C1.n                    1   section 5e: states 180, longest shortest path 8; violated: A1
+C1.s                  180   section 5e: states 180, longest shortest path 8; violated: A1
+D1.n                    1   section 4c: states 400, longest shortest path 10; violated: DOUBLE-SALE
+D1.s                  400   section 4c: states 400, longest shortest path 10; violated: DOUBLE-SALE
+D2.n                    1   section 4d: states 640, longest shortest path 11; violated: none
+D2.s                  640   section 4d: states 640, longest shortest path 11; violated: none
+D3.n                    1   section 4i: states 784, longest shortest path 12; violated: DOUBLE-SALE, NO-EVIDENCE
+D3.s                  784   section 4i: states 784, longest shortest path 12; violated: DOUBLE-SALE, NO-EVIDENCE
+D4.n                    1   section 4j: states 656, longest shortest path 14; violated: none
+D4.s                  656   section 4j: states 656, longest shortest path 14; violated: none
+D5.n                    1   section 4k: states 784, longest shortest path 12; violated: DOUBLE-SALE, NO-EVIDENCE
+D5.s                  784   section 4k: states 784, longest shortest path 12; violated: DOUBLE-SALE, NO-EVIDENCE
+D6.n                    1   section 4l: states 2024, longest shortest path 15; violated: DOUBLE-SALE
+D6.s                2,024   section 4l: states 2024, longest shortest path 15; violated: DOUBLE-SALE
+D7.n                    1   section 4f: states 384, longest shortest path 10; violated: none
+D7.s                  384   section 4f: states 384, longest shortest path 10; violated: none
+D8.n                    1   section 10: 4 assignments, 4232 states; with only I unsafe 232
+D8.s                  232   section 10: 4 assignments, 4232 states; with only I unsafe 232
+D9.n                   32   section 10: sum over 2 lines
+D9.s              242,440   section 10: sum over 2 lines
+E0.n                    1   section 3b: states 84, longest shortest path 8; violated: A3
+E0.s                   84   section 3b: states 84, longest shortest path 8; violated: A3
+E1.n                  320   section 3: sum over 2 lines
+E1.s              473,992   section 3: sum over 2 lines
+E2.n                    1   section 3a: states 750, longest shortest path 11; violated: A1, A3
+E2.s                  750   section 3a: states 750, longest shortest path 11; violated: A1, A3
+E3.n                   94   section 3: sum over 2 lines
+E3.s              171,302   section 3: sum over 2 lines
+E4.n                  319   section 3: sum over 2 lines
+E4.s              348,952   section 3: sum over 2 lines
+E5.n                    1   section 5k: states 220, longest shortest path 10; violated: A1, FRAMED
+E5.s                  220   section 5k: states 220, longest shortest path 10; violated: A1, FRAMED
+E6.n                    1   section 10: exit, k=3, P2 unsafe, P3 dead, arbiter safe and live: 1500 states; violated: A1, A3
+E6.s                1,500   section 10: exit, k=3, P2 unsafe, P3 dead, arbiter safe and live: 1500 states; violated: A1, A3
+E7.n                    1   section 10: exit, P2's object one version early, refusals dropped when the version changes, all safe: 947 states; violated: A1, FRAMED
+E7.s                  947   section 10: exit, P2's object one version early, refusals dropped when the version changes, all safe: 947 states; violated: A1, FRAMED
+E8.n                    1   section 10: the same, a refusal kept until the last height: 704 states; violated: none
+E8.s                  704   section 10: the same, a refusal kept until the last height: 704 states; violated: none
+E9.n                    1   section 10: exit, P2's object one version early, no owner in the record wants to leave, the present owner may freeze: 382 states; violated: FORCED OUT
+E9.s                  382   section 10: exit, P2's object one version early, no owner in the record wants to leave, the present owner may freeze: 382 states; violated: FORCED OUT
+E10.n                   1   section 10: the same, only the owner that the record names may: 160 states; violated: none
+E10.s                 160   section 10: the same, only the owner that the record names may: 160 states; violated: none
+F1.n                    1   section 10: a record that the owner of P2's object did not sign, fail does not check: 12 states; violated: STRANGER
+F1.s                   12   section 10: a record that the owner of P2's object did not sign, fail does not check: 12 states; violated: STRANGER
+F2.n                    1   section 10: one holder, the owner reuses the version after the last height, fail at any height: 225 states; violated: CANCELLED
+F2.s                  225   section 10: one holder, the owner reuses the version after the last height, fail at any height: 225 states; violated: CANCELLED
+F3.n                    2   section 10: sum over 2 lines
+F3.s                  212   section 10: sum over 2 lines
+G1.bad                164   section 13: not checked: 164 of 273
+G1.n                  273   section 13: not checked: 164 of 273
+G2.bad                164   section 13: a hand-off that somebody supplies: 164 of 273
+G2.n                  273   section 13: a hand-off that somebody supplies: 164 of 273
+G3.bad                164   section 13: heights are labels: 164 of 273
+G3.n                  273   section 13: heights are labels: 164 of 273
+G4.n                  273   section 13: the digest in the certificates: 0 of 273
+G5.n                3,110   section 13: sum over 2 lines
+G6.bad             34,950   section 13: sum over 6 lines
+G6.n               52,299   section 13: sum over 6 lines
+G7.n           30,623,445   section 16: unsafe: 30623445 pairs of receipts
+G8.bad                567   section 16: f or fewer in 567 of 819 choices; with 2q
+G8.n                  819   section 16: f or fewer in 567 of 819 choices; with 2q
+G8.valid              252   section 16: required, in 0 of 252
+G9.bad                448   section 16: signers or fewer in 448 of
+G9.n                3,276   section 16: signers or fewer in 448 of 3276
+G9.valid              252   section 16: keys counted, in 0 of 252
+H1.n                    1   section 8: (a) rule none: 29461 states; violated: A1, A2
+H1.s               29,461   section 8: (a) rule none: 29461 states; violated: A1, A2
+H2.n                    1   section 8: (a) rule track: 24890 states; violated: A1, A2, A3
+H2.s               24,890   section 8: (a) rule track: 24890 states; violated: A1, A2, A3
+H3.n                    2   section 8: sum over 2 lines
+H3.s               10,332   section 8: sum over 2 lines
+H4.n                    2   section 8: sum over 2 lines
+H4.s               45,400   section 8: sum over 2 lines
+H5.n                    2   section 8: sum over 2 lines
+H5.s               78,792   section 8: sum over 2 lines
+H6.n                    2   section 8: sum over 2 lines
+H6.s               23,229   section 8: sum over 2 lines
+H7.n                    2   section 8: sum over 2 lines
+H7.s               10,500   section 8: sum over 2 lines
+H8.n                    2   section 8: sum over 2 lines
+H8.s                5,741   section 8: sum over 2 lines
+H9.n                    2   section 8: sum over 2 lines
+H9.s               17,906   section 8: sum over 2 lines
+H10.n                   4   section 13: sum over 4 lines
+H10.s             242,397   section 13: sum over 4 lines
+H11.n                   4   section 13: sum over 4 lines
+H11.s             197,656   section 13: sum over 4 lines
+H12.n                   4   section 13: sum over 4 lines
+H12.s             165,816   section 13: sum over 4 lines
+H13.n                   2   section 13: sum over 2 lines
+H13.s               1,298   section 13: sum over 2 lines
+H14.n                   2   section 13: sum over 2 lines
+H14.s                 446   section 13: sum over 2 lines
+H15.n                   4   section 13: sum over 4 lines
+H15.s               2,078   section 13: sum over 4 lines
+H16.digest             41   section 13: the same, closing digest not checked: two chains in 41; honest member convicted in 0; a verifier at epoch 3 or later in 5816; a joining member misled in 349
+H16.each            6,000   section 13: Member by member, 6000 random schedules each
+H16.fixed           2,034   section 13: the same, threshold fixed at 3: two chains in 2034; honest member convicted in 0; a verifier at epoch 3 or later in 5989; a joining member misled in 1558
+H16.n              12,000   section 13: Member by member, 6000 random schedules each
+H17.n                   5   section 15: sum over 5 lines
+H17.s              10,424   section 15: sum over 5 lines
+H18.n                   2   section 15: sum over 2 lines
+H18.s             615,759   section 15: sum over 2 lines
+H19.n                   2   section 15: sum over 2 lines
+H19.s             254,497   section 15: sum over 2 lines
+H20.n                   1   section 15: X = P1, its second roster unsafe while it serves, nobody in the lane counts under it: 4115 states; violated: A1, A2
+H20.s               4,115   section 15: X = P1, its second roster unsafe while it serves, nobody in the lane counts under it: 4115 states; violated: A1, A2
+I1.n                    1   section 5b: states 46, longest shortest path 7; violated: A3
+I1.s                   46   section 5b: states 46, longest shortest path 7; violated: A3
+I2.n                    1   section 5c: states 152, longest shortest path 8; violated: A3
+I2.s                  152   section 5c: states 152, longest shortest path 8; violated: A3
+I3.n                    1   section 5d: states 284, longest shortest path 9; violated: A1
+I3.s                  284   section 5d: states 284, longest shortest path 9; violated: A1
+J0.n                    1   section 10: jointly held object, fail applied only to a locked one, all safe: 59 states; violated: HALVES APART
+J0.s                   59   section 10: jointly held object, fail applied only to a locked one, all safe: 59 states; violated: HALVES APART
+J1.n                    1   section 10: jointly held object, all safe: 96 states; violated: none
+J1.s                   96   section 10: jointly held object, all safe: 96 states; violated: none
+J2.n                    1   section 10: jointly held object with the exit, all safe and live: 555 states; violated: A1, A3, HALVES APART
+J2.s                  555   section 10: jointly held object with the exit, all safe and live: 555 states; violated: A1, A3, HALVES APART
+J3.n                    1   section 10: the same, fail after the last height only if the other holder acted: 1224 states; violated: none
+J3.s                1,224   section 10: the same, fail after the last height only if the other holder acted: 1224 states; violated: none
+J4.n                    1   section 10: two holders, the owner reuses the version after both last heights, fail at any height: 1465 states; violated: CANCELLED, HALVES APART
+J4.s                1,465   section 10: two holders, the owner reuses the version after both last heights, fail at any height: 1465 states; violated: CANCELLED, HALVES APART
+J5.n                    1   section 10: the same, the first holder unsafe: 386 states; violated: CANCELLED
+J5.s                  386   section 10: the same, the first holder unsafe: 386 states; violated: CANCELLED
+K1.bad              3,832   section 14: linked leaves in order, any planted set of up to 3: 7385 insertions, the key is shown absent afterwards in 3832
+K1.n                7,385   section 14: linked leaves in order, any planted set of up to 3: 7385 insertions, the key is shown absent afterwards in 3832
+K2.n               24,240   section 14: the key gives the place, any planted tree of depth 3: 24240 insertions, the key is shown absent afterwards in 0
+K3.max              1,000   section 14: refusals of a stranger's lanes, kept as a table: hashes in the state {10: 10, 100: 100, 1000: 1000}
+K3.n                    6   section 14: sum over 2 lines
+K4.initial          1,536   section 14: an object from every inherited state, the rules: 1536 inherited, 14264 states; a contradictory pair: False; locked for good in 864 of the inherited
+K4.n                    4   section 14: sum over 4 lines
+K4.s               93,359   section 14: sum over 4 lines
+K5.bad              2,582   section 14: blocks planted beyond the stated number, positions not checked against it: 3584 digests, commit and fail both shown under 2582
+K5.each             3,584   section 14: blocks planted beyond the stated number, positions not checked against it: 3584 digests, commit and fail both shown under 2582
+K5.n                7,168   section 14: sum over 2 lines
+L1.n                    1   section 5a: states 52, longest shortest path 6; violated: A1, NO-EVIDENCE
+L1.s                   52   section 5a: states 52, longest shortest path 6; violated: A1, NO-EVIDENCE
+N.n                     5   section 2: sum over 5 lines
+N.s                    65   section 2: sum over 5 lines
+O.n                   224   section 1: sum over 5 lines
+O.s                43,144   section 1: sum over 5 lines
+P1.n                    1   section 5g: states 70, longest shortest path 9; violated: A1, FRAMED
+P1.s                   70   section 5g: states 70, longest shortest path 9; violated: A1, FRAMED
+P2.n                    1   section 10: the first of 2 arbiters forgets a settled lane, all safe: 81 states; violated: FRAMED
+P2.s                   81   section 10: the first of 2 arbiters forgets a settled lane, all safe: 81 states; violated: FRAMED
+Q1.n                    1   section 5h: states 36, longest shortest path 6; violated: A3
+Q1.s                   36   section 5h: states 36, longest shortest path 6; violated: A3
+Q2.n                    1   section 5i: states 144, longest shortest path 8; violated: A3
+Q2.s                  144   section 5i: states 144, longest shortest path 8; violated: A3
+Q3.n                    1   section 5j: states 128, longest shortest path 8; violated: none
+Q3.s                  128   section 5j: states 128, longest shortest path 8; violated: none
+S1.n                    1   section 7a: states 224, longest shortest path 10; violated: SEAL-EARLY
+S1.s                  224   section 7a: states 224, longest shortest path 10; violated: SEAL-EARLY
+S2.n                    1   section 7b: states 216, longest shortest path 10; violated: none
+S2.s                  216   section 7b: states 216, longest shortest path 10; violated: none
+S3.n                    1   section 7c: states 192, longest shortest path 8; violated: A1, SEAL-EARLY, SEAL-LOST
+S3.s                  192   section 7c: states 192, longest shortest path 8; violated: A1, SEAL-EARLY, SEAL-LOST
+S4.n                    1   section 7d: states 143, longest shortest path 9; violated: SEAL-LOST
+S4.s                  143   section 7d: states 143, longest shortest path 9; violated: SEAL-LOST
+S5.n                    1   section 7e: states 115, longest shortest path 8; violated: none
+S5.s                  115   section 7e: states 115, longest shortest path 8; violated: none
+S6.n                    1   section 7f: states 96, longest shortest path 7; violated: A1
+S6.s                   96   section 7f: states 96, longest shortest path 7; violated: A1
+T1.n               13,075   section 11: sum over 9 lines
+T2.n                   10   section 11: sum over 10 lines
+T2.s              576,565   section 11: sum over 10 lines
+T3.n                  402   section 11: sum over 4 lines
+T4.n                   62   section 12: sum over 11 lines
+T4.s              173,277   section 12: sum over 11 lines
+T5.n                  825   section 12: sum over 11 lines
+T5.views           20,563   section 12: sum over 11 lines
+T6.each               100   section 12: none of the two may be proposed: 100 of 100 schedules without an outcome by view 60
+T6.n                  200   section 12: sum over 2 lines
+T6.none               100   section 12: none of the two may be proposed: 100 of 100 schedules without an outcome by view 60
+T7.n                   22   section 17: sum over 7 lines
+T7.s            8,600,669   section 17: sum over 7 lines
+T8.n                    6   section 17: m=3 l=2 beta=1 tau=2, stable by view 1, 6 orders of coordinators, target view 2: 460504 states; all live accept in it in every run for 0 of 6 orders; stuck states 0   (v * tau = 4 * beta)
+T8.s              460,504   section 17: m=3 l=2 beta=1 tau=2, stable by view 1, 6 orders of coordinators, target view 2: 460504 states; all live accept in it in every run for 0 of 6 orders; stuck states 0   (v * tau = 4 * beta)
+V1.n                    1   section 5f: states 108, longest shortest path 7; violated: A1, A2
+V1.s                  108   section 5f: states 108, longest shortest path 7; violated: A1, A2
+X.n                 1,740   section 10: sum over 8 lines
+X.s             1,016,212   section 10: sum over 8 lines
+Y1.n                    1   section 6a: states 76, longest shortest path 10; violated: ONCE
+Y1.s                   76   section 6a: states 76, longest shortest path 10; violated: ONCE
+Y2.n                    1   section 6b: states 32, longest shortest path 6; violated: none
+Y2.s                   32   section 6b: states 32, longest shortest path 6; violated: none
+Y3.n                    1   section 6c: states 20, longest shortest path 6; violated: ONCE
+Y3.s                   20   section 6c: states 20, longest shortest path 6; violated: ONCE

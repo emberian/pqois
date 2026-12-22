@@ -694,9 +694,9 @@ applied $\fail$, then every arbiter is unsafe.
 \end{res}
 
 \begin{res}[termination and non-triviality]\label{res:live}
-Let every arbiter be safe and live, and let a correct relayer serve the transaction. A live safe participant that has locked applies an outcome at most $C + m(w+1)(C+\delta)$ after the network has stabilized,
+Let every arbiter be safe and live, and let a correct relayer serve the transaction. A live safe participant that has locked applies an outcome at most $C + m(g+1)(C+\delta)$ after the network has stabilized,
 $R_1$ has reached height $d$ and the lock is certified, provided that the outcome is $\fail$ or that every other participant has a canonical checkpoint in $F$ and satisfies (S2). The other participants may have crashed. If all instances are safe and live and the locks reach $R_1$ in time, every participant applies $\com$.
-\rpart{Assumes.} Instances are live at $F$'s threshold in every epoch that the transaction spans. $C$ bounds the time to certify a request, $\delta$ the delay of the relayer, and $w$ the number of handovers that an instance records while one request waits. Without handovers the bound is $(m+1)C + m\delta$.
+\rpart{Assumes.} Instances are live at $F$'s threshold in every epoch that the transaction spans. $C$ bounds the time to certify a request, $\delta$ the delay of the relayer, and $g$ the number of handovers that an instance records while one request waits. Without handovers the bound is $(m+1)C + m\delta$.
 \rpart{Does not cover.} A commit if another participant forks at a handover. It can then block forever, although every arbiter is safe and live. Unsafe arbiters that continue to answer. Leaders of $R_1$ that omit a commit until the deadline, which leads to a valid fail.
 \end{res}
 

@@ -1,0 +1,161 @@
+\begin{table*}[p]
+\caption{Runs of the model. ``Assignments'' counts the choices of unsafe and crashed sets enumerated; ``states'' is
+the total over them. Rows marked $*$ are runs of the second formulation. In the rows with one assignment the configuration has every instance safe and live except
+those named. A1: two safe participants apply different outcomes. A2: commit applied with a lock missing. A3: a
+live safe participant stays locked. $k$ participants, $m$ arbiters.}\label{tab:runs}
+\centering\small
+\begin{tabularx}{\textwidth}{@{}l>{\RR}p{0.39\textwidth}rr>{\RR}X@{}}
+\toprule
+Row & Configuration & Assignments & States & Result \\
+\midrule
+B & the protocol, $(k, m)$ from $(2,1)$ to $(3,3)$ & <B.n> & <B.s> &
+  A1 fails iff every arbiter is unsafe and two participants are safe; A3 fails iff an arbiter has crashed; A2 never;
+  each A1 failure has an incompatible pair for every arbiter; no safe instance has one \\
+O & participants as arbiters, $k \le 3$, $m \le k$ & <O.n> & <O.s> &
+  A1 fails only for one arbiter among three participants \\
+N & all safe, live and timely, $(k,m)$ from $(2,1)$ to $(3,2)$ & <N.n> & <N.s> & commit everywhere is the only end \\
+E0 & cooperative termination without the clause for a participant that has not locked & <E0.n> & <E0.s> & A3 \\
+E1 & cooperative termination, $m = 1$, $k = 2, 3$ & <E1.n> & <E1.s> &
+  A1 fails iff two participants are safe and the arbiter is unsafe, or $k = 3$ and a participant is; with all
+  safe, A3 fails iff a participant has crashed \\
+E2 & cooperative termination, $k = 3$, one participant unsafe & <E2.n> & <E2.s> & A1, A3 \\
+E3 & cooperative termination, $m = 2$, $k = 2, 3$ & <E3.n> & <E3.s> & as E1, with ``every arbiter'' \\
+E4 & cooperative termination with a fallback arbiter, $m = 1$ & <E4.n> & <E4.s> & see Appendix~\ref{app:exit} \\
+X$*$ & the protocol, and cooperative termination, $k \le 3$, $m \le 2$ & <X.n> & <X.s> & as B and E1; every A1 failure has a
+  incompatible pair for every arbiter or, with cooperative termination, for a participant \\
+E5 & cooperative termination, participants do not record which transactions they applied & <E5.n> & <E5.s> & A1; a safe instance has an incompatible pair \\
+E7$*$ & cooperative termination, one object a version early, refusals dropped when the version changes & <E7.n> & <E7.s> & A1; a safe instance has an
+  incompatible pair \\
+E8$*$ & as E7, refusals kept until the last height & <E8.n> & <E8.s> & none \\
+E6$*$ & cooperative termination, $k = 3$, one participant unsafe, another crashed & <E6.n> & <E6.s> & A1, A3; without cooperative termination, none \\
+E9$*$ & as E8, no named owner initiates it, the object's present owner may freeze & <E9.n> & <E9.s> & a third party forces cooperative termination \\
+E10$*$ & as E9, only the owner that the descriptor names may & <E10.n> & <E10.s> & none \\
+\midrule
+V1 & participants do not check locks; arbiter unsafe & <V1.n> & <V1.s> & A1, A2 \\
+L1 & locks time out locally & <L1.n> & <L1.s> & A1, with no incompatible pair \\
+I1 & two independent arbiters, both needed & <I1.n> & <I1.s> & A3 \\
+I2 & three independent, two needed, one crashed & <I2.n> & <I2.s> & A3 \\
+I3 & three independent, two needed, one unsafe & <I3.n> & <I3.s> & A1 \\
+C1 & only the last of two arbiters is checked; it is unsafe & <C1.n> & <C1.s> & A1 \\
+P1 & the arbiter deletes the record of a completed transaction & <P1.n> & <P1.s> & A1; a safe instance has an incompatible pair \\
+P2$*$ & as P1, a second arbiter keeps its record & <P2.n> & <P2.s> & a safe instance has an incompatible pair \\
+F1$*$ & fail on a free object without the owner's signature & <F1.n> & <F1.s> & a third party's descriptor changes the version \\
+F2$*$ & fail on a free object at any height & <F2.n> & <F2.s> & an old descriptor cancels a later operation \\
+F3$*$ & with both guards & <F3.n> & <F3.s> & neither \\
+Q1 & the arbiter stops answering for an old transaction & <Q1.n> & <Q1.s> & A3 \\
+Q2 & as Q1, with last heights for locks & <Q2.n> & <Q2.s> & A3 \\
+Q3 & last heights, and the arbiter always answers & <Q3.n> & <Q3.s> & none \\
+Y1 & no versions in the descriptor & <Y1.n> & <Y1.s> & one certificate applied twice \\
+Y2 & as Y1, with versions & <Y2.n> & <Y2.s> & none \\
+Y3 & an instance creates an output without locking & <Y3.n> & <Y3.s> & output created twice \\
+\bottomrule
+\end{tabularx}
+\end{table*}
+
+\begin{table*}[p]
+\caption{Runs of the model, continued: one object in two transactions (D), joint custody (J), encrypted payloads (S) and handovers (H). Columns and marks as in Table~\ref{tab:runs}. ``Twice'': one object committed in two
+transactions.}\label{tab:runsb}
+\centering\small
+\begin{tabularx}{\textwidth}{@{}l>{\RR}p{0.39\textwidth}rr>{\RR}X@{}}
+\toprule
+Row & Configuration & Assignments & States & Result \\
+\midrule
+D1 & two transactions on one version; that participant unsafe & <D1.n> & <D1.s> & twice \\
+D2 & as D1, a safe co-signer of locks & <D2.n> & <D2.s> & none \\
+D3 & a second transaction on the next version; safe co-signer of locks & <D3.n> & <D3.s> &
+  twice, with no incompatible pair \\
+D4 & as D3, the co-signer executes every operation on the object & <D4.n> & <D4.s> & none \\
+D5 & as D4, the co-signer unsafe & <D5.n> & <D5.s> & twice \\
+D6 & as D4, the first transaction's arbiter unsafe & <D6.n> & <D6.s> & twice \\
+D7 & as D1, one safe first arbiter with the rule of Proposition~\ref{prop:index} & <D7.n> & <D7.s> & none \\
+D8$*$ & as D7, a second transaction on the next version & <D8.n> & <D8.s> & twice \\
+D9$*$ & joint custody for every statement, both versions & <D9.n> & <D9.s> & twice iff both custodians are unsafe or, on the next
+  version, $R_1$ is \\
+J0$*$ & jointly held object, fail only for a locked one & <J0.n> & <J0.s> & the two copies diverge \\
+J1$*$ & jointly held object & <J1.n> & <J1.s> & none \\
+J3$*$ & as J1, the owner reuses the version after both last heights & <J3.n> & <J3.s> & none \\
+J4$*$ & as J3, fail on a free object at any height & <J4.n> & <J4.s> & an old descriptor cancels it; the two copies diverge \\
+J5$*$ & as J3, one custodian unsafe & <J5.n> & <J5.s> & a late lock cancels the later operation \\
+J2$*$ & jointly held object, with cooperative termination & <J2.n> & <J2.s> & A1 between the custodians, A3 \\
+\midrule
+S1 & two arbiters release on their own decision; $R_2$ unsafe & <S1.n> & <S1.s> & decryption with no outcome certificate \\
+S2 & as S1, release on the outcome certificate & <S2.n> & <S2.s> & none \\
+S3 & one unsafe arbiter holds the key & <S3.n> & <S3.s> & decryption while the payer applies fail; A1 \\
+S4 & encrypted to the arbiter, with cooperative termination, all safe & <S4.n> & <S4.s> & decryption while the payer applies fail \\
+S5 & encrypted to the payment, with cooperative termination, all safe & <S5.n> & <S5.s> & none \\
+S6 & encrypted to the payment, arbiter unsafe & <S6.n> & <S6.s> & A1; the payload stays confidential \\
+\midrule
+H1 & handover during a transaction; any epoch accepted & <H1.n> & <H1.s> & A1, A2 \\
+H2 & only the latest recorded epoch and statements under boundary digests accepted & <H2.n> & <H2.s> & A1, A2, A3 \\
+H3 & as H2, and retired validator sets stay safe until all verifiers have recorded the handover; also if $I_1$ crashes after it & <H3.n> & <H3.s> & none \\
+H4 & as H3, with a trusting period & <H4.n> & <H4.s> & none \\
+H5 & as H3 and H4 with $I_1$ crashed, statements under boundary digests not accepted & <H5.n> & <H5.s> & A3 \\
+H6 & 3 and 4 epochs; validator sets safe while a verifier may accept them; boundary digest not signed & <H6.n> & <H6.s> & accepted statements on two chains \\
+H7 & as H6, and while a validator of the next epoch may & <H7.n> & <H7.s> & accepted statements on two chains \\
+H8 & as H6, and while a validator of any later epoch may & <H8.n> & <H8.s> & none \\
+H9 & as H6, boundary digest in the signed bytes & <H9.n> & <H9.s> & none \\
+\bottomrule
+\end{tabularx}
+\end{table*}
+
+\begin{table*}[p]
+\caption{Runs of the model, continued: verification of an instance (H), evidence after an unsafe validator set (G), and inherited state (K). Columns as in Table~\ref{tab:runs}. For runs that are not state spaces the first number counts cases or schedules.}\label{tab:runsc}
+\centering\small
+\begin{tabularx}{\textwidth}{@{}l>{\RR}p{0.39\textwidth}rr>{\RR}X@{}}
+\toprule
+Row & Configuration & Assignments & States & Result \\
+\midrule
+H10 & no validator set corrupted beyond $f$, a third party's transaction with a false checkpoint; start from the latest recorded consensus state & <H10.n> & <H10.s> & A1 if the
+  arbiter is misrepresented; A2, A3 if a participant is \\
+H11 & as H10, start from a sequence with the checkpoint's epoch number & <H11.n> & <H11.s> & as H10 \\
+H12 & as H10, start from the checkpoint & <H12.n> & <H12.s> & none \\
+H13 & arbiter's validator set grows from 4 to 10, $f$ corrupt in each, threshold fixed at 3 & <H13.n> & <H13.s> & A1 \\
+H14 & it shrinks from 10 to 4, threshold fixed at 7 & <H14.n> & <H14.s> & A3 \\
+H15 & as H13 and H14, threshold by rule & <H15.n> & <H15.s> & none \\
+H16 & validator by validator, 4 epochs, late corruption, random schedules; validator sets of 4, and of 4, 10, 4, 7 & <H16.n> & & none; two chains in <H16.digest> of <H16.each> if the
+  boundary digest is not checked, in <H16.fixed> of <H16.each> with the threshold fixed at 3 \\
+H17 & two handovers, false checkpoints, late corruption, second handovers and misled validators together & <H17.n> & <H17.s> & none \\
+H18 & as H17, consensus states without the quorum parameters & <H18.n> & <H18.s> & A1 if the arbiter is misrepresented, A2 if a participant is \\
+H19 & as H17, retired validator sets corrupted at any time; boundary digest not checked & <H19.n> & <H19.s> & A1 \\
+H20 & as H17, a participant's second validator set unsafe while active & <H20.n> & <H20.s> & A1, A2 \\
+\midrule
+G1 & receipts of an honest validator set after an unsafe one; every statement counts & <G1.n> & & honest validators identified in <G1.bad> \\
+G2 & the start of the epoch taken from any handover supplied & <G2.n> & & the same <G2.bad> \\
+G3 & heights are labels that a validator writes & <G3.n> & & the same <G3.bad> \\
+G4 & the start taken from the boundary digest in the certificates & <G4.n> & & none \\
+G5 & two certificates not on one chain, or one that continues after the handover of the other, $n = 4, 5$; honest validators sign what the rules allow & <G5.n> & & at least $2\kappa - n$ identified, none honest \\
+G6 & as G5, one of three signing rules omitted & <G6.n> & & an honest validator identified in <G6.bad>, some for each rule \\
+G7 & $\com$ and $\fail$ by one or two of three validator sets, each honest or unsafe & <G7.n> & & a validator set identified in each, never an honest one \\
+G8 & quorum parameters, $n \le 13$ & <G8.n> & & two quorums can share $f$ or fewer in <G8.bad>; in none of the <G8.valid> valid ones \\
+G9 & a list of up to 13 keys with a stated size $n \le 13$, $q \le n$ and $2q - n > f$ & <G9.n> & & two certificates can share $f$ signers or fewer in <G9.bad>; in none of the <G9.valid> in which $n$ is the number of keys \\
+\midrule
+K1 & linked list of leaves, any inserted set of up to 3; insert an absent key & <K1.n> & & shown absent afterwards in <K1.bad> \\
+K2 & tree with positions determined by key, any initial tree of depth 3 & <K2.n> & & never \\
+K3 & a third party's refused transactions, up to <K3.max> & <K3.n> & & one hash each in a table; one root in a dictionary \\
+K4 & one object from each of <K4.initial> inherited states, three transactions, cooperative termination & <K4.n> & <K4.s> & no incompatible pair by the rules; one if an application does not overwrite the entry for its version or does not check the version, or a refusal is not recorded \\
+K5 & leaves inserted beyond the stated number of blocks & <K5.n> & & $\com$ and $\fail$ shown under one digest in <K5.bad> of <K5.each> if positions are not compared with the number, else never \\
+\bottomrule
+\end{tabularx}
+\end{table*}
+
+\begin{table*}[p]
+\caption{Runs of the model, continued: the liveness trade-off and the view protocol (T). Columns as in Table~\ref{tab:runs}. For runs that are not state spaces the first number counts cases or schedules.}\label{tab:runsd}
+\centering\small
+\begin{tabularx}{\textwidth}{@{}l>{\RR}p{0.39\textwidth}rr>{\RR}X@{}}
+\toprule
+Row & Configuration & Assignments & States & Result \\
+\midrule
+T1 & the proof of Theorem~\ref{thm:lower} on random protocols & <T1.n> &  & a violation in each \\
+T2 & the protocol of Theorem~\ref{thm:tight}, five pairs $(m,l)$ & <T2.n> & <T2.s> & A1 fails iff
+  $s < 2(m-l)+1$ \\
+T3 & its termination, simulated, $m = 3$, $l = 2$ & <T3.n> & & no outcome in one schedule if one statement suffices to enter a view; otherwise
+  always one \\
+T4 & one view of that protocol with a live coordinator, $m = 3, 4, 5$, every $l > m/2$ & <T4.n> & <T4.s> & the first to leave has counted at most $4\beta$ ticks before all accept;
+  $3\beta$ if $l = m$ \\
+T5 & the whole protocol, the same $m$ and $l$, the others slow or unsafe, sampled schedules & <T5.n> & & all live accept in each of <T5.views> late views with a live coordinator \\
+T6 & $m = 3$, $l = 2$, two outcomes prepared in one view & <T6.n> & & no outcome in <T6.none> of <T6.each> if neither may be proposed; one in <T6.none> of <T6.each> if either may \\
+T7 & whole runs of that protocol, every schedule, $l = 2$, $m = 2, 3$, $w\tau > 4\beta$ & <T7.n> & <T7.s> & all live accept in the first such view; no stuck state \\
+T8 & as T7, $m = 3$, $w\tau = 4\beta$ & <T8.n> & <T8.s> & a live arbiter leaves before all accept, for every order of coordinators \\
+\bottomrule
+\end{tabularx}
+\end{table*}
