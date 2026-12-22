@@ -60,13 +60,18 @@
 \end{center}
 \vspace{0.6ex}
 {\small\noindent\textbf{Abstract.}\quad
-Two Byzantine fault-tolerant instances each hold an object, and one step must change both or neither. The
-instances are founded independently, so any of them may be corrupt as a whole. In our protocol the parties name a
-chain of arbiter instances, and each side checks every certificate itself. Safe sides agree if one arbiter is safe, even
-when rosters change in the middle of the step. If they disagree, then at every arbiter more than $f$ members of one roster
-have signed what no honest member signs. The price is that every arbiter must answer, and it is forced: if agreement needs
-$s$ safe arbiters of $m$, and a side can finish with $l$ live ones, then $l > m/2$ and $s \ge 2(m-l)+1$. Every such point is
-attained. Agreement and its evidence are machine-checked in Isabelle/HOL.\par}
+Atomic commit across independent Byzantine fault-tolerant (BFT) state machines, as in a cross-chain exchange, must
+tolerate the failure of a whole instance: an instance in which more than a third of the validators are corrupt can
+certify conflicting outcomes to different parties. We present an atomic commit protocol in which the participants
+designate a chain of $m$ arbiter instances and verify every finality certificate themselves, including across
+validator-set changes that occur during the protocol. We establish three properties. \emph{Safety:} correct participants
+never apply different outcomes if at least one arbiter is safe, with no assumption on the others. \emph{Accountability:}
+any disagreement yields transferable evidence that identifies, at every arbiter, more than $f$ misbehaving members of
+one validator set, without re-executing any ledger. \emph{Liveness:} termination requires all $m$ arbiters to be live,
+and we prove that this cost is inherent: in any protocol whose agreement requires $s$ safe arbiters and whose
+termination requires $l$ live ones, $l > m/2$ and $s \ge 2(m-l)+1$. We show that every such pair $(s, l)$ is
+achievable. Safety, validity and accountability are machine-checked in Isabelle/HOL; liveness and the lower bound are
+proved on paper.\par}
 \vspace{2.5ex}
 }]
 
