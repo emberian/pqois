@@ -95,6 +95,7 @@ def compute(text):
             J4="two holders, the owner reuses", J5="the first holder unsafe",
             J2="jointly held object with the exit").items():
         st(row, "10", pattern, count=1)
+    st("J6", "10", "jointly held object, every unsafe", count=1, n="sum")
     st("F3", "10", "every guard checks", "no fail on a free object after",
        count=2)
 
@@ -217,6 +218,9 @@ def compute(text):
             M7="confirm in the same situation",
             M8="a participant that sees the conflict gives up").items():
         st(row, "18", pattern, count=1)
+    st("M9", "18", r"^   the same, k=2, m=1: ", count=1, n="sum")
+    st("M10", "18", "checked by recorded, k=", count=3, n="sum")
+    st("M11", "18", "checked by own proof, k=", count=3, n="sum")
     return t
 
 

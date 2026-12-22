@@ -2,53 +2,53 @@
 \begin{table*}[p]
 \caption{Runs of the model. ``Assignments'' counts the choices of unsafe and crashed sets enumerated; ``states'' is
 the total over them. Rows marked $*$ are runs of the second formulation. In the rows with one assignment the configuration has every instance safe and live except
-those named. A1: two safe participants apply different outcomes. A2: commit applied with a lock missing. A3: a
-live safe participant stays locked. $k$ participants, $m$ arbiters.}\label{tab:runs}
+those named. All runs are of the rules of Table~\ref{tab:rules}, with confirmations, except for the rule that a row changes. A1: two safe participants apply different outcomes. A2: commit applied with a lock missing. A3: a
+live safe participant stays locked. An unsafe arbiter that has not crashed is taken to certify at some point an outcome that the rules allow, in addition to anything else. $k$ participants, $m$ arbiters.}\label{tab:runs}
 \centering\small
 \begin{tabularx}{\textwidth}{@{}l>{\RR}p{0.39\textwidth}rr>{\RR}X@{}}
 \toprule
 Row & Configuration & Assignments & States & Result \\
 \midrule
-B & the protocol, $(k, m)$ from $(2,1)$ to $(3,3)$ & 6,720 & 2,320,880 &
-  A1 fails iff every arbiter is unsafe and two participants are safe; A3 fails iff an arbiter has crashed; A2 never;
+B & the protocol, $(k, m)$ from $(2,1)$ to $(3,3)$ & 6,720 & 8,501,856 &
+  A1 fails iff every arbiter is unsafe and two participants are safe; A3 fails iff an arbiter has crashed or, for $m \ge 2$, $R_1$ is unsafe; A2 never;
   each A1 failure has an incompatible pair for every arbiter; no safe instance has one \\
-O & participants as arbiters, $k \le 3$, $m \le k$ & 224 & 43,144 &
-  A1 fails only for one arbiter among three participants \\
-N & all safe, live and timely, $(k,m)$ from $(2,1)$ to $(3,2)$ & 5 & 65 & commit everywhere is the only end \\
-E0 & cooperative termination without the clause for a participant that has not locked & 1 & 84 & A3 \\
-E1 & cooperative termination, $m = 1$, $k = 2, 3$ & 320 & 473,992 &
+O & participants as arbiters, $k \le 3$, $m \le k$ & 224 & 208,908 &
+  A1 fails only for one arbiter among three participants; A3 as in B \\
+N & all safe, live and timely, $(k,m)$ from $(2,1)$ to $(3,2)$ & 5 & 88 & commit everywhere is the only end \\
+E0 & cooperative termination without the clause for a participant that has not locked & 1 & 168 & A3 \\
+E1 & cooperative termination, $m = 1$, $k = 2, 3$ & 320 & 2,100,968 &
   A1 fails iff two participants are safe and the arbiter is unsafe, or $k = 3$ and a participant is; with all
   safe, A3 fails iff a participant has crashed \\
-E2 & cooperative termination, $k = 3$, one participant unsafe & 1 & 750 & A1, A3 \\
-E3 & cooperative termination, $m = 2$, $k = 2, 3$ & 94 & 171,302 & as E1, with ``every arbiter'' \\
-E4 & cooperative termination with a fallback arbiter, $m = 1$ & 319 & 348,952 & see Appendix~\ref{app:exit} \\
-X$*$ & the protocol, and cooperative termination, $k \le 3$, $m \le 2$ & 1,740 & 1,016,212 & as B and E1; every A1 failure has a
+E2 & cooperative termination, $k = 3$, one participant unsafe & 1 & 1,958 & A1, A3 \\
+E3 & cooperative termination, $m = 2$, $k = 2, 3$ & 94 & 752,034 & as E1, with ``every arbiter'' \\
+E4 & cooperative termination with a fallback arbiter, $m = 1$ & 319 & 1,242,542 & see Appendix~\ref{app:exit} \\
+X$*$ & the protocol, and cooperative termination, $k \le 3$, $m \le 2$ & 1,740 & 5,194,960 & A1 and A3 as in B and E1; every A1 failure has a
   incompatible pair for every arbiter or, with cooperative termination, for a participant \\
-E5 & cooperative termination, participants do not record which transactions they applied & 1 & 220 & A1; a safe instance has an incompatible pair \\
-E7$*$ & cooperative termination, one object a version early, refusals dropped when the version changes & 1 & 947 & A1; a safe instance has an
+E5 & cooperative termination, participants do not record which transactions they applied & 1 & 388 & A1; a safe instance has an incompatible pair \\
+E7$*$ & cooperative termination, one object a version early, refusals dropped when the version changes & 1 & 1,451 & A1; a safe instance has an
   incompatible pair \\
-E8$*$ & as E7, refusals kept until the last height & 1 & 704 & none \\
-E6$*$ & cooperative termination, $k = 3$, one participant unsafe, another crashed & 1 & 1,500 & A1, A3; without cooperative termination, none \\
-E9$*$ & as E8, no named owner initiates it, the object's present owner may freeze & 1 & 382 & a third party forces cooperative termination \\
-E10$*$ & as E9, only the owner that the descriptor names may & 1 & 160 & none \\
+E8$*$ & as E7, refusals kept until the last height & 1 & 1,040 & none \\
+E6$*$ & cooperative termination, $k = 3$, one participant unsafe, another crashed & 1 & 3,916 & A1, A3; without cooperative termination, none \\
+E9$*$ & as E8, no named owner initiates it, the object's present owner may freeze & 1 & 454 & a third party forces cooperative termination \\
+E10$*$ & as E9, only the owner that the descriptor names may & 1 & 232 & none \\
 \midrule
-V1 & participants do not check locks; arbiter unsafe & 1 & 108 & A1, A2 \\
-L1 & locks time out locally & 1 & 52 & A1, with no incompatible pair \\
-I1 & two independent arbiters, both needed & 1 & 46 & A3 \\
-I2 & three independent, two needed, one crashed & 1 & 152 & A3 \\
-I3 & three independent, two needed, one unsafe & 1 & 284 & A1 \\
-C1 & only the last of two arbiters is checked; it is unsafe & 1 & 180 & A1 \\
-P1 & the arbiter deletes the record of a completed transaction & 1 & 70 & A1; a safe instance has an incompatible pair \\
-P2$*$ & as P1, a second arbiter keeps its record & 1 & 81 & a safe instance has an incompatible pair \\
+V1 & participants confirm without verifying the locks; arbiter unsafe & 1 & 220 & A1, A2 \\
+L1 & locks time out locally & 1 & 88 & A1, with no incompatible pair \\
+I1 & two independent arbiters, both needed & 1 & 70 & A3 \\
+I2 & three independent, two needed, one crashed & 1 & 215 & A3 \\
+I3 & three independent, two needed, one unsafe & 1 & 416 & A1 \\
+C1 & only the last of two arbiters is checked; it is unsafe & 1 & 288 & A1 \\
+P1 & the arbiter deletes the record of a completed transaction & 1 & 100 & A1; a safe instance has an incompatible pair \\
+P2$*$ & as P1, a second arbiter keeps its record & 1 & 117 & a safe instance has an incompatible pair \\
 F1$*$ & fail on a free object without the owner's signature & 1 & 12 & a third party's descriptor changes the version \\
-F2$*$ & fail on a free object at any height & 1 & 225 & an old descriptor cancels a later operation \\
-F3$*$ & with both guards & 2 & 212 & neither \\
-Q1 & the arbiter stops answering for an old transaction & 1 & 36 & A3 \\
-Q2 & as Q1, with last heights for locks & 1 & 144 & A3 \\
-Q3 & last heights, and the arbiter always answers & 1 & 128 & none \\
-Y1 & no versions in the descriptor & 1 & 76 & one certificate applied twice \\
-Y2 & as Y1, with versions & 1 & 32 & none \\
-Y3 & an instance creates an output without locking & 1 & 20 & output created twice \\
+F2$*$ & fail on a free object at any height & 1 & 297 & an old descriptor cancels a later operation \\
+F3$*$ & with both guards & 2 & 284 & neither \\
+Q1 & the arbiter stops answering for an old transaction & 1 & 57 & A3 \\
+Q2 & as Q1, with last heights for locks & 1 & 228 & A3 \\
+Q3 & last heights, and the arbiter always answers & 1 & 200 & none \\
+Y1 & no versions in the descriptor & 1 & 165 & one certificate applied twice \\
+Y2 & as Y1, with versions & 1 & 50 & none \\
+Y3 & an instance creates an output without locking & 1 & 24 & output created twice \\
 \bottomrule
 \end{tabularx}
 \end{table*}
@@ -61,36 +61,37 @@ transactions.}\label{tab:runsb}
 \toprule
 Row & Configuration & Assignments & States & Result \\
 \midrule
-D1 & two transactions on one version; that participant unsafe & 1 & 400 & twice \\
-D2 & as D1, a safe co-signer of locks & 1 & 640 & none \\
-D3 & a second transaction on the next version; safe co-signer of locks & 1 & 784 &
+D1 & two transactions on one version; that participant unsafe & 1 & 1,936 & twice \\
+D2 & as D1, a safe co-signer of locks & 1 & 2,816 & none \\
+D3 & a second transaction on the next version; safe co-signer of locks & 1 & 3,600 &
   twice, with no incompatible pair \\
-D4 & as D3, the co-signer executes every operation on the object & 1 & 656 & none \\
-D5 & as D4, the co-signer unsafe & 1 & 784 & twice \\
-D6 & as D4, the first transaction's arbiter unsafe & 1 & 2,024 & twice \\
-D7 & as D1, one safe first arbiter with the rule of Proposition~\ref{prop:index} & 1 & 384 & none \\
-D8$*$ & as D7, a second transaction on the next version & 1 & 232 & twice \\
-D9$*$ & joint custody for every statement, both versions & 32 & 242,440 & twice iff both custodians are unsafe or, on the next
+D4 & as D3, the co-signer executes every operation on the object & 1 & 2,960 & none \\
+D5 & as D4, the co-signer unsafe & 1 & 3,600 & twice \\
+D6 & as D4, the first transaction's arbiter unsafe & 1 & 10,992 & twice \\
+D7 & as D1, one safe first arbiter with the rule of Proposition~\ref{prop:index} & 1 & 1,920 & none \\
+D8$*$ & as D7, a second transaction on the next version & 1 & 1,168 & twice \\
+D9$*$ & joint custody for every statement, both versions & 32 & 1,647,644 & twice iff both custodians are unsafe or, on the next
   version, $R_1$ is \\
-J0$*$ & jointly held object, fail only for a locked one & 1 & 59 & the two copies diverge \\
-J1$*$ & jointly held object & 1 & 96 & none \\
-J3$*$ & as J1, the owner reuses the version after both last heights & 1 & 1,224 & none \\
-J4$*$ & as J3, fail on a free object at any height & 1 & 1,465 & an old descriptor cancels it; the two copies diverge \\
-J5$*$ & as J3, one custodian unsafe & 1 & 386 & a late lock cancels the later operation \\
-J2$*$ & jointly held object, with cooperative termination & 1 & 555 & A1 between the custodians, A3 \\
+J0$*$ & jointly held object, fail only for a locked one & 1 & 129 & the two copies diverge \\
+J1$*$ & jointly held object & 1 & 166 & none \\
+J3$*$ & as J1, the owner reuses the version after both last heights & 1 & 1,784 & none \\
+J4$*$ & as J3, fail on a free object at any height & 1 & 2,025 & an old descriptor cancels it; the two copies diverge \\
+J5$*$ & as J3, one custodian unsafe & 1 & 884 & a late lock cancels the later operation \\
+J6$*$ & jointly held object, every unsafe and crashed set & 256 & 84,512 & A1 fails iff the arbiter is unsafe and two of the three holders are safe; A3 fails iff the arbiter has crashed; the two copies diverge iff both custodians are safe and one has crashed \\
+J2$*$ & jointly held object, with cooperative termination & 1 & 1,115 & A1 between the custodians, A3 \\
 \midrule
-S1 & two arbiters release on their own decision; $R_2$ unsafe & 1 & 224 & decryption with no outcome certificate \\
-S2 & as S1, release on the outcome certificate & 1 & 216 & none \\
-S3 & one unsafe arbiter holds the key & 1 & 192 & decryption while the payer applies fail; A1 \\
-S4 & encrypted to the arbiter, with cooperative termination, all safe & 1 & 143 & decryption while the payer applies fail \\
-S5 & encrypted to the payment, with cooperative termination, all safe & 1 & 115 & none \\
-S6 & encrypted to the payment, arbiter unsafe & 1 & 96 & A1; the payload stays confidential \\
+S1 & two arbiters release on their own decision; $R_2$ unsafe & 1 & 332 & decryption with no outcome certificate \\
+S2 & as S1, release on the outcome certificate & 1 & 324 & none \\
+S3 & one unsafe arbiter holds the key & 1 & 336 & decryption while the payer applies fail; A1 \\
+S4 & encrypted to the arbiter, with cooperative termination, all safe & 1 & 227 & decryption while the payer applies fail \\
+S5 & encrypted to the payment, with cooperative termination, all safe & 1 & 199 & none \\
+S6 & encrypted to the payment, arbiter unsafe & 1 & 168 & A1; the payload stays confidential \\
 \midrule
-H1 & handover during a transaction; any epoch accepted & 1 & 29,461 & A1, A2 \\
-H2 & only the latest recorded epoch and statements under boundary digests accepted & 1 & 24,890 & A1, A2, A3 \\
-H3 & as H2, and retired validator sets stay safe until all verifiers have recorded the handover; also if $I_1$ crashes after it & 2 & 10,332 & none \\
-H4 & as H3, with a trusting period & 2 & 45,400 & none \\
-H5 & as H3 and H4 with $I_1$ crashed, statements under boundary digests not accepted & 2 & 78,792 & A3 \\
+H1 & handover during a transaction; any epoch accepted & 1 & 113,335 & A1, A2 \\
+H2 & only the latest recorded epoch and statements under boundary digests accepted & 1 & 93,309 & A1, A2 \\
+H3 & as H2, and retired validator sets stay safe until all verifiers have recorded the handover; also if $I_1$ crashes after it & 2 & 30,552 & none \\
+H4 & as H3, with a trusting period & 2 & 154,600 & none \\
+H5 & as H3 and H4, the arbiter crashes after its handover, statements under boundary digests not accepted & 2 & 378,753 & A3, also when the arbiter has decided \\
 H6 & 3 and 4 epochs; validator sets safe while a verifier may accept them; boundary digest not signed & 2 & 23,229 & accepted statements on two chains \\
 H7 & as H6, and while a validator of the next epoch may & 2 & 10,500 & accepted statements on two chains \\
 H8 & as H6, and while a validator of any later epoch may & 2 & 5,741 & none \\
@@ -106,19 +107,19 @@ H9 & as H6, boundary digest in the signed bytes & 2 & 17,906 & none \\
 \toprule
 Row & Configuration & Assignments & States & Result \\
 \midrule
-H10 & no validator set corrupted beyond $f$, a third party's transaction with a false checkpoint; start from the latest recorded consensus state & 4 & 242,397 & A1 if the
-  arbiter is misrepresented; A2, A3 if a participant is \\
-H11 & as H10, start from a sequence with the checkpoint's epoch number & 4 & 197,656 & as H10 \\
-H12 & as H10, start from the checkpoint & 4 & 165,816 & none \\
-H13 & arbiter's validator set grows from 4 to 10, $f$ corrupt in each, threshold fixed at 3 & 2 & 1,298 & A1 \\
-H14 & it shrinks from 10 to 4, threshold fixed at 7 & 2 & 446 & A3 \\
-H15 & as H13 and H14, threshold by rule & 4 & 2,078 & none \\
+H10 & no validator set corrupted beyond $f$, a third party's transaction with a false checkpoint; start from the latest recorded consensus state & 4 & 488,515 & A1 if the
+  arbiter is misrepresented; A2 if a participant is \\
+H11 & as H10, start from a sequence with the checkpoint's epoch number & 4 & 389,102 & as H10 \\
+H12 & as H10, start from the checkpoint & 4 & 318,402 & none \\
+H13 & arbiter's validator set grows from 4 to 10, $f$ corrupt in each, threshold fixed at 3 & 2 & 2,171 & A1 \\
+H14 & it shrinks from 10 to 4, threshold fixed at 7 & 2 & 746 & A3 \\
+H15 & as H13 and H14, threshold by rule & 4 & 3,488 & none \\
 H16 & validator by validator, 4 epochs, late corruption, random schedules; validator sets of 4, and of 4, 10, 4, 7 & 12,000 & & none; two chains in 41 of 6,000 if the
   boundary digest is not checked, in 2,034 of 6,000 with the threshold fixed at 3 \\
-H17 & two handovers, false checkpoints, late corruption, second handovers and misled validators together & 5 & 10,424 & none \\
-H18 & as H17, consensus states without the quorum parameters & 2 & 615,759 & A1 if the arbiter is misrepresented, A2 if a participant is \\
-H19 & as H17, retired validator sets corrupted at any time; boundary digest not checked & 2 & 254,497 & A1 \\
-H20 & as H17, a participant's second validator set unsafe while active & 1 & 4,115 & A1, A2 \\
+H17 & two handovers, false checkpoints, late corruption, second handovers and misled validators together & 5 & 24,821 & none \\
+H18 & as H17, consensus states without the quorum parameters & 2 & 1,323,915 & A1 if the arbiter is misrepresented, A2 if a participant is \\
+H19 & as H17, retired validator sets corrupted at any time; boundary digest not checked & 2 & 455,710 & A1 \\
+H20 & as H17, a participant's second validator set unsafe while active & 1 & 9,944 & A1, A2 \\
 \midrule
 G1 & receipts of an honest validator set after an unsafe one; every statement counts & 273 & & honest validators identified in 164 \\
 G2 & the start of the epoch taken from any handover supplied & 273 & & the same 164 \\
@@ -140,7 +141,7 @@ K5 & leaves inserted beyond the stated number of blocks & 7,168 & & $\com$ and $
 \end{table*}
 
 \begin{table*}[p]
-\caption{Runs of the model, continued: verification of the locks before the decision (M). An unsafe instance may show each verifier a different handover. Columns as in Table~\ref{tab:runs}.}\label{tab:runsm}
+\caption{Runs of the model, continued: verification of the locks before the decision (M). An unsafe instance may show each verifier a different handover, and need not certify anything. Rows M1, M4 to M6, M8 and M9 are of the variant without confirmations. Columns as in Table~\ref{tab:runs}.}\label{tab:runsm}
 \centering\small
 \begin{tabularx}{\textwidth}{@{}l>{\RR}p{0.39\textwidth}rr>{\RR}X@{}}
 \toprule
@@ -155,6 +156,9 @@ M5 & without confirmations, a lock receipt that conflicts with the recorded hand
 M6 & as M5, the arbiter unsafe, a retired validator set of a safe participant corrupted after all have recorded its handover & 1 & 3,200 & A1, A2, A3 \\
 M7 & as M6, the protocol with confirmations & 1 & 6,750 & A1, A3 \\
 M8 & without confirmations, a participant that sees the conflict applies $\fail$; $k = 3$, one participant unsafe & 1 & 1,212 & A1 \\
+M9 & as M8, $(k, m) = (2, 1)$, every unsafe and crashed set & 27 & 6,552 & as M2 \\
+M10 & cooperative termination, all participants safe and live, $(k, m) = (2,1), (3,1), (2,2)$; the arbiters' certificates are verified against the recorded handovers & 15 & 1,008,694 & A1 fails iff every arbiter is unsafe; after a freeze A3 fails iff an arbiter is unsafe \\
+M11 & as M10, they are verified as self-contained proofs & 15 & 1,008,694 & A1 as M10; A3 never after a freeze \\
 \bottomrule
 \end{tabularx}
 \end{table*}

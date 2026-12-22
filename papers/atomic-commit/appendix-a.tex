@@ -10,6 +10,7 @@ that schedules are sampled. Runs supplement the proofs and do not replace them.
 \caption{Status of every statement. M: machine-checked in Isabelle/HOL. P: proved on paper.}\label{tab:all}
 \centering\footnotesize
 \renewcommand{\isa}[1]{{\footnotesize\path{#1}}}
+\renewcommand{\arraystretch}{0.92}
 \begin{tabularx}{\textwidth}{@{}l>{\RR}p{0.19\textwidth}>{\RR}p{0.13\textwidth}>{\RR}X>{\RR}p{0.12\textwidth}@{}}
 \toprule
  & Statement & Status & Theorems & Runs \\
@@ -33,9 +34,10 @@ that schedules are sampled. Runs supplement the proofs and do not replace them.
 \ref{thm:valid} & validity & M & \isa{theorem_6_validity} & B, V1, M2, M4 \\
 \ref{thm:contain} & containment of losses & M & \isa{theorem_10_i}, \isa{theorem_10_ii_one_object}, \isa{theorem_10_ii_given_up}, \isa{theorem_10_ii_signed}, \isa{theorem_10_iii} & (iii): B, X \\
 \ref{thm:term} & termination & M; the time bound P & \isa{termination_whatever_others_do}, \isa{Q_applies_fail}, \isa{Q_applies_commit}; without confirmations \isa{never_applies} & M1--M3 \\
-\ref{prop:confirm} & a certified step before the decision & P & & M4--M8 \\
+\ref{prop:confirm} & necessity of a certified step before the decision & M, in a model without validator sets & \isa{unaware_no_commit}, \isa{step_needed}, \isa{step_needed_three}, \isa{step_needed_two} & M4--M6, M8, M9 \\
 \ref{prop:dead} & blocking by a crashed arbiter & P & & B \\
-\ref{thm:nontriv} & non-triviality & P & & N \\
+\ref{thm:nontriv} & non-triviality & M, from the commit of $R_1$ on & \isa{non_triviality}, \isa{confirm_enabled}, \isa{commit_enabled} & N \\
+\ref{lem:conftime} & time for the confirmations & P & & \\
 \midrule
 \ref{lem:across} & evidence across validator-set changes & M & \isa{lemma_24}, \isa{evidence_across_rosters}, \isa{judged_guilty}, \isa{participant_pairs_across_rosters} & G7 \\
 \midrule
@@ -49,8 +51,8 @@ that schedules are sampled. Runs supplement the proofs and do not replace them.
 \midrule
 \ref{thm:double} & double spending & (a), (c) P; (b) M & \isa{theorem_13b_lanes}, \isa{theorem_13b} & D1, signers \\
 \ref{prop:index} & shared first arbiter & P & & D7, D8 \\
-\ref{thm:joint} & joint custody & P & & D4--D6, D9, J0--J5 \\
-\ref{thm:exit} & cooperative termination & (a) to (c) M; (d) M up to delivery and ordering of requests & \isa{theorem_25a}, \isa{theorem_25b}, \isa{theorem_25b_safe}, \isa{theorem_25b_convicts}, \isa{theorem_6_validity}, \isa{freeze_enabled}, \isa{cooperative_termination_enabled}, \isa{refusal_invariant}, \isa{refusal_kept_while_needed}, \isa{refusal_dropped_early} & E0--E10, X \\
+\ref{thm:joint} & joint custody & P; one outcome and termination of the custodians M & \isa{one_outcome_for_all_custodians}, \isa{termination_whatever_others_do} & D4--D6, D9, J0--J6 \\
+\ref{thm:exit} & cooperative termination & (a) to (c) M; (d) M up to delivery and ordering of requests & \isa{theorem_25a}, \isa{theorem_25b}, \isa{theorem_25b_safe}, \isa{theorem_25b_convicts}, \isa{theorem_6_validity}, \isa{freeze_enabled}, \isa{cooperative_termination_enabled}, \isa{refusal_invariant}, \isa{refusal_kept_while_needed}, \isa{refusal_dropped_early} & E0--E10, X, M10, M11 \\
 \ref{prop:seal} & encrypted payloads & P & & S1--S6 \\
 \midrule
 \S\ref{sec:across} & dictionaries with positions determined by the key; missing Merkle paths; sorted lists; block tree & M, not joined to the protocol & \isa{one_leaf}, \isa{dictionary_is_a_function}, \isa{updates_look}, \isa{written_entry_stays}, \isa{unopenable_stays}, \isa{sorted_list_fails}, \isa{sorted_list_honest}, \isa{blocks_shown}, \isa{position_must_be_checked}, \isa{planted_block} & K1, K2, K5 \\
@@ -248,32 +250,41 @@ $I_1$ as faulty (Lemma~\ref{lem:closings}).
 
 A participant may lock after the deadline. It then waits for a fail. A lock receipt stays usable if its instance crashes, also after a handover, by the second case of (V2). If verifiers bound the age of a checkpoint, they need in addition a current one, and the time to obtain it is not included.
 
-The theorem requires safe arbiters only so that their answers are consistent. If every arbiter, safe or not, issues a receipt for some outcome for which those before it exist, the same induction yields an outcome certificate. It releases a participant unless the outcome is $\com$ and the participant has not confirmed. This can happen if $R_1$ is unsafe and certifies $\com$ without all confirmations, which the later arbiters do not notice. The participant then stays locked and applies no wrong outcome. An unsafe arbiter also need not answer. In the model without validator-set changes, termination
-fails exactly when an arbiter has crashed (run B).
+The theorem requires safe arbiters only so that their answers are consistent. Consider unsafe arbiters that answer: each certifies at some point an outcome that the rules allow it to certify, in addition to anything else. A single arbiter of this kind releases every participant, since its answer is $\fail$ unless all have confirmed. If there are two or more, an unsafe $R_1$ can first certify $\com$ without all confirmations. $R_2$ verifies only the receipt of $R_1$, endorses $\com$ and does not endorse a later $\fail$. A participant that has not confirmed then stays locked. It applies no wrong outcome. In the model without validator-set changes, termination
+fails exactly when an arbiter has crashed or, with two or more arbiters, $R_1$ is unsafe (run B). In the variant without confirmations only a crashed arbiter has this effect, because each later arbiter verifies the lock receipts too. An arbiter that is unsafe and does not answer blocks like a crashed one.
 
-The confirmation is a certified step between the locks and the decision. For three or more participants some such step is necessary.
+The confirmation is a certified step between the locks and the decision. Some such step is necessary.
 
-\begin{prop}[a certified step before the decision]\label{prop:confirm}
-Consider protocols of deterministic instances that interact only by certified statements, with $k \ge 3$ participants, such that
+\begin{thm}[necessity of a certified step before the decision]\label{prop:confirm}
+Take the commit protocols of Appendix~\ref{app:price}, and let it be possible to ask an instance at any time to hand over. It then certifies a handover, and this is not a vote. A corrupted validator set of $A$, active or retired, can certify any statement in $A$'s name. Let the protocol have the following properties for all participants $A$ and $B \ne A$ and for sets $X_A$ of participants.
 \begin{enumerate}[label=(\arabic*),leftmargin=2.1em]
-\item a live safe participant that has locked applies an outcome if all arbiters are safe and live, whatever the other participants do;
-\item correct participants do not apply different outcomes if an arbiter is safe;
-\item with no assumption on the arbiters, if a participant $A$ is correct and its retired validator sets stay safe until every correct instance of the transaction has recorded the handover, no correct participant applies $\com$ unless $A$ has locked.
+\item \emph{Termination.} If all arbiters are safe and live and a validator set of $A$ is corrupt from the start, every other live participant that has voted applies an outcome.
+\item \emph{Agreement.} If all instances are correct, and the retired validator set of $A$ may be corrupted at any time after $A$ has handed over, no two participants in $X_A$ apply different outcomes.
+\item \emph{Validity.} Let $A$ and $B$ be correct and all other instances unsafe, the arbiters included, and let the retired validator set of $A$ stay safe until $B$ has recorded a handover of $A$. If $B$ applies $\com$, $A$ has voted.
 \end{enumerate}
-Let $A$, $B$ and $C$ be distinct participants. In every execution without faults in which $B$ locks before it consumes a statement that $A$ has locked, and $C$ applies $\com$, the application of $C$ is causally preceded by a statement that $B$ certified after it had consumed a statement that $A$ has locked.
-\end{prop}
+Call $B$ \emph{unaware} of a vote of $A$ in an execution if there is a moment at which $A$ has not voted and after which $B$ consumes nothing of $A$, directly or inside statements of others, that $A$ had not certified by then. Let $B$ and $D \ne B$ be in $X_A$, and let $B$ be unaware of a vote of $A$ in an execution in which every instance is safe. Then $D$ has not applied $\com$ in it.
+\end{thm}
 \begin{proof}
-Suppose that $E_0$ is such an execution in which this is not the case.
+Suppose that $D$ applies $\com$ in such an execution $E$. By~(3) $B$ has voted.
 
-\emph{Execution $E_1$.} The validator set of $A$ is corrupt. All other instances are safe, and the arbiters and $B$ are live. $A$ behaves as in $E_0$ toward every instance except $B$. At the point at which $B$ would first consume a statement that $A$ has locked, $B$ receives instead a receipt for a handover of $A$ at the end of the chain that $A$ had just before its lock.
-By assumption the events of $E_0$ that causally precede the application of $C$ contain nothing that $B$ did from this point on. So they can all occur as in $E_0$, and $C$ applies $\com$. $B$ has locked, so by~(1) it applies an outcome, and by~(2) the outcome is $\com$. Let $\sigma$ be the sequence of inputs of $B$ up to this application.
+\emph{First execution.} After $E$, $A$ hands over. Its retired validator set is corrupted and certifies for $B$ another handover, at the end of the chain that $A$ had at the moment in the definition. $B$ and the arbiters run on. By~(1) $B$ applies an outcome, and by~(2) it is $\com$.
 
-\emph{Execution $E_2$.} $A$ is correct. It behaves as in $E_0$ up to the point just before its lock, and then hands over and never locks. $B$ records this handover. $A$ and $B$ are the only correct instances of the transaction; the arbiters and all other participants are unsafe. After $B$ has recorded the handover, the retired validator set of $A$ is corrupted. It certifies the lock and
-whatever else $A$ certified in $E_1$, and the unsafe instances certify what they certified in $E_1$. So $B$ can receive exactly the inputs $\sigma$. $B$ is deterministic and applies $\com$, although $A$ never locked. This contradicts~(3).
+\emph{Second execution.} $A$ behaves as in $E$ up to that moment, and then hands over and never votes. $B$ consumes what it consumed in $E$, and then records this handover. Everything it needs from $A$ for this was certified by $A$. From then on the retired validator set of $A$ may be corrupted, and all instances other than $A$ and $B$ are unsafe. So $B$ can be given exactly the inputs of the first execution. $B$ is deterministic and applies $\com$, although $A$ never voted. This contradicts~(3).
 \end{proof}
 
-In our protocol the statement is $\st{Confirmed}(T)$. The variant without confirmations has none, so no change of the guard of $\st{Apply}$ alone gives it termination for three or more participants. Three such changes fail in the model: to accept the lock on the word of the arbiters violates validity if they are unsafe (run M4); to accept a lock receipt that conflicts with a recorded handover, once the arbiters have certified $\com$, violates
-validity if a retired validator set is corrupted late (runs M5, M6); and to let a participant that sees the conflict apply $\fail$ violates agreement (run M8). For $k = 2$ the argument does not apply.
+In causal form (\isa{step_needed}): take an execution without faults and remove all events of $B$ from the moment on at which it learns of the vote of $A$. If the rest is still an execution, because no other instance has used a statement that $B$ certified after this moment, then $D$ has not applied $\com$. The theorem gives two cases.
+\begin{itemize}
+\item \emph{Three or more participants} (\isa{step_needed_three}). Let $X_A$ contain all participants except $A$. It is enough that these agree.
+\item \emph{Two or more participants} (\isa{step_needed_two}). Let $X_A$ contain all participants, and take $D = A$. Agreement then has to include $A$, a correct participant of which only a retired validator set is corrupted. Theorem~\ref{thm:agree} does include it. With two participants, each thus waits for a statement of the other.
+\end{itemize}
+In our protocol a participant has voted when it has locked, and the statement is $\st{Confirmed}(T)$.
+
+\emph{What the theorem does not cover.} It is about the order of statements and not about time. That its three properties can hold together is machine-checked only for a trivial protocol that never commits (\isa{never_has_all}). Our protocol has them by Theorems~\ref{thm:agree}, \ref{thm:valid} and~\ref{thm:term}, which are proved in the model with validator sets, and no theorem joins that model to this one.
+
+\emph{When two participants can avoid the step.} Let agreement be promised only to participants that are safe for $T$, (S2) included. Then two participants do not need confirmations. A participant that holds a certificate of every arbiter for $\com$, and a lock receipt of the other participant that conflicts with a handover it has recorded, applies $\fail$. If the other participant is safe for $T$, there is no such conflict by Proposition~\ref{prop:fence}(c). This argument is on paper. In the model this variant fails for the same assignments as the protocol (run M9). Our protocol does not take this shortcut. It has one rule for every number of participants, and its agreement covers all correct participants, however long they protect retired keys.
+
+By the theorem, a change of the guard of $\st{Apply}$ alone cannot replace the confirmations. Three such changes were tried in the model. To accept the lock on the word of the arbiters violates validity if they are unsafe (run M4). To accept a lock receipt that conflicts with a recorded handover, once the arbiters have certified $\com$, violates
+validity if a retired validator set is corrupted late (runs M5, M6). To let a participant that sees the conflict apply $\fail$ violates agreement for three participants (run M8).
 
 \begin{prop}[blocking by a crashed arbiter]\label{prop:dead}
 If some arbiter never issues a receipt for an outcome of $T$, no participant applies an outcome of $T$.
@@ -288,6 +299,17 @@ Let every instance of $T$ be safe and live, let a correct relayer serve the tran
 \begin{proof}
 The commit is valid when it is ordered, since $\st{Fail}$ needs a height of at least $d$. So $\com$ is the only outcome with a receipt of $R_1$, and hence the only one with an outcome certificate. By Theorem~\ref{thm:term} every participant applies an outcome.
 \end{proof}
+
+The machine-checked form (\isa{non_triviality}) starts from the commit of $R_1$. That the requests before it are possible is machine-checked as well: a participant that holds its lock can confirm once all lock receipts exist (\isa{confirm_enabled}), and $R_1$ can commit below height $d$ once all confirmations exist (\isa{commit_enabled}). The following lemma, proved on paper, says how much time this takes.
+
+\begin{lem}[time for the confirmations]\label{lem:conftime}
+Let every instance of $T$ be safe and live, and let a correct relayer serve the transaction. Let $s$ be the latest of the time at which the network stabilizes and the times at which the participants certify their locks. Let $g'$ bound the number of handovers of instances of the transaction that one instance records while one request of $T$ waits at it. Then every participant has certified $\st{Confirmed}(T)$ by $s + (g'+1)(C+\delta)$, unless it has applied an outcome before. If $R_1$ is still below height $d$ at $s' = s + 2(g'+1)(C+\delta)$, it has certified $\st{Commit}(T)$ by $s'$, and every participant applies $\com$ by $s' + m(g'+1)(C+\delta)$.
+\end{lem}
+\begin{proof}
+As in the proof of Theorem~\ref{thm:term}, a request of $T$ that remains possible after the necessary handovers are recorded is certified within $(g'+1)(C+\delta)$. At $s$ all lock receipts exist, and an object stays locked for $T$ until an application. So $\st{Confirm}(F, \Lambda)$ is possible at every participant from $s$ until then, which gives the first claim. While $R_1$ is below $d$ it certifies no $\fail$, and no participant applies $\fail$. So all confirmations exist by $s + (g'+1)(C+\delta)$. From then on $\st{Commit}(F, \Gamma)$ is possible at $R_1$ as long as its height is below $d$ and it has not committed, so it commits by $s'$. There remain $m - 1$ endorsements and one application.
+\end{proof}
+
+A deadline that $R_1$ reaches no earlier than $2(g'+1)(C+\delta)$ after the last lock is therefore sufficient.
 
 \subsection{Evidence across validator-set changes}\label{app:evidence}
 
