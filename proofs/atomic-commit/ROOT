@@ -15,4 +15,6 @@ session Atomic_Commit_Rosters = HOL +
     Exit
     Thresholds
     Countermodels
+    Sales
     Witness
+    Handoff_Witness

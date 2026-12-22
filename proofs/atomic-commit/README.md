@@ -20,7 +20,8 @@ Build:
 | `Exit` | Theorem 25(a) and (b) |
 | `Thresholds` | the two conditions on a threshold, each necessary and sufficient; the count of Theorem 13(b) |
 | `Countermodels` | runs in which one repaired rule is missing and the conclusion fails; Proposition 22's hypotheses met across a hand-off |
-| `Witness` | a lane of two participants and one arbiter that commits: the assumptions of the locale `lanes` and the hypotheses of the lane theorems hold in it |
+| `Sales` | Theorem 13(b) for lanes |
+| `Witness`, `Handoff_Witness` | a lane that commits, without and with hand-offs: every assumption of the locale `lanes` and of the lane theorems holds |
 
 ## What is modelled
 

@@ -28,14 +28,16 @@ first was a real gap for an implementer.
 | (S1) and (S2) are both needed | countermodels | `S1_needed`, `S2_needed` | one roster of four in each epoch |
 | Entries need the numbers (1a, Proposition 23(c)) | countermodel | `numbers_in_the_entry_needed` | the step that breaks agreement: one corrupt member closes a true and safe entry in favour of a stranger's roster |
 | A digest adds a block (3a) | countermodel | `proper_extension_needed` | |
-| Proposition 23(a), (b) | not reached | | the positive side, that strangers' records do no harm, is in Proposition 22 |
+| Proposition 23(a) | countermodel | `proposition_23a` | no member of any roster is ever corrupt. Both ways to choose the start (the newest entry recorded; the end of any sequence with an entry of the anchor's epoch) let two verifiers accept contradictory outcomes, which (V2) forbids. At the level of what verifiers accept, not of a whole lane with the old rule |
+| Proposition 23(b), a roster that grows | countermodel | `proposition_23b_grows` | rosters of 4 and 10 with f = 1 and 3, never more than f corrupt, safe at their own quorum; F asks for three signers. (V1) and (V2) are kept |
+| Proposition 23(b), a roster that shrinks | proved | `proposition_23b_shrinks` | no certificate counts, so Proposition 8 applies (on paper) |
 | Theorem 3, no two outcomes at one participant | proved under a weaker hypothesis | `theorem_3_one_outcome` | the participant is steady; nothing about (S2) |
 | Theorem 3, agreement | proved as stated since bce22f3 | `theorem_3_agreement` | two steady participants; of one arbiter only a true anchor and (S2) (`anchored_for`). That it need not be steady is now part of the theorem |
 | Corollary 4 | proved as stated | `corollary_4` | uses one anchor and one rule for both roles |
 | Theorem 6 (validity) | proved under a weaker hypothesis | `theorem_6_validity` | the applying participant only steady; a receipt from every participant; one with a true anchor and (S2) has the lock on its chain and holds it until an application, also if it is not steady |
 | Theorem 10(iii) | proved, wider | `theorem_10_iii` | for each arbiter some roster loses at least f + 1 members, whether one roster made both statements or two did; for lanes without the exit, and `lemma_24` for any two final certificates |
 | Lemma 24 (evidence across rosters) | **proved**, wider | `lemma_24`, `evidence_across_rosters`, `judged_guilty` | the judge's nine tests are listed in `judged`; none executes a block. See "Evidence" |
-| Theorem 13(b) (count) | proved for certificates of one roster | `theorem_13b` | the step from "a participant applies" to "a lock receipt exists" is Theorem 6 and is not joined to it |
+| Theorem 13(b) | proved, wider | `theorem_13b_lanes` (the count alone: `theorem_13b`) | joined to the lane by Theorem 6. The participants that apply are only steady, the lanes may allow the exit, and b counts the members of that roster that are ever corrupted |
 | Theorem 11 (liveness trade-off) | proved as stated | `theorem_11_tradeoff` in the locale `commit_protocol` | see "The trade-off" |
 | Theorem 12 (every point is attained) | proved as stated | `theorem_12_every_point`; its parts `theorem_12_agreement`, `theorem_12_validity`, `theorem_12_nontriviality`, `theorem_12_termination` | for all finite sets of k ≥ 2 participants and m arbiters and all l, s with m/2 < l ≤ m and s ≥ 2(m − l) + 1, not only small sizes |
 | Theorem 12, last sentence (the others may be unsafe) | proved as stated | `theorem_12_termination_unsafe` | |
@@ -48,8 +50,9 @@ first was a real gap for an implementer.
 | Dictionaries placed by key; a planted tree of blocks (7.3) | assumed | | records are functions of the key and a path is a fact about the chain; the encoding is not modelled |
 | Theorems 7, 9, 13(a), (c), 15, 25(c), (d); Propositions 5, 8, 14, 16 to 19, 21, 26 | not reached | | `S2_needed` is the execution inside Proposition 21 |
 
-The assumptions can be met: `Witness` is a lane with two participants and one arbiter in which every instance is safe and both participants apply commit;
-`proposition_22_satisfiable` has a hand-off whose retired roster is corrupted right afterwards. No single run combines a whole lane with a hand-off.
+The assumptions can be met, all at once: `Handoff_Witness` is a lane of two participants and one arbiter that commits across a hand-off of the arbiter and one of a participant. One participant applies on a certificate of the arbiter's first roster, the other after it
+has recorded the hand-off, on a path. The retired roster of the arbiter is then corrupted and signs a fail that counts under F's anchor. Every instance is safe for the lane (`all_safe`), and both apply commit (`both_apply_commit`, `attacked`). `Witness` is the same without hand-offs.
+`theorem_12_every_point` gives an instance of the locales of Theorems 11 and 12 for every admissible size.
 
 ## The fence: the weakest hypothesis
 

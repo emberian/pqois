@@ -289,6 +289,224 @@ theorem numbers_in_the_entry_needed:
   unfolding E1s_def E1_def lonely.safe_def lonely.exists_at_def small.counts_def small.closes_def cZ_def Z_def sent4_def
     wf_roster_def R4_def by (auto simp: strict_prefix_def)
 
+section \<open>Proposition 23(a): a verifier that starts from what it has recorded\<close>
+
+text \<open>Nobody is corrupt here, in any roster and at any time. A stranger's record names the anchor \<open>S1\<close>: epoch 1, as in \<open>E1\<close>, with a roster of
+  the stranger's. That roster hands off to \<open>S2\<close>, whose roster certifies the other outcome.\<close>
+
+definition Rs :: "nat \<Rightarrow> nat roster" where "Rs k = Roster {k} 1 0"
+definition T1 :: dig where "T1 = ([Outcome True], Some True)"
+definition Z1 :: dig where "Z1 = ([Hand (2, Rs 11)], None)"
+definition Z2 :: dig where "Z2 = ([Hand (2, Rs 11), Outcome False], Some False)"
+definition S1 :: "(nat, dig) entry" where "S1 = Entry 1 (Rs 10) G"
+definition S2 :: "(nat, dig) entry" where "S2 = Entry 2 (Rs 11) Z1"
+definition cT1 :: "(nat, dig) cert" where "cT1 = Cert 1 G T1 {0, 1, 2}"
+definition cZ1 :: "(nat, dig) cert" where "cZ1 = Cert 1 G Z1 {10}"
+definition cZ2 :: "(nat, dig) cert" where "cZ2 = Cert 2 Z1 Z2 {11}"
+
+lemma Rs: "wf_roster (Rs k)" "members (Rs k) = {k}" "quorum (Rs k) = 1"
+  unfolding Rs_def wf_roster_def by auto
+
+definition sent5 :: "nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> (dig \<times> dig) list" where
+  "sent5 t e m = (if e = 1 \<and> m \<le> 3 then [(G, T1)] else if e = 1 \<and> m = 10 then [(G, Z1)] else if e = 2 \<and> m = 11 then [(Z1, Z2)] else [])"
+
+lemma proper_5: "small.proper_digest 1 G T1" "small.proper_digest 1 G Z1" "small.proper_digest 2 Z1 Z2"
+proof -
+  show "small.proper_digest 1 G T1" unfolding small.proper_digest_def small.epoch_seq_def T1_def
+    by (intro exI[of _ "[Outcome True]"]) auto
+  show "small.proper_digest 1 G Z1" unfolding small.proper_digest_def small.epoch_seq_def Z1_def using Rs(1)
+    by (intro exI[of _ "[Hand (2, Rs 11)]"]) auto
+  show "small.proper_digest 2 Z1 Z2" unfolding small.proper_digest_def small.epoch_seq_def Z1_def Z2_def
+    by (intro exI[of _ "[Outcome False]"]) auto
+qed
+
+interpretation strange: instance_run fst snd bstep hand sent5 "\<lambda>_ _. {}"
+  by unfold_locales (use follows_one[OF proper_5(1)] follows_one[OF proper_5(2)] follows_one[OF proper_5(3)] follows_none in \<open>auto simp: sent5_def\<close>)
+
+text \<open>The verifier \<open>False\<close> has recorded the stranger's hand-off in the stranger's lane, the verifier \<open>True\<close> has not.\<close>
+
+definition recorded5 :: "bool \<Rightarrow> nat \<Rightarrow> (nat, dig) entry \<Rightarrow> (nat, dig) cert \<Rightarrow> (nat, dig) entry \<Rightarrow> bool" where
+  "recorded5 v t E c E' \<longleftrightarrow> \<not> v \<and> t = 0 \<and> E = S1 \<and> c = cZ1 \<and> E' = S2"
+
+definition accepted5 :: "bool \<Rightarrow> nat \<Rightarrow> dig \<Rightarrow> nat \<Rightarrow> bool" where
+  "accepted5 v t D h \<longleftrightarrow> 1 \<le> t \<and> (v \<and> D = T1 \<and> h = 0 \<or> \<not> v \<and> D = Z2 \<and> h = 1)"
+
+lemma strange_certs: "strange.exists_at t cZ1" "strange.exists_at t cZ2" "strange.exists_at t cT1"
+  "small.counts quorum S1 cZ1" "small.counts quorum S2 cZ2" "small.counts quorum E1 cT1" "small.closes cZ1 S2"
+  unfolding strange.exists_at_def small.counts_def small.closes_def
+  by (auto simp: cZ1_def cZ2_def cT1_def S1_def S2_def E1_def T1_def Z1_def Z2_def sent5_def Rs R4 strict_prefix_def)
+
+interpretation strange: followers fst snd bstep hand sent5 "\<lambda>_ _. {}" UNIV quorum E1 recorded5 accepted5
+  by unfold_locales (use strange_certs in \<open>auto simp: recorded5_def\<close>)
+
+text \<open>The two old ways to choose where to start, for a verifier \<open>v\<close> at time \<open>t\<close>. \<open>newest_recorded\<close>: the entry with the greatest epoch among those it has recorded in
+  any lane, and the anchor if it has recorded none. \<open>same_epoch\<close>: the end of any sequence of recorded successors with an entry of the anchor's epoch, and of the
+  anchor's own if there is no other.\<close>
+
+definition known5 :: "bool \<Rightarrow> nat \<Rightarrow> (nat, dig) entry \<Rightarrow> bool" where
+  "known5 v t E \<longleftrightarrow> E = E1 \<or> (\<exists>t0 \<le> t. \<exists>E0 c. recorded5 v t0 E0 c E)"
+
+definition newest_recorded :: "bool \<Rightarrow> nat \<Rightarrow> (nat, dig) entry \<Rightarrow> bool" where
+  "newest_recorded v t E \<longleftrightarrow> known5 v t E \<and> (\<forall>E'. known5 v t E' \<longrightarrow> epoch E' \<le> epoch E)"
+
+definition same_epoch :: "bool \<Rightarrow> nat \<Rightarrow> (nat, dig) entry \<Rightarrow> bool" where
+  "same_epoch v t E \<longleftrightarrow> (\<exists>E0. epoch E0 = epoch E1 \<and> (\<lambda>X Y. \<exists>t0 \<le> t. \<exists>c. recorded5 v t0 X c Y)\<^sup>*\<^sup>* E0 E)
+     \<and> (\<nexists>t0 c E'. t0 \<le> t \<and> recorded5 v t0 E c E')"
+
+theorem proposition_23a:
+  "strange.true_entry quorum E1 E1" "strange.steady quorum E1"
+  "\<And>E t. strange.true_entry quorum E1 E \<Longrightarrow> strange.safe quorum E t"
+  "accepted5 v t D h \<Longrightarrow> \<exists>E c. newest_recorded v t E \<and> same_epoch v t E \<and> strange.exists_at t c \<and> small.counts quorum E c
+     \<and> D = cdig c \<and> length (fst (start E)) \<le> h \<and> h < length (fst D)"
+  "accepted5 True 1 T1 0" "accepted5 False 1 Z2 1"
+  "small.holds_at T1 0 (\<lambda>b. b = Outcome True)" "small.holds_at Z2 1 (\<lambda>b. b = Outcome False)" "\<not> strange.V2"
+proof -
+  have t: "E = E1" if "strange.true_entry quorum E1 E" for E
+    using that
+  proof (induction rule: strange.entries.induct)
+    case (entries_next E t c E')
+    then have c: "strange.exists_at t c" "small.counts quorum E1 c" "small.closes c E'" unfolding strange.timely_def by auto
+    then have "0 < card (signers c)" "signers c \<subseteq> {0, 1, 2, 3}" unfolding small.counts_def E1_def by (auto simp: R4)
+    then have ne: "signers c \<noteq> {}" "signers c \<subseteq> {0, 1, 2, 3}" by (auto simp: card_gt_0_iff)
+    then obtain m where m: "m \<in> signers c" by blast
+    then have "m \<le> 3" using ne(2) by auto
+    have "(chead c, cdig c) \<in> set (sent5 t (cepoch c) m)" using c(1) m unfolding strange.exists_at_def by blast
+    then have "cdig c = T1" using \<open>m \<le> 3\<close> unfolding sent5_def by (auto split: if_split_asm)
+    then show ?case using c(3) unfolding small.closes_def T1_def by simp
+  qed simp
+  show s: "strange.true_entry quorum E1 E \<Longrightarrow> strange.safe quorum E t" for E t
+    using t[of E] unfolding strange.safe_def by (simp add: E1_def R4)
+  then show "strange.steady quorum E1" unfolding strange.steady_def by blast
+  show a: "accepted5 True 1 T1 0" "accepted5 False 1 Z2 1" unfolding accepted5_def by auto
+  show h: "small.holds_at T1 0 (\<lambda>b. b = Outcome True)" "small.holds_at Z2 1 (\<lambda>b. b = Outcome False)"
+    unfolding small.holds_at_def T1_def Z2_def by auto
+  show "\<exists>E c. newest_recorded v t E \<and> same_epoch v t E \<and> strange.exists_at t c \<and> small.counts quorum E c
+     \<and> D = cdig c \<and> length (fst (start E)) \<le> h \<and> h < length (fst D)" if "accepted5 v t D h"
+  proof (cases v)
+    case True
+    then have "newest_recorded v t E1" "same_epoch v t E1" unfolding newest_recorded_def known5_def same_epoch_def recorded5_def by auto
+    then show ?thesis using that True strange_certs(3,6) unfolding accepted5_def
+      by (intro exI[of _ E1] exI[of _ cT1]) (auto simp: cT1_def E1_def T1_def)
+  next
+    case False
+    then have "newest_recorded v t S2" unfolding newest_recorded_def known5_def recorded5_def by (auto simp: S2_def E1_def)
+    moreover have "\<exists>t0 \<le> t. \<exists>c. recorded5 v t0 S1 c S2" using False unfolding recorded5_def by auto
+    then have "same_epoch v t S2" unfolding same_epoch_def using False
+      by (intro conjI exI[of _ S1]) (auto simp: recorded5_def S1_def S2_def E1_def)
+    ultimately show ?thesis using that False strange_certs(2,5) unfolding accepted5_def
+      by (intro exI[of _ S2] exI[of _ cZ2]) (auto simp: cZ2_def S2_def Z1_def Z2_def)
+  qed
+  show "\<not> strange.V2"
+  proof
+    assume V: "strange.V2"
+    have w: "strange.walk False t E \<Longrightarrow> E = E1" for t E
+      by (induction rule: strange.walk.induct) (auto simp: recorded5_def S1_def E1_def Rs_def R4_def)
+    have "(\<exists>E c. strange.under_newest False 1 E c 1 \<and> Z2 = cdig c) \<or> (\<exists>E E'. strange.under_closing False 1 E E' 1 \<and> Z2 = start E')"
+      using V a(2) unfolding strange.V2_def by blast
+    then show False
+    proof (elim disjE exE conjE)
+      fix E c assume u: "strange.under_newest False 1 E c 1" "Z2 = cdig c"
+      then have "small.counts quorum E1 c" "strange.exists_at 1 c" using w unfolding strange.under_newest_def by auto
+      then have "0 < card (signers c)" "cepoch c = 1" "strange.exists_at 1 c" unfolding small.counts_def E1_def by (auto simp: R4)
+      then have "signers c \<noteq> {}" by (auto simp: card_gt_0_iff)
+      then obtain m where "m \<in> signers c" by blast
+      then have "(chead c, cdig c) \<in> set (sent5 1 1 m)" using \<open>cepoch c = 1\<close> \<open>strange.exists_at 1 c\<close> unfolding strange.exists_at_def by metis
+      then show False using u(2) unfolding sent5_def T1_def Z1_def Z2_def by (auto split: if_split_asm)
+    next
+      fix E E' assume u: "strange.under_closing False 1 E E' 1"
+      then obtain t0 c where "strange.walk False 1 E" "recorded5 False t0 E c E'" unfolding strange.under_closing_def by blast
+      then have "E = E1" "E = S1" using w[of 1 E] by (simp_all add: recorded5_def)
+      then have "E1 = S1" by simp
+      then show False by (simp add: S1_def E1_def Rs_def R4_def)
+    qed
+  qed
+qed (use strange.entries_base in auto)
+
+section \<open>Proposition 23(b): a fixed number of signers\<close>
+
+text \<open>\<open>F\<close> asks for three signers, the quorum of the roster at the anchor. The next roster has ten members, quorum seven, and withstands three. Three of
+  its members are corrupt, for ever as many as it may have.\<close>
+
+definition R10 :: "nat roster" where "R10 = Roster {0..<10} 7 3"
+definition W1 :: dig where "W1 = ([Outcome True, Hand (2, R10)], Some True)"
+definition W2 :: dig where "W2 = ([Outcome True, Hand (2, R10), Outcome False], Some False)"
+definition B2 :: "(nat, dig) entry" where "B2 = Entry 2 R10 W1"
+definition cW1 :: "(nat, dig) cert" where "cW1 = Cert 1 G W1 {0, 1, 2}"
+definition cW2 :: "(nat, dig) cert" where "cW2 = Cert 2 W1 W2 {0, 1, 2}"
+
+definition sent6 :: "nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> (dig \<times> dig) list" where
+  "sent6 t e m = (if e = 1 then [(G, W1)] else if e = 2 \<and> m \<le> 2 then [(W1, W2)] else [])"
+definition corrupt6 :: "nat \<Rightarrow> nat \<Rightarrow> nat set" where
+  "corrupt6 t e = (if e = 2 then {0, 1, 2} else {})"
+
+lemma R10: "wf_roster R10" "members R10 = {0..<10}" "bound R10 = 3" "quorum R10 = 7"
+  unfolding R10_def wf_roster_def by auto
+
+lemma proper_W1: "small.proper_digest 1 G W1"
+  unfolding small.proper_digest_def small.epoch_seq_def W1_def using R10(1)
+  by (intro exI[of _ "[Outcome True, Hand (2, R10)]"]) auto
+
+interpretation grown: instance_run fst snd bstep hand sent6 corrupt6
+  by unfold_locales (use follows_one[OF proper_W1] follows_none in \<open>auto simp: sent6_def corrupt6_def split: if_split_asm\<close>)
+
+definition recorded6 :: "bool \<Rightarrow> nat \<Rightarrow> (nat, dig) entry \<Rightarrow> (nat, dig) cert \<Rightarrow> (nat, dig) entry \<Rightarrow> bool" where
+  "recorded6 v t E c E' \<longleftrightarrow> t = 0 \<and> E = E1 \<and> c = cW1 \<and> E' = B2"
+definition accepted6 :: "bool \<Rightarrow> nat \<Rightarrow> dig \<Rightarrow> nat \<Rightarrow> bool" where
+  "accepted6 v t D h \<longleftrightarrow> (v \<and> D = W1 \<and> h = 0 \<or> \<not> v \<and> D = W2 \<and> h = 2)"
+
+abbreviation three :: "nat rule" where "three \<equiv> \<lambda>_. 3"
+
+lemma grown_certs: "grown.exists_at t cW1" "grown.exists_at t cW2" "small.counts three E1 cW1" "small.counts three B2 cW2" "small.closes cW1 B2"
+  unfolding grown.exists_at_def small.counts_def small.closes_def
+  by (auto simp: cW1_def cW2_def B2_def E1_def W1_def W2_def sent6_def R10 R4 strict_prefix_def)
+
+interpretation grown: followers fst snd bstep hand sent6 corrupt6 UNIV three E1 recorded6 accepted6
+  by unfold_locales (use grown_certs in \<open>auto simp: recorded6_def\<close>)
+
+theorem proposition_23b_grows:
+  "three (roster E1) = quorum (roster E1)" "\<not> proper_rule three"
+  "card (corrupt6 t (epoch E1) \<inter> members (roster E1)) \<le> bound (roster E1)" "card (corrupt6 t (epoch B2) \<inter> members (roster B2)) \<le> bound (roster B2)"
+  "grown.safe quorum E1 t" "grown.safe quorum B2 t" "grown.true_entry three E1 B2" "grown.V2"
+  "accepted6 True 0 W1 0" "accepted6 False 0 W2 2"
+  "small.holds_at W1 0 (\<lambda>b. b = Outcome True)" "small.holds_at W2 2 (\<lambda>b. b = Outcome False)"
+proof -
+  show "three (roster E1) = quorum (roster E1)" by (simp add: E1_def R4)
+  show "\<not> proper_rule three" unfolding proper_rule_def using R10(1,4) by (intro notI) (drule spec[of _ R10], simp)
+  have c: "{0, 1, 2} \<inter> {0..<10} = {0, 1, 2 :: nat}" by auto
+  show "card (corrupt6 t (epoch E1) \<inter> members (roster E1)) \<le> bound (roster E1)" "card (corrupt6 t (epoch B2) \<inter> members (roster B2)) \<le> bound (roster B2)"
+    "grown.safe quorum E1 t" "grown.safe quorum B2 t"
+    unfolding grown.safe_def corrupt6_def E1_def B2_def by (simp_all add: R4 R10 c)
+  have "grown.timely three 0 E1 cW1" unfolding grown.timely_def grown.safe_def corrupt6_def using grown_certs by (simp add: E1_def R4)
+  then show "grown.true_entry three E1 B2" using grown.entries_next[OF grown.entries_base] grown_certs(5) by blast
+  show "grown.V2" unfolding grown.V2_def
+  proof (intro ballI allI impI)
+    fix v t D h assume "accepted6 v t D h"
+    then consider "D = W1" "h = 0" | "D = W2" "h = 2" unfolding accepted6_def by blast
+    then show "(\<exists>E c. grown.under_newest v t E c h \<and> D = cdig c) \<or> (\<exists>E E'. grown.under_closing v t E E' h \<and> D = start E')"
+    proof cases
+      case 1
+      have "grown.under_closing v t E1 B2 h"
+        unfolding grown.under_closing_def using 1 grown.walk_anchor by (auto simp: recorded6_def E1_def B2_def W1_def)
+      then show ?thesis using 1 by (intro disjI2 exI[of _ E1] exI[of _ B2]) (simp add: B2_def)
+    next
+      case 2
+      have "grown.walk v t B2" by (rule grown.walk_next[OF grown.walk_anchor, of _ 0 cW1]) (auto simp: recorded6_def)
+      then have "grown.under_newest v t B2 cW2 h"
+        unfolding grown.under_newest_def using 2 grown_certs by (auto simp: recorded6_def E1_def B2_def cW2_def W1_def W2_def)
+      then show ?thesis using 2 by (intro disjI1 exI[of _ B2] exI[of _ cW2]) (simp add: cW2_def)
+    qed
+  qed
+  show "accepted6 True 0 W1 0" "accepted6 False 0 W2 2" unfolding accepted6_def by auto
+  show "small.holds_at W1 0 (\<lambda>b. b = Outcome True)" "small.holds_at W2 2 (\<lambda>b. b = Outcome False)"
+    unfolding small.holds_at_def W1_def W2_def by auto
+qed
+
+text \<open>The other half: a roster smaller than the number has no certificate at all.\<close>
+
+theorem proposition_23b_shrinks:
+  "size_of (roster E) < k \<Longrightarrow> \<not> small.counts (\<lambda>_. k) E c"
+  unfolding small.counts_def using card_mono[of "members (roster E)" "signers c"] by auto
+
 section \<open>A digest that adds no block\<close>
 
 text \<open>With \<open>D = H\<close> allowed, an honest member can sign two digests that both have a hand-off to epoch \<open>e + 1\<close> in the last block. Here the last
