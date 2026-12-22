@@ -1,5 +1,7 @@
 # pqois: thresholds near n, seats in several committees, and folding in what arrived
 
+> **Partly retired (2026-12-21).** The sampled holder bodies, gears, k-seat overlap and folding into sampled signers are withdrawn; the p + s = n − 1 law, the conditioned fallback and most of the liveness ledger are kept. Details: `retired-sampling.md`.
+
 2026-12-21. Research lane. Nothing here is built or proved. Companion files in this directory: `committees.md` (a bare "C §n" refers to it), `limits.md`, `participant-trust.md` (PT), `architectures.md`. NR is the negatives-revisited report, L12 and L13 are consensus-release lane reports. Scripts and their outputs are in `scripts/overlap/` (run with `python3 -I`).
 
 ember's questions (2026-12-21):

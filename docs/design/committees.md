@@ -1,5 +1,7 @@
 # pqois: layered, evolving committees
 
+> **Retired as design (2026-12-21).** Sampled assemblies are out under the classical standard. What of this file is withdrawn and what is kept: `retired-sampling.md`. The working design is `architecture-v2.md`.
+
 2026-12-21. Research lane. Nothing here is built or proved. Companion files: `limits.md`, `architectures.md`, `variables.md`, `questions.md` in this directory; `../landscape/01-sybil-membership.md` (LS-01) for Sybil bases. Scripts and their outputs are in `scripts/committees/` (run with `python3 -I`); a second copy is in the lane's scratch directory, listed at the end.
 
 ember's question (2026-12-21):

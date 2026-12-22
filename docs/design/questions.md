@@ -261,3 +261,33 @@ A holder leaves its witnesses by a step the old witnesses attest, so dead or cap
 
 Listed in its §9. The two I would look at first: that an authority's tag is a single-use seal, so witnessing and release are one interface; and that a cell with several writers needs exactly one sequencer.
 
+
+---
+
+## Update after `architecture-v2.md` (2026-12-21)
+
+*Appended by the lane that wrote `architecture-v2.md`, `open-problems.md` and `retired-sampling.md`. Nothing above this line was edited.* ember's standing positions now fix several roots: the classical standard (f < n/3 Byzantine per agreeing set, crashes on top, every member counted, nothing sampled), no $DREGG staking, participant-chosen trust, scale by composition.
+
+### Questions the standing positions answer
+
+- **Q1.** The threshold reading holds per instance; scale comes from composing instances, so (a) and (c) hold for founding and leaving instances, not for joining a given one. Design (i), the assembly drawn by lot, is refused. Design (ii) is what joining an existing instance costs, and only that instance's members take part.
+- **Q2.** Neither A nor B as such. v2 is the participant-trust frame (P) with classical instances as the authorities that agree; A is one large instance, B is everyone naming the same arbiter. Default answer to the sub-question: no authority sees content by default.
+- **Q3.** Adaptive within f per instance. Nothing in v2 needs erasures or private selection for agreement, since nothing is sampled. The bribery question and the future-forger question stand (they set secrecy thresholds and forward security of hand-offs).
+- **Q4.** No staking stands. The question moves to `open-problems.md` §B, which separates the impossible part (Douceur) from the per-instance and per-relying-party parts. The three questions for ember under Q4 (a bond in another asset; fee flows tied to $DREGG; whether removal and reputation deter) are still open and still need a legal read.
+- **Q9.** Construction A is the policy layer; jointly held keys live inside large instances as pool atoms; C1 keeps its job for unregistered labels. Dealer-sampled slot keys are withdrawn.
+- **Q10.** Simplex or Tendermint family. The release paper's end-to-end theorem is for a Tendermint model; the Lean safety proof is for Generic Simplex; joining them is v2 §5 item 2.
+- **Q13.** A list for an instance below about 110 members (51–69 kB at 31), one Dovetail aggregate (106–117 kB) above, one aggregate per cut where many instances' heads travel together.
+- **Q14.** Becomes `open-problems.md` §C. The sampled any-trust chains are withdrawn; admission keys minted by the widest instance stay the near-term answer.
+- **Q17.** The order in v2 §5: crash-on-top statements in both proofs; the rule-(a) release locale for Generic Simplex; the ratify step's forensic statement; then cross-instance containment (`open-problems.md` §A.5).
+
+### New questions
+
+**Q24. Who sets the crash dial?** At n = 100 an instance can tolerate f = 33 Byzantine and no crash, or f = 20 Byzantine and 19 crashed, or points between (`architecture-v2.md` §2.1). Does each instance choose its point in its descriptor, or does pqois fix one for instances it recommends?
+
+**Q25. Offer the chain-owned pool before its two gaps close?** Today a pool key opens for f + ℓ_s colluders (41 at n = 100) and release under f wrong votes needs 95 of 100 present (`architecture-v2.md` §2.5). Options: offer it now with that disclosure and only inside an AND; wait for 2f generation and anchored release; or build salted release anchors first.
+
+**Q26. Arbiters in sequence.** An endorsement chain of m arbiters gives agreement if any one is safe and liveness only if all are live (`open-problems.md` §A.4 item 2). Is that a trade the protocol should offer to parties as an option in the founding record?
+
+**Q27. Where may aggregates sit?** Inside an instance (aggregate quorum certificates on the agreement path) the instance's safety rests on Dovetail's soundness; at the joints only (ratify certificates, cuts, arbiter blocks) a break forges what outsiders see and frames members but does not split the members' own decisions (`aggregation.md` §4, §8). Joints only, or both?
+
+**Q28. Two strangers with no authority in common.** Sampling offered them an assembly neither chose. v2 offers the widest instance, which both must choose to credit. Is that acceptable, or is it the totalizing structure returning by default (`architecture-v2.md` §7 claim 1)?

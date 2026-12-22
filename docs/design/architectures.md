@@ -1,5 +1,7 @@
 # pqois: three candidate architectures
 
+> **Superseded as the working design (2026-12-21)** by `architecture-v2.md`. C-mesh and the sampling in C's spine are withdrawn (`retired-sampling.md`).
+
 2026-12-21. Design lane. Nothing here is built or proved; every architecture is a sketch worked far enough to compare. Tags as in `limits.md`; "§n" refers to `limits.md` unless a file is named; "Vxx" refers to `variables.md`. Numbers tagged `[RAN]` are from `scripts/costs.py`, a model with named constants, not a measurement.
 
 > "considering all the concepts as ... concepts, that can be decompiled into their actual physical/mathematical limits, and see what we can't do towards some scale-free mesh of joining and leaving flexibly" — ember
