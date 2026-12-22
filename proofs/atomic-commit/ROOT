@@ -6,6 +6,7 @@ session Atomic_Commit_Rosters = HOL +
   theories
     Tradeoff
     View_Protocol
+    View_Termination
     Instances
     Fence
     Evidence

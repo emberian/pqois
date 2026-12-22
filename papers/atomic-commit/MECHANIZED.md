@@ -37,8 +37,9 @@ first was a real gap for an implementer.
 | Lemma 24 (evidence across rosters) | **proved**, wider | `lemma_24`, `evidence_across_rosters`, `judged_guilty` | the judge's nine tests are listed in `judged`; none executes a block. See "Evidence" |
 | Theorem 13(b) (count) | proved for certificates of one roster | `theorem_13b` | the step from "a participant applies" to "a lock receipt exists" is Theorem 6 and is not joined to it |
 | Theorem 11 (liveness trade-off) | proved as stated | `theorem_11_tradeoff` in the locale `commit_protocol` | see "The trade-off" |
-| Theorem 12, agreement and validity | proved as stated | `theorem_12_agreement`, `theorem_12_validity` in the locale `view_protocol` | up to m − s arbiters unsafe, any schedule; the clause for two outcomes of one view included |
-| Theorem 12, non-triviality and termination | in progress | | |
+| Theorem 12 (every point is attained) | proved as stated | `theorem_12_every_point`; its parts `theorem_12_agreement`, `theorem_12_validity`, `theorem_12_nontriviality`, `theorem_12_termination` | for all finite sets of k ≥ 2 participants and m arbiters and all l, s with m/2 < l ≤ m and s ≥ 2(m − l) + 1, not only small sizes |
+| Theorem 12, last sentence (the others may be unsafe) | proved as stated | `theorem_12_termination_unsafe` | |
+| Theorem 12, the condition vτ > 4β | proved | `view_succeeds` | a view v > 1 with a live coordinator that no live arbiter has reached at stabilization ends with one outcome accepted by all live arbiters. That the condition cannot be weakened (row T4) stays a search |
 | Theorem 25(a) | proved under a weaker hypothesis | `theorem_25a` | the two that apply are safe; of the arbiter and of the other participants only a true anchor and (S2) are used |
 | Theorem 25(b), the two cases | proved as stated | `theorem_25b_safe`, `theorem_25b` | with participants that are only steady there is one more case, see defect 4 |
 | Theorem 25(b), the conviction, one roster or two | proved as stated | `theorem_25b_convicts` | at least f + 1 members of one roster of every arbiter, or of one roster of a third participant; nothing assumed about either |
@@ -71,7 +72,12 @@ NT, V, AG and IT are the paper's four properties; V and AG allow any set of unsa
 **Theorem 11.** For at least two participants and s, l ≤ m: NT, V, AG and IT give m < 2l and s ≥ 2(m − l) + 1. In Lamport's form, with F = m − l arbiters that may be silent and M = m − s that may lie, this is m > 2F + M. One lemma (`sides_agree`) covers Claim 1 and the step at an unsafe Y: if one side commits when it
 continues alone from E₂, the other commits when it continues alone from E₁, provided E₁ and E₂ differ only in the histories of arbiters common to both sides. The proof then needs no case for l ≤ m/2 beyond an empty Q.
 
-**Theorem 12** (`View_Protocol`). The five rules are a machine that acts at once on each input: enter, start the timer, propose, prepare, accept, in that order. Agreement and validity hold in every execution, stable or not.
+**Theorem 12** (`View_Protocol`, `View_Termination`). The statement that was false in an earlier form is true as it stands now. The five rules are a machine that acts at once on each input: enter the highest view that m − l + 1 arbiters vouch for, start the timer, propose, prepare, accept, in that order. Agreement and validity hold in every
+execution, stable or not, with up to m − s unsafe arbiters. Termination needs no bound on s: all m − l others may be unsafe, coordinate, equivocate and claim any view.
+- The timing argument is shorter than the paper's. The moment t_v at which the first live arbiter starts its timer is not needed. It is enough to follow the arbiter a that leaves v first: its own Started(v) reaches everybody within one delay, and a counts vτ ticks from that statement on. Step (ii), that the first to leave has timed out, is `first_exit`.
+- "At most 4β ticks" is exact in this model: after each delay the moment to look at is just before the tick with which a's clock would pass the bound, so vτ > 4β suffices, and not only vτ ≥ 4(β + 1).
+- Where the clause for two outcomes is used: a proposal by a live coordinator is always valid, whatever the reports contain (`propose_cases`, `justified`). With "neither may be proposed" this step fails (row T6, not mechanized).
+- Non-triviality needs that the first coordinator waits at least one tick for the locks, which "a fixed number of ticks" should say is positive.
 
 ## Evidence
 

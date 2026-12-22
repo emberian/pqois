@@ -11,7 +11,7 @@ Build:
 | Theory | Content |
 |---|---|
 | `Outcomes`, `Tradeoff` | instances as deterministic machines, executions, the properties NT, V, AG, IT; Theorem 11 |
-| `View_Protocol` | the protocol with views of Theorem 12; agreement and validity |
+| `View_Protocol`, `View_Termination` | the protocol with views; Theorem 12: agreement, validity, non-triviality, termination, every point attained |
 | `Instances` | rosters with their numbers, entries, certificates, digests, (F1) to (F4), (V1); executions in which the corrupt set of each epoch grows; Lemmas 1, 2, 20 |
 | `Fence` | true entries, timely certificates, steady instances; the walk and (V2); Proposition 22, its weakest form and the sufficient condition after it |
 | `Evidence` | two walks from one anchor; the judge; evidence across rosters for any pair of statements that leave records or are separated by a height |
