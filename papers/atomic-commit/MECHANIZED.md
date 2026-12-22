@@ -5,7 +5,7 @@ Isabelle2026 development in `proofs/atomic-commit/` (session `Atomic_Commit_Rost
 
 **Result.** The rules as repaired in round 4 are right: Lemma 20, Proposition 22 (both parts), Theorem 3, Corollary 4, Theorem 6 and Lemma 24 go through, with rosters
 corrupted at any time after they retire, strangers' records with any anchor, numbers and rule, members misled by old anchors, and unsafe rosters that sign any digest with any
-claimed state. Several hold under less than the paper asks. No rule had to be changed for a proof. Four sentences needed repair or precision (below; the paper has the repairs since bce22f3), of which the
+claimed state. Several hold under less than the paper asks. No rule had to be changed for a proof. **Theorem 25(d) is false as stated** (defect 5: a countermodel and a repaired version). Four other sentences needed repair or precision (below; the paper has the repairs since bce22f3), of which the
 first was a real gap for an implementer.
 
 ## Statements
@@ -35,7 +35,9 @@ first was a real gap for an implementer.
 | Theorem 3, agreement | proved as stated since bce22f3 | `theorem_3_agreement` | two steady participants; of one arbiter only a true anchor and (S2) (`anchored_for`). That it need not be steady is now part of the theorem |
 | Corollary 4 | proved as stated | `corollary_4` | uses one anchor and one rule for both roles |
 | Theorem 6 (validity) | proved under a weaker hypothesis | `theorem_6_validity` | the applying participant only steady; a receipt from every participant; one with a true anchor and (S2) has the lock on its chain and holds it until an application, also if it is not steady |
-| Theorem 10(iii) | proved, wider | `theorem_10_iii` | for each arbiter some roster loses at least f + 1 members, whether one roster made both statements or two did; for lanes without the exit, and `lemma_24` for any two final certificates |
+| Theorem 10(i) | proved under a weaker hypothesis | `theorem_10_i` | both participants steady; no arbiter with a true anchor and (S2). For lanes without the exit |
+| Theorem 10(ii) | proved as stated | `theorem_10_ii_one_object`, `theorem_10_ii_given_up`, `theorem_10_ii_signed` | from every state; that the owner has signed F needs a chain that starts without locks |
+| Theorem 10(iii) | proved, wider | `theorem_10_iii`; with the exit `theorem_25b_convicts` | for each arbiter some roster loses at least f + 1 members, whether one roster made both statements or two did. In a lane with the exit: every arbiter, or a third participant |
 | Lemma 24 (evidence across rosters) | **proved**, wider | `lemma_24`, `evidence_across_rosters`, `judged_guilty` | the judge's nine tests are listed in `judged`; none executes a block. See "Evidence" |
 | Theorem 13(b) | proved, wider | `theorem_13b_lanes` (the count alone: `theorem_13b`) | joined to the lane by Theorem 6. The participants that apply are only steady, the lanes may allow the exit, and b counts the members of that roster that are ever corrupted |
 | Theorem 11 (liveness trade-off) | proved as stated | `theorem_11_tradeoff` in the locale `commit_protocol` | see "The trade-off" |
@@ -44,11 +46,17 @@ first was a real gap for an implementer.
 | Theorem 12, the condition vτ > 4β | proved | `view_succeeds` | a view v > 1 with a live coordinator that no live arbiter has reached at stabilization ends with one outcome accepted by all live arbiters. That the condition cannot be weakened (row T4) stays a search |
 | Theorem 25(a) | proved under a weaker hypothesis | `theorem_25a` | the two that apply are safe; of the arbiter and of the other participants only a true anchor and (S2) are used |
 | Theorem 25(b), the two cases | proved as stated | `theorem_25b_safe`, `theorem_25b` | with participants that are only steady there is one more case, see defect 4 |
+| Theorem 25(c) | proved | `theorem_6_validity` | it covers both ways of applying |
+| Theorem 25(d) | **false as stated**; the guards' part proved under a repaired hypothesis | `never_leaves` (countermodel), `freeze_enabled`, `theorem_25d_exit_enabled` | see defect 5. That requests are ordered and receipts delivered in bounded time is not modelled |
+| A statement that one steady instance accepted can be shown to every other one | proved | `all_can_be_shown`, `backed_evident`, `own_evident` | used in the proofs of Theorems 7 and 25(d) without being said. For an instance with a true anchor and (S2): the verifier first records the hand-offs it lacks, then accepts on the certificate or on a path |
 | Theorem 25(b), the conviction, one roster or two | proved as stated | `theorem_25b_convicts` | at least f + 1 members of one roster of every arbiter, or of one roster of a third participant; nothing assumed about either |
 | Refusals may be dropped when the object has passed v_j or the height has reached a_j | proved | `out_in_contradictory` (request `Forget`) | from every inherited state |
-| Fail on a free object | proved as part of the machine | `exec` (`Apply`), `out_in_contradictory` | that it cannot cancel a later use of the version is the guard and has no separate theorem |
+| Fail on a free object (3.2) | proved | `fail_on_free`, `no_effect` | only a fail, signed by the present owner, below a_j, at version v_j; it moves the version and nothing else. A record that has not locked the object has no effect on it if the present owner has not signed it, or from a_j on, or at another version |
+| Proposition 8(b), first claim | proved as stated | `proposition_8b_stale` | for any sequence of requests at heights from a_j on |
+| A refusal is kept until the object has passed v_j or the height has reached a_j (8.1) | proved | `refusal_invariant`, `refusal_kept_while_needed` | in every later state the refused record neither locks nor applies |
+| It must not be dropped when the version changes (row E7) | countermodel | `refusal_dropped_early` | from any state with a free object one version below v_j |
 | Dictionaries placed by key; a planted tree of blocks (7.3) | assumed | | records are functions of the key and a path is a fact about the chain; the encoding is not modelled |
-| Theorems 7, 9, 13(a), (c), 15, 25(c), (d); Propositions 5, 8, 14, 16 to 19, 21, 26 | not reached | | `S2_needed` is the execution inside Proposition 21 |
+| Theorems 7, 9, 13(a), (c), 15; Propositions 5, 8(a), 14, 16 to 19, 21, 26 | not reached | | `S2_needed` is the execution inside Proposition 21 |
 
 The assumptions can be met, all at once: `Handoff_Witness` is a lane of two participants and one arbiter that commits across a hand-off of the arbiter and one of a participant. One participant applies on a certificate of the arbiter's first roster, the other after it
 has recorded the hand-off, on a path. The retired roster of the arbiter is then corrupted and signs a fail that counts under F's anchor. Every instance is safe for the lane (`all_safe`), and both apply commit (`both_apply_commit`, `attacked`). `Witness` is the same without hand-offs.
@@ -100,7 +108,7 @@ and q leaves such a record against p or the two are separated by a height, then 
 
 ## Defects
 
-All four are repaired in the paper since bce22f3.
+The first four are repaired in the paper since bce22f3. **The fifth is new and is still in the paper.**
 
 **1. The size of a roster must be counted (2.1, 7.4). Gap.** The rule says that a roster is "a list of members with signature keys, and three numbers, which are its size n, its quorum q, and the number f", and that the numbers are sound if q ≤ n and 2q − n ≥ f + 1.
 Nothing makes a follower compare n with the list, or the listed keys with each other. An unsafe roster can hand off to a list of seven members with the stated numbers n = 4, q = 3, f = 1. These are sound, and two
@@ -119,6 +127,14 @@ missing members never sign, the roster serves for ever in the sense of (S1) alth
 **4. The proof of Theorem 25(b) uses that the participants are safe for the lane, (S2) included.** It excludes p'' = p "because p froze and a safe participant with a frozen lock never certifies In". That speaks of p's own chain, while p' holds a *receipt* of In(T, commit) by p.
 If p is only steady and a retired roster of p is corrupted, p' can exit on a forged In of p. With "safe" as now defined the step is right.
 *Repair:* "… never certifies In, and by Proposition 22(b) p' accepts no other statement of p." The same half-sentence belongs where the proof of Theorem 25 says "being safe it never certified Out(T)".
+
+**5. Theorem 25(d) is false if an arbiter changes its roster unsafely. Error (8.1).** The theorem says: if every participant is safe and live, the relay is correct and one participant freezes, then every participant that locked applies an outcome, "whether or not any arbiter is live". Nothing is
+assumed about the safety of the arbiters. The proof ends: "Otherwise some In(T, o) is present, its final certificate is on the chain that certified it, and the participant applies o." A final certificate that one participant accepted need not be one that another can accept.
+*Countermodel* (`Exit_Blocked`): two participants P and Q, one arbiter R, all rosters of one member, only R's first roster corrupt. R's first roster certifies Commit(T), and on another chain without Commit(T) it certifies a hand-off to a second roster that never signs. P is shown the first certificate and applies com. Q is shown the hand-off,
+records it, and freezes. P's statement is In(T, com), so Q may not leave with fail. For com it needs a receipt of R that (V2) allows. Q's newest entry is the second one, which has no certificate, and Commit(T) is not under the closing digest that Q recorded. The first successor stays. Whatever Q executes from then on, on certificates that ever exist, its object stays locked
+(`never_leaves`). Both participants are safe for the lane (`participants_safe`). A second roster that is alive does not help after the deadline: it certifies fail, and P has no In(T, fail).
+*Repair, proved:* add to (d) "and every arbiter's anchor in F is true and (S2) holds for it". The arbiters may be dead and need not be steady. Then what one participant accepted can be shown to every other (`all_can_be_shown`), and a frozen participant always has a valid exit once each other participant has an Out or an In (`theorem_25d_exit_enabled`).
+For arbiters that keep their roster (d) holds as it is, since every participant then counts certificates under the same entry. The text after the theorem should say that a lane whose arbiter forks at a hand-off can block for ever even if all participants cooperate; the two hand-off or outcome receipts convict the roster that did it.
 
 **Smaller points.**
 - Lemma 24 asks for the record under "every closing digest on the two walks". Those from the epoch of the earlier statement up to the one before the later statement suffice.

@@ -13,6 +13,9 @@ session Atomic_Commit_Rosters = HOL +
     Lane_Machine
     Agreement
     Exit
+    Rules
+    Leave
+    Exit_Blocked
     Thresholds
     Countermodels
     Sales

@@ -18,6 +18,9 @@ Build:
 | `Lane_Machine` | the state machine of Table 1 with the exit, the dictionaries and the dropping of refusals; every contradictory pair, from every inherited state |
 | `Agreement` | many instances; (S1), (S2); Theorem 3, Corollary 4, Theorem 6, Lemma 24, Theorem 10(iii), and Lemma 24 for the pairs of a participant |
 | `Exit` | Theorem 25(a) and (b) |
+| `Rules` | Theorem 10(ii), the fail on a free object, stale records, refusals |
+| `Leave` | Theorem 10(i); what one participant accepted can be shown to another; Theorem 25(d) for arbiters that are followed safely |
+| `Exit_Blocked` | the run in which Theorem 25(d) fails for an arbiter that forks at its hand-off |
 | `Thresholds` | the two conditions on a threshold, each necessary and sufficient; the count of Theorem 13(b) |
 | `Countermodels` | runs in which one repaired rule is missing and the conclusion fails; Proposition 22's hypotheses met across a hand-off |
 | `Sales` | Theorem 13(b) for lanes |
