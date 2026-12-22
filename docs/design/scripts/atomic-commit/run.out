@@ -1,10 +1,16 @@
 1. The protocol: every safe/unsafe and live/dead assignment
    k participants, m arbiters in a chain, one lane, complete state spaces
-   k=2 m=1: 64 assignments, 2104 states (largest 68); mismatches with the prediction: 0
-   k=2 m=2: 256 assignments, 20048 states (largest 196); mismatches with the prediction: 0
-   k=2 m=3: 1024 assignments, 195552 states (largest 644); mismatches with the prediction: 0
-   k=3 m=1: 256 assignments, 18800 states (largest 192); mismatches with the prediction: 0
-   k=3 m=2: 1024 assignments, 168352 states (largest 488); mismatches with the prediction: 0
+   k=2 m=1: 64 assignments, 2104 states (largest 68); A1 fails in 8; mismatches with the prediction: 0
+   k=2 m=2: 256 assignments, 20048 states (largest 196); A1 fails in 16; mismatches with the prediction: 0
+   k=2 m=3: 1024 assignments, 195552 states (largest 644); A1 fails in 32; mismatches with the prediction: 0
+   k=3 m=1: 256 assignments, 18800 states (largest 192); A1 fails in 64; mismatches with the prediction: 0
+   k=3 m=2: 1024 assignments, 168352 states (largest 488); A1 fails in 128; mismatches with the prediction: 0
+   k=3 m=3: 4096 assignments, 1584064 states (largest 1464); A1 fails in 256; mismatches with the prediction: 0
+   k=2 m=1 arbiters = first participants: 16 assignments, 476 states (largest 44); A1 fails in 0; mismatches with the prediction: 0
+   k=2 m=2 arbiters = first participants: 16 assignments, 1148 states (largest 128); A1 fails in 0; mismatches with the prediction: 0
+   k=3 m=1 arbiters = first participants: 64 assignments, 4216 states (largest 120); A1 fails in 8; mismatches with the prediction: 0
+   k=3 m=2 arbiters = first participants: 64 assignments, 9576 states (largest 296); A1 fails in 0; mismatches with the prediction: 0
+   k=3 m=3 arbiters = first participants: 64 assignments, 22968 states (largest 1024); A1 fails in 0; mismatches with the prediction: 0
    Prediction, exact in both directions:
      A1 fails  iff every arbiter is unsafe (and two participants are safe)
      A3 fails  iff some arbiter is dead (and a live safe participant exists)
@@ -18,15 +24,17 @@
    k=3 m=1: 17 states, only final outcome is commit everywhere: True
    k=3 m=2: 18 states, only final outcome is commit everywhere: True
 
-3. The cooperative exit (freeze), k=2,3, m=1
-   vector, k=2: 64 assignments, 16752 states; mismatches 0; honest convicted 0; A1 broken without evidence 0
-   vector, k=3: 256 assignments, 407520 states; mismatches 0; honest convicted 0; A1 broken without evidence 0
-   X, k=2: 256 assignments, 173072 states; mismatches 0; honest convicted 0; A1 broken without evidence 0
-   X, k=3: 1024 assignments, 4082848 states; mismatches 0; honest convicted 0; A1 broken without evidence 0
-   Prediction, exact: A1 fails iff R1 is unsafe, or k = 3 and a participant is
+3. The cooperative exit (freeze)
+   vector, k=2, m=1: 64 assignments, 16752 states; mismatches 0; honest convicted 0; A1 broken without evidence 0
+   vector, k=3, m=1: 256 assignments, 407520 states; mismatches 0; honest convicted 0; A1 broken without evidence 0
+   X, k=2, m=1: 256 assignments, 173072 states; mismatches 0; honest convicted 0; A1 broken without evidence 0
+   X, k=3, m=1: 63 assignments, 142438 states; mismatches 0; honest convicted 0; A1 broken without evidence 0
+   vector, k=2, m=2: 31 assignments, 12982 states; mismatches 0; honest convicted 0; A1 broken without evidence 0
+   vector, k=3, m=2: 63 assignments, 145020 states; mismatches 0; honest convicted 0; A1 broken without evidence 0
+   Prediction, exact: A1 fails iff every arbiter is unsafe, or k = 3 and a participant is
      unsafe (vector), or k = 3 and a participant and X are both unsafe (X); two
      participants being safe. With all instances safe, A3 fails iff a participant
-     is dead, or X is; a dead R1 alone no longer blocks.
+     is dead, or X is; dead arbiters alone no longer block.
 
 3a. Exit by vector with one unsafe participant of three
   states 650, longest shortest path 11; violated: A1, A3
@@ -122,6 +130,78 @@
 
 4h. Two lanes compete for a safe P1's object
   states 301, longest shortest path 10; violated: none
+
+4i. Unsafe P1 sells in T, then locks the next version in U; safe E co-signs locks only
+  states 625, longest shortest path 12; violated: DOUBLE-SALE, NO-EVIDENCE
+  DOUBLE-SALE:
+    1. unsafe P1 certifies lock for T
+    2. E endorses P1's lock for T
+    3. P2 locks its object at v0 for T
+    4. R1 decides commit for T
+    5. P2 applies commit for T
+    6. unsafe P1 certifies lock for U
+    7. E endorses P1's lock for U
+    8. P3 locks its object at v0 for U
+    9. R2 decides commit for U
+    10. P3 applies commit for U
+  NO-EVIDENCE:
+    1. unsafe P1 certifies lock for T
+    2. E endorses P1's lock for T
+    3. P2 locks its object at v0 for T
+    4. R1 decides commit for T
+    5. P2 applies commit for T
+    6. unsafe P1 certifies lock for U
+    7. E endorses P1's lock for U
+    8. P3 locks its object at v0 for U
+    9. R2 decides commit for U
+    10. P3 applies commit for U
+
+4j. As 4i, E follows the object: locks and outcomes in order
+  states 502, longest shortest path 14; violated: none
+
+4k. As 4j, E unsafe too
+  states 625, longest shortest path 12; violated: DOUBLE-SALE, NO-EVIDENCE
+  DOUBLE-SALE:
+    1. unsafe P1 certifies lock for T
+    2. unsafe E endorses P1's lock for T
+    3. P2 locks its object at v0 for T
+    4. R1 decides commit for T
+    5. P2 applies commit for T
+    6. unsafe P1 certifies lock for U
+    7. unsafe E endorses P1's lock for U
+    8. P3 locks its object at v0 for U
+    9. R2 decides commit for U
+    10. P3 applies commit for U
+  NO-EVIDENCE:
+    1. unsafe P1 certifies lock for T
+    2. unsafe E endorses P1's lock for T
+    3. P2 locks its object at v0 for T
+    4. R1 decides commit for T
+    5. P2 applies commit for T
+    6. unsafe P1 certifies lock for U
+    7. unsafe E endorses P1's lock for U
+    8. P3 locks its object at v0 for U
+    9. R2 decides commit for U
+    10. P3 applies commit for U
+
+4l. As 4j, E safe, the arbiter of T unsafe
+  states 1484, longest shortest path 15; violated: DOUBLE-SALE
+  DOUBLE-SALE:
+    1. unsafe P1 certifies lock for T
+    2. E co-signs P1's lock for T
+    3. P2 locks its object at v0 for T
+    4. unsafe R1 certifies commit for T
+    5. P2 applies commit for T
+    6. unsafe R1 certifies fail for T
+    7. E co-signs fail of T on P1's object
+    8. unsafe P1 certifies lock for U
+    9. E co-signs P1's lock for U
+    10. P3 locks its object at v0 for U
+    11. R2 decides commit for U
+    12. P3 applies commit for U
+
+4m. As 4j with every instance safe: both lanes can still finish
+  states 529, longest shortest path 16; violated: none
 
 5. Counterexamples: a rule removed, every instance safe and live unless named
 
@@ -292,22 +372,52 @@
     5. unsafe R1 certifies fail for T
     6. P2 applies fail for T
 
-8. Certificates across a roster change of the arbiter
-   rule none: 130 states, A1 fails:
-    1. epoch 1 decides commit
-    2. hand-off to epoch 2
-    3. retired roster is corrupted
-    4. retired roster certifies fail
-    5. P1 applies commit on an epoch-1 certificate
-    6. P2 applies fail on an epoch-1 certificate
-   rule track: 443 states, A1 fails:
-    1. epoch 1 decides commit
-    2. hand-off to epoch 2
-    3. retired roster is corrupted
-    4. retired roster certifies fail
-    5. P1 applies commit on an epoch-1 certificate
-    6. P2 applies fail on an epoch-1 certificate
-   rule fence: 147 states, A1 holds
+8. A roster change of P1 or of the arbiter in the middle of a lane
+   rule none: 26293 states; violated: A1, A2
+   A1:
+    1. R hands off to epoch 2
+    2. the retired roster of R is corrupted
+    3. the retired roster of R certifies commit
+    4. the retired roster of R certifies fail
+    5. P1 locks
+    6. P1 applies fail
+    7. P2 locks
+    8. P2 applies commit
+   A2:
+    1. P1 hands off to epoch 2
+    2. the retired roster of P1 is corrupted
+    3. the retired roster of P1 certifies lock
+    4. P2 locks
+    5. R decides commit
+    6. P2 applies commit
+   rule track: 22106 states; violated: A1, A2, A3
+   A1:
+    1. R hands off to epoch 2
+    2. the retired roster of R is corrupted
+    3. the retired roster of R certifies commit
+    4. the retired roster of R certifies fail
+    5. P1 locks
+    6. P1 applies fail
+    7. P2 locks
+    8. P2 applies commit
+   A2:
+    1. P1 hands off to epoch 2
+    2. the retired roster of P1 is corrupted
+    3. the retired roster of P1 certifies lock
+    4. P2 locks
+    5. R decides commit
+    6. P2 applies commit
+   A3:
+    1. P1 hands off to epoch 2
+    2. P2 records P1's hand-off
+    3. the retired roster of P1 is corrupted
+    4. the retired roster of P1 certifies lock
+    5. P2 locks
+    6. R decides commit
+    7. R records P1's hand-off
+    8. the deadline passes
+   rule fence: 4759 states; violated: none
+   rule window: 16920 states; violated: none
 
 9. Signers convicted by two contradictory certificates
    n=4 f=1 c=0 k=3,3: a pair exists iff at least 2 are Byzantine, convicts at least 2, never an honest member: True

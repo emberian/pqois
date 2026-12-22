@@ -32,6 +32,9 @@ class Config:
     unsafe: frozenset = frozenset()
     dead: frozenset = frozenset()       # may stop at any point, for ever
     endorser: tuple = ()                # ((participant, co-signer), ...)
+    witness: bool = False               # the co-signer follows the object:
+                                        # it co-signs locks and outcomes, in order
+    owned: bool = False                 # a committed object has left its seller
     escape: str = ""                    # "", "vector" or "X" (fallback arbiter)
     refusal: bool = True                # in the exit, a participant that has
                                         # not locked may refuse for good
@@ -158,8 +161,9 @@ def steps(cfg, s):
                 live = cfg.live(p)
                 right = ver == v0 or cfg.unversioned
                 refused = (T, "refused") in hist
+                gone = cfg.owned and any(o == C for _, o in hist)
                 if lock is None and right and ver < cfg.max_version \
-                        and not refused \
+                        and not refused and not gone \
                         and p not in cfg.output_only:
                     go(f"{p} locks its object at v{ver} for {T}", cfg.a4,
                        [("lock", p, T, v0)], part=(p, (ver, T, False, hist)))
@@ -200,7 +204,22 @@ def steps(cfg, s):
                 for c in say:
                     go(f"unsafe {p} certifies {c[0]} for {T}", False, [c])
             for q, e in cfg.endorser:
-                if q != p or ("lock", p, T, v0) not in s.certs:
+                if q != p:
+                    continue
+                if cfg.witness and cfg.safe(e):
+                    ever, elock, sold = arbs.get((e, p), (0, None, False))
+                    if ("lock", p, T, v0) in s.certs and ever == v0 \
+                            and elock is None and not sold:
+                        go(f"{e} co-signs {p}'s lock for {T}", cfg.live(e),
+                           [("colock", e, p, T, v0)],
+                           arb=((e, p), (ever, T, False)))
+                    for o in (C, F):
+                        if elock == T and final_ok(cfg, s.certs, l, o):
+                            go(f"{e} co-signs {o} of {T} on {p}'s object",
+                               cfg.live(e), [("coapply", e, p, T, o)],
+                               arb=((e, p), (ever + 1, None, o == C)))
+                    continue
+                if ("lock", p, T, v0) not in s.certs:
                     continue
                 key = (e, p, v0)
                 if not cfg.safe(e):
@@ -327,12 +346,13 @@ def check(cfg, s, quiet):
                 bad.append("SEAL-LOST")
             if not final_ok(cfg, s.certs, l, C):
                 bad.append("SEAL-EARLY")
-    # One object sold twice: two lanes both commit on one version of it.
+    # One object sold twice: two lanes both commit on one version of it or,
+    # when a committed object leaves its seller, on any two versions.
     for p in participants(cfg):
         sold = {}
         for l in cfg.lanes:
             if p in l.parts:
-                v = l.versions[l.parts.index(p)]
+                v = 0 if cfg.owned else l.versions[l.parts.index(p)]
                 if any(("applied", q, l.name, C) in s.certs for q in l.parts
                        if q != p and cfg.safe(q)):
                     sold.setdefault(v, []).append(l.name)

@@ -2,6 +2,11 @@
 
 2026-12-22. Design lane. This file answers open problem (a) of `open-problems.md`: a step that touches several independent BFT instances either happens in all of them or in none. It gives the protocol with one arbiter and with a chain of arbiters, says which of the five properties holds under which assumption, and reports an exhaustive check of a small model (`scripts/atomic-commit/`). The proofs here are short pen-and-paper arguments that nobody else has checked. Nothing is machine-proved.
 
+**Superseded in part (2026-12-22, later the same day).** `../../papers/atomic-commit/` turns this file into a paper with the proofs written out, and corrects three things here. The corrected statements are marked "Corrected" below.
+1. Termination (Theorem 3) is proved for arbiters that are safe and live. For unsafe arbiters that keep answering there is the model and no theorem.
+2. A second instance that co-signs locks, one per version, does not stop every double sale (§3.5). The co-signer has to hold the object jointly.
+3. Theorem 6 needed a sharper premise and a different proof; the paper's Theorem 11 is the statement to use.
+
 **Tags.** `[READ x]`: read in this lane, at the place named; §9 says how much of each source. `[READ via X]`: another file says so and I did not open the source. `[RAN n]`: section n of `scripts/atomic-commit/run.out`. `[MEMORY]`: recall, unchecked. `[INFERRED]`: my reasoning.
 
 **Short names.** v2 = `architecture-v2.md`; core = `core-v3.md`; AG = `aggregation.md`; OP = `open-problems.md`. Paper names are in §9.
@@ -191,7 +196,7 @@ If participants trust the arbiter for this instead, one unsafe arbiter makes P�
 
 ### 3.3 A3, termination
 
-**Theorem 3.** If every arbiter is live, then after the network stabilises every live safe participant that locked applies an outcome, within the deadline plus m + 1 instance decisions and as many relays. The arbiters may be unsafe.
+**Theorem 3 (Corrected).** If every arbiter is safe and live, then after the network stabilises every live safe participant that locked applies an outcome, within the deadline plus m + 1 instance decisions and as many relays. Unsafe arbiters that still certify an outcome with a valid prefix do not block in the model `[RAN 1]`; nothing obliges them to.
 
 *Proof.* From height d, R₁ has an outcome with a valid receipt. By induction each live R_i is eventually shown a full valid prefix and certifies an outcome that has one. The participant is then shown a complete chain. ∎
 
@@ -233,7 +238,7 @@ On the model, every state in which A1 fails carries a contradictory pair for eve
 
 **What does bound the total:**
 - **For arbiters, a cap that works.** An unsafe arbiter can split every lane open at it, all at once. The locks sit in the participants, so a safe participant can refuse new locks once the value locked under one arbiter reaches a cap. Total exposure to that arbiter is then the cap.
-- **For participants, a lock endorser.** The object's own policy names a second instance E that co-signs locks, one per version. A double sale then needs both unsafe `[RAN 4c, 4d, 4e]`. This is the arbiter chain applied to the lock, and answers OP's A-iii: preventable exactly when one instance named by the object's policy is safe. It has the chain's price: a dead E stops new locks.
+- **For participants, a second holder (Corrected).** A second instance E named by the object's policy that co-signs locks, one per version, stops two locks on one version `[RAN 4c, 4d, 4e]`. It does not stop this: the unsafe instance lets lane T on version v commit, then locks version v + 1 for another lane as if T had failed; E sees a new version and co-signs, and no two receipts are contradictory `[RAN 4i]`. E has to follow the object: co-sign each lock and each outcome in order, validating against its own copy `[RAN 4j–4l]`. Then a double sale needs both unsafe, or every arbiter of the first lane unsafe. This is the arbiter chain applied to the object, with the chain's price: a dead E stops the object. It answers OP's A-iii: preventable exactly when one of the object's holders is safe.
 - **A cheap partial form.** R₁ commits each (instance, object, version) at most once. That stops double sales among all lanes that share a safe first arbiter `[RAN 4f, 4g]`. It does nothing across arbiters, and only R₁ may apply the rule: a later arbiter that refuses would block the lane.
 - **A conservation rule at the asset's home**, for fungible assets (`participant-trust.md` §5.2).
 
@@ -321,19 +326,20 @@ I found no prior protocol that combines a chain of deciders, participants checki
 
 ## 6. The model
 
-`scripts/atomic-commit/`: `model.py` (protocol, exit, sealing, removed rules), `epochs.py` (roster change), `signers.py` (Lemma 1 member by member), `run.py`, `run.out`. Run `python3 run.py`; it takes about three minutes on a laptop.
+`scripts/atomic-commit/`: `model.py` (protocol, exit, sealing, removed rules), `roster.py` (a roster change in mid-lane), `signers.py` (Lemma 1 member by member), `run.py`, `run.out`. Run `python3 run.py`; it takes about three minutes on a laptop.
 
 **Abstraction.** Each instance is one certifying log. A safe one emits only what its rules allow; an unsafe one emits any statement of its own at any time. Every certificate stays in a pool from which anyone may be shown anything, at any time or never. That covers loss, delay, reordering and replay. The deadline passes when the scheduler says so. Dead instances may stop at any point.
 
 **Bound explored.** The state spaces are finite and enumerated completely, with no depth limit. The limits are in the configurations:
-- one lane, k ≤ 3 participants, m ≤ 3 arbiters, not k = m = 3;
-- the exit with one arbiter only;
+- one lane, k ≤ 3 participants, m ≤ 3 arbiters, also with the participants as the arbiters;
+- the exit with one or two arbiters;
+- a roster change of one participant or of the arbiter, with two participants and one arbiter;
 - two lanes only for double sales and for competition over one object;
 - at most two versions of an object.
 
 Agreement, validity, single application and evidence are checked in every state. Termination is checked in every state where no live instance has a step left to take.
 
-**What it does not cover.** Time (all bounds in Theorem 3 are argued, not run); the inside of an instance; wrong use of cryptography; more than two lanes; effects; the exit combined with a chain or with a roster change. Theorem 6 is argued only.
+**What it does not cover.** Time (all bounds in Theorem 3 are argued, not run); the inside of an instance; wrong use of cryptography; more than two lanes; effects; the exit combined with a roster change. Theorem 6 is about all protocols and is not a subject for the model.
 
 ---
 

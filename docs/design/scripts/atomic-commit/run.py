@@ -3,7 +3,7 @@ import sys
 import time
 from itertools import chain, combinations
 
-import epochs
+import roster
 import signers
 from model import Config, Lane, explore
 
@@ -12,9 +12,11 @@ def subsets(xs):
     return chain.from_iterable(combinations(xs, r) for r in range(len(xs) + 1))
 
 
-def swap(k, m):
-    return Lane("T", tuple(f"P{i + 1}" for i in range(k)),
-                tuple(f"R{i + 1}" for i in range(m)), (0,) * k)
+def swap(k, m, own=False):
+    """`own`: the first m participants are the arbiters, in order."""
+    parts = tuple(f"P{i + 1}" for i in range(k))
+    arbs = parts[:m] if own else tuple(f"R{i + 1}" for i in range(m))
+    return Lane("T", parts, arbs, (0,) * k)
 
 
 def show(title, cfg, expect):
@@ -31,13 +33,20 @@ def show(title, cfg, expect):
     return ok
 
 
-def sweep(k, m, **kw):
-    lane = swap(k, m)
-    names = lane.parts + lane.arbs + (("X",) if kw.get("escape") == "X" else ())
+def sweep(k, m, own=False, thin=False, **kw):
+    """Every assignment of unsafe and dead sets. `thin`: every unsafe set with
+    nobody dead, and every dead set with nobody unsafe. The dead set changes
+    which steps are owed and not which states are reachable, so the thin
+    sweep loses nothing for the properties checked in every state."""
+    lane = swap(k, m, own)
+    names = tuple(dict.fromkeys(lane.parts + lane.arbs)) + (
+        ("X",) if kw.get("escape") == "X" else ())
     n = states = big = 0
     table = {}
     for u in subsets(names):
         for d in subsets(names):
+            if thin and u and d:
+                continue
             r = explore(Config((lane,), frozenset(u), frozenset(d), **kw))
             n, states, big = n + 1, states + r.states, max(big, r.states)
             table[frozenset(u), frozenset(d)] = r
@@ -50,8 +59,10 @@ def main():
     print("1. The protocol: every safe/unsafe and live/dead assignment\n"
           "   k participants, m arbiters in a chain, one lane, complete "
           "state spaces")
-    for k, m in ((2, 1), (2, 2), (2, 3), (3, 1), (3, 2)):
-        lane, n, states, big, table = sweep(k, m)
+    for k, m, own in ((2, 1, 0), (2, 2, 0), (2, 3, 0), (3, 1, 0), (3, 2, 0),
+                      (3, 3, 0), (2, 1, 1), (2, 2, 1), (3, 1, 1), (3, 2, 1),
+                      (3, 3, 1)):
+        lane, n, states, big, table = sweep(k, m, bool(own))
         wrong = 0
         for (u, d), r in table.items():
             safe = [p for p in lane.parts if p not in u]
@@ -63,8 +74,10 @@ def main():
             wrong += set(r.violated) != want
             wrong += any(c != set(lane.arbs) for c in r.convicted)
         good &= not wrong
-        print(f"   k={k} m={m}: {n} assignments, {states} states "
-              f"(largest {big}); mismatches with the prediction: {wrong}")
+        broken = sum("A1" in r.violated for r in table.values())
+        print(f"   k={k} m={m}{' arbiters = first participants' * own}: "
+              f"{n} assignments, {states} states (largest {big}); "
+              f"A1 fails in {broken}; mismatches with the prediction: {wrong}")
     print("   Prediction, exact in both directions:\n"
           "     A1 fails  iff every arbiter is unsafe (and two participants "
           "are safe)\n"
@@ -83,10 +96,11 @@ def main():
         print(f"   k={k} m={m}: {r.states} states, only final outcome is "
               f"commit everywhere: {one}")
 
-    print("\n3. The cooperative exit (freeze), k=2,3, m=1")
-    for mode in ("vector", "X"):
+    print("\n3. The cooperative exit (freeze)")
+    for mode, m in (("vector", 1), ("X", 1), ("vector", 2)):
         for k in (2, 3):
-            lane, n, states, _, table = sweep(k, 1, escape=mode)
+            thin = m > 1 or (mode == "X" and k == 3)
+            lane, n, states, _, table = sweep(k, m, thin=thin, escape=mode)
             framed, bare = 0, 0
             for (u, d), r in table.items():
                 framed += "FRAMED" in r.violated
@@ -96,10 +110,11 @@ def main():
             miss = 0
             for (u, d), r in table.items():
                 two = len(ps - u) > 1
+                allbad = set(lane.arbs) <= u
                 if mode == "vector":
-                    want = two and ("R1" in u or bool(u & ps) and k > 2)
+                    want = two and (allbad or bool(u & ps) and k > 2)
                 else:
-                    want = two and ("R1" in u or "X" in u and
+                    want = two and (allbad or "X" in u and
                                     bool(u & ps) and k > 2)
                 miss += ("A1" in r.violated) != want
                 if not u:
@@ -108,16 +123,16 @@ def main():
                         others or mode == "X" and "X" in d)
                     miss += ("A3" in r.violated) != stuck
             good &= not (miss or framed or bare)
-            print(f"   {mode}, k={k}: {n} assignments, {states} states; "
+            print(f"   {mode}, k={k}, m={m}: {n} assignments, {states} states; "
                   f"mismatches {miss}; honest convicted {framed}; "
                   f"A1 broken without evidence {bare}")
-    print("   Prediction, exact: A1 fails iff R1 is unsafe, or k = 3 and a "
-          "participant is\n"
+    print("   Prediction, exact: A1 fails iff every arbiter is unsafe, or k = 3 "
+          "and a participant is\n"
           "     unsafe (vector), or k = 3 and a participant and X are both "
           "unsafe (X); two\n"
           "     participants being safe. With all instances safe, A3 fails "
           "iff a participant\n"
-          "     is dead, or X is; a dead R1 alone no longer blocks.")
+          "     is dead, or X is; dead arbiters alone no longer block.")
     R1, two, three = frozenset({"R1"}), swap(2, 1), swap(3, 1)
     good &= show("3a. Exit by vector with one unsafe participant of three",
                  Config((three,), frozenset({"P2"}), escape="vector"),
@@ -148,6 +163,22 @@ def main():
                  Config(same, frozenset({"P1"})), {"DOUBLE-SALE"})
     good &= show("4h. Two lanes compete for a safe P1's object",
                  Config(both), ())
+    later = (both[0], Lane("U", ("P1", "P3"), ("R2",), (1, 0)))
+    resale = dict(endorser=(("P1", "E"),), owned=True, max_version=2)
+    good &= show("4i. Unsafe P1 sells in T, then locks the next version in U; "
+                 "safe E co-signs locks only",
+                 Config(later, frozenset({"P1"}), **resale),
+                 {"DOUBLE-SALE", "NO-EVIDENCE"})
+    good &= show("4j. As 4i, E follows the object: locks and outcomes in order",
+                 Config(later, frozenset({"P1"}), witness=True, **resale), ())
+    good &= show("4k. As 4j, E unsafe too",
+                 Config(later, frozenset({"P1", "E"}), witness=True, **resale),
+                 {"DOUBLE-SALE", "NO-EVIDENCE"})
+    good &= show("4l. As 4j, E safe, the arbiter of T unsafe",
+                 Config(later, frozenset({"P1", "R1"}), witness=True,
+                        **resale), {"DOUBLE-SALE"})
+    good &= show("4m. As 4j with every instance safe: both lanes can still "
+                 "finish", Config(later, witness=True, **resale), ())
 
     print("\n5. Counterexamples: a rule removed, every instance safe and live "
           "unless named")
@@ -194,14 +225,18 @@ def main():
     good &= show("7f. Sealed to P1's own apply, R1 unsafe",
                  Config((two,), R1, seal="apply"), {"A1"})
 
-    print("\n8. Certificates across a roster change of the arbiter")
-    for rule, bad in (("none", True), ("track", True), ("fence", False)):
-        n, tr = epochs.explore(rule)
-        good &= bool(tr) == bad
-        print(f"   rule {rule}: {n} states, A1 "
-              f"{'fails:' if tr else 'holds'}")
-        for i, step in enumerate(tr, 1):
-            print(f"    {i}. {step}")
+    print("\n8. A roster change of P1 or of the arbiter in the middle of a "
+          "lane")
+    for rule, want in (("none", {"A1", "A2"}), ("track", {"A1", "A2", "A3"}),
+                       ("fence", set()), ("window", set())):
+        n, traces = roster.explore(rule)
+        good &= set(traces) == want
+        print(f"   rule {rule}: {n} states; violated: "
+              f"{', '.join(sorted(traces)) or 'none'}")
+        for name, tr in sorted(traces.items()):
+            print(f"   {name}:")
+            for i, step in enumerate(tr, 1):
+                print(f"    {i}. {step}")
 
     print("\n9. Signers convicted by two contradictory certificates")
     for n, f, c, k1, k2 in ((4, 1, 0, 3, 3), (4, 1, 0, 3, 4), (6, 1, 1, 4, 4),
