@@ -113,12 +113,13 @@ problem it is.
   (Theorem~\ref{thm:double}). A second instance that holds the
   object jointly prevents it when either is safe (Theorem~\ref{thm:joint}). A second instance that only co-signs
   locks does not.
-\item \textbf{Rules that cannot be removed.} Five variants fail while every serving roster is safe: a lock that
+\item \textbf{Rules that cannot be removed.} Seven variants fail while every serving roster is safe: a lock that
   times out locally, arbiters that decide independently, an arbiter that forgets a settled step, an arbiter that
-  stops answering for old steps, and a retired roster whose certificates are still accepted
-  (Section~\ref{sec:rules}).
+  stops answering for old steps, a retired roster whose certificates are still accepted, a verifier that follows an
+  instance from another starting point than the one its parties signed, and a signature threshold that stays the same number when a
+  roster changes size (Section~\ref{sec:rules}).
 \item \textbf{An exhaustive small model.} A Python model enumerates the complete state space of every
-  configuration listed in Tables~\ref{tab:model} and~\ref{tab:modelb}, with adversarial scheduling and replay, and reproduces each
+  configuration listed as such in Tables~\ref{tab:model} to~\ref{tab:modelc}, with adversarial scheduling and replay, and reproduces each
   counterexample (Section~\ref{sec:model}).
 \end{enumerate}
 
@@ -127,7 +128,7 @@ and payloads sealed to the outcome (Section~\ref{sec:ext}). Section~\ref{sec:att
 the replay attacks of Sonnino et al.~\cite{sonnino2019replay} and against lock-up griefing.
 
 What the paper does not have is stated in Section~\ref{sec:limits}. The proofs are not machine-checked. The
-model abstracts each instance to a single certifying log and has no time. Nothing is implemented. Evidence across
+model abstracts each instance to a single certifying log and has no time. Nothing is implemented. In general, evidence across
 a change of roster is not established.
 
 \section{Setting and problem}\label{sec:setting}
@@ -137,19 +138,20 @@ a change of roster is not established.
 An \emph{instance} $X$ is a replicated state machine. In each \emph{epoch} it has a roster of $n_X$ members with
 signature keys. The members agree on a chain of blocks by some Byzantine fault-tolerant protocol, which we do not
 look into. Each block carries \emph{statements} that the state machine emits. A \emph{digest} $D$ commits to a
-chain $\ch(D)$, from the first block of the instance on, to all its statements with their heights, and to the state
-at its end. $D'$ \emph{extends} $D$ if
+chain $\ch(D)$, from the first block of the instance on, to all its statements, and to the state
+at its end. The \emph{height} of a block and of its statements is the position of the block in the chain. It is not a label that a
+member writes, and $D$ also fixes the length of $\ch(D)$. $D'$ \emph{extends} $D$ if
 $\ch(D)$ is a prefix of $\ch(D')$.
 
 A member that has decided the block at height $h$ signs one \emph{finality message}
-$\langle X, e, h, H, D\rangle$ for the epoch $e$ and the digest $D$ of its chain at $h$. $H$ is the last digest of epoch
-$e - 1$, the same in all its messages of the epoch, and matters only when rosters change (Section~\ref{sec:roster}).
+$\langle X, e, h, H, D\rangle$ for the epoch $e$ and the digest $D$ of its chain at $h$. $H$ is the \emph{closing digest} of epoch
+$e - 1$, the digest of its last block. $D$ extends it. It matters only when rosters change (Section~\ref{sec:roster}).
 An honest member obeys two rules.
 \begin{enumerate}[label=(F\arabic*),leftmargin=2.4em]
 \item It signs $D$ only after it has executed the blocks of $\ch(D)$ in its epoch, from the state at the end of the
   epoch before, and found every one valid under $X$'s state machine.
-\item It signs $D$ only if $D$ extends the digest it signed last in this epoch, and it writes each digest to
-  durable storage before the signature leaves.
+\item It signs $D$ only if $D$ extends the digest it signed last in this epoch, it puts the same $H$ into all its messages of the
+  epoch, and it writes both to durable storage before the signature leaves.
 \end{enumerate}
 A \emph{certificate} for $D$ at threshold $\kappa$ is a set of finality messages for the same $e$, $h$, $H$ and $D$ from $\kappa$ distinct
 members of the roster. A \emph{receipt} for a statement $s$ is $s$, a proof that $s$ is a statement of $\ch(D)$,
@@ -169,6 +171,11 @@ classical instance has $n \ge 3f + 2c + 1$ members for $f$ Byzantine and $c$ cra
 $q = n - f - c$. At the minimal roster, $2q - n - 1 = f$, so safe at threshold $q$ means $b \le f$. A relying
 party may ask for a threshold $\kappa > q$. The instance then stays safe for it up to $2\kappa - n - 1$ Byzantine
 members and tolerates $n - \kappa$ silent ones.
+
+Rosters can differ in size, so a relying party fixes a \emph{threshold rule} and not a number. The rule gives for the roster of each epoch $e$, from
+its size $n(e)$ and quorum $q(e)$, a threshold $\kappa(e)$ with $q(e) \le \kappa(e) \le n(e)$. Examples are the quorum
+itself, the quorum and a fixed number of signatures more, up to everybody, and the larger of $q(e)$ and $\lfloor 2n(e)/3 \rfloor + 1$, which does not leave the ratio to the
+instance. We write $\kappa$, $n$, $q$, $f$ and $b$ when one epoch is meant.
 
 \begin{lem}[one chain]\label{lem:one}
 If an instance is safe at threshold $\kappa$, then every digest with a certificate of one epoch at threshold
@@ -190,21 +197,22 @@ second, and where the difference matters we say so. No instance can produce a re
 \begin{lem}[contradiction convicts]\label{lem:convict}
 Call two statements of an instance \emph{contradictory} if no sequence of valid blocks, from whatever state it starts,
 contains both. Let two receipts of
-one roster in one epoch, with certificates at thresholds $\kappa$ and $\kappa'$, be for contradictory statements
-made in that epoch. Then at least
+one roster in one epoch, with certificates at thresholds $\kappa$ and $\kappa'$, be for contradictory statements, and let
+neither statement be in the chain of the closing digest $H$ that its own certificate carries. Then at least
 $\kappa + \kappa' - n$ members signed both certificates, and every member that signed both is Byzantine.
 \end{lem}
 \begin{proof}
 The count is the intersection of two sets of sizes $\kappa$ and $\kappa'$ among $n$. Let an honest member have
-signed digests $D$ and $D'$ whose chains contain the two statements. By (F2) one digest extends the other, say $D'$
-extends $D$, so the blocks of the epoch in $\ch(D')$ contain both statements. By (F1) the member found these blocks
+signed digests $D$ and $D'$ whose chains contain the two statements. By (F2) both messages carry the same $H$, and one digest extends the other, say $D'$
+extends $D$. The blocks of $\ch(D')$ after $\ch(H)$ are those of the epoch, and they contain both statements. By (F1) the member found these blocks
 valid. That contradicts the choice of the statements.
 \end{proof}
 
-With $\kappa, \kappa' \ge q$ the lemma convicts at least $2q - n \ge f + 1$ members. Three remarks.
+With $\kappa, \kappa' \ge q$, the quorum of that roster, the lemma convicts at least $2q - n \ge f + 1$ members. Three remarks.
 \begin{itemize}
 \item The lemma holds for any number of Byzantine members, because it counts signers. The judge needs the two
-  receipts and the roster. It does not need the blocks between the two digests, and it does not need to know
+  receipts, the roster, and for each statement a proof against the $H$ in its own certificate that the statement is not in $\ch(H)$. Its height
+  shows that, since $H$ fixes the length of $\ch(H)$. The judge does not need the blocks between the two digests, and it does not need to know
   whether the instance forked or certified both statements on one chain. The second case occurs: an arbiter with
   enough corrupt members can certify commit and later fail on a single chain.
 \item It never convicts an honest member that kept its record. An honest member that restores its last signed
@@ -214,10 +222,12 @@ With $\kappa, \kappa' \ge q$ the lemma convicts at least $2q - n \ge f + 1$ memb
   the instance is safe. They give no evidence when it is not: two sets of $f + 1$ among $3f + 1$ need not meet.
 \end{itemize}
 From here on, two receipts \emph{of one roster} are two as in the lemma: certified in one epoch, for statements made in that
-epoch, which the heights show. The restriction protects honest members. A later roster takes over the state that an
+epoch. The restriction protects honest members. A later roster takes over the state that an
 earlier one closed with and does not judge it. If the earlier roster was unsafe and put two contradictory
 statements on its chain, every later digest is a digest over both, and its honest signers have done nothing
-wrong. The two receipts that count are those of the roster that made the statements. Across a change of roster we have no comparable statement
+wrong. The two receipts that count are those of the roster that made the statements. The start of the epoch has to be read from the certificates
+themselves. An unsafe roster can sign several hand-offs, at different heights, and a judge who takes the start from another one of them convicts honest members of the next
+roster (Table~\ref{tab:modelc}, rows~G1 to~G4). Across a change of roster we have no comparable statement
 (Section~\ref{sec:limits}).
 
 \para{Liveness.} An instance is \emph{live} if, after the network stabilizes, every request that is valid in its
@@ -253,8 +263,8 @@ We want the following, for a set $U$ of unsafe instances that is not known in ad
   reach the first arbiter in time, the outcome is $\com$.
 \item \textbf{Containment.} When $U$ is not empty: the parties who can lose anything are determined by the
   lane's record, what each can lose in the lane is bounded by what it put in, and every violation of A1 leaves two
-  contradictory receipts of an instance in $U$, which convict at least $f + 1$ of its members and no honest one if
-  they are of one roster.
+  contradictory receipts of an instance in $U$, which convict at least $f + 1$ members of a roster and no honest one if
+  they are of that one roster.
 \end{enumerate}
 
 A1 and A2 are stated over safe participants because what an unsafe instance ``applied'' has no meaning. A4 is
@@ -270,15 +280,15 @@ it~\cite{gray2006consensus,herlihy2019deals,zamyatin2019sok}. The arbiters are t
 The parties agree on a record $F$ and sign it. Its hash $T = H(F)$ names the lane, and every statement below
 carries $T$. The record contains:
 \begin{itemize}
-\item for each participant $I_j$: its identifier, an anchor (an epoch and a certified digest), a threshold
-  $\kappa_j \ge q_j$, the object $x_j$, the \emph{version} $v_j$ of the object that the step consumes, a height
+\item for each participant $I_j$: its identifier, an \emph{anchor}, which is an epoch with its roster and the closing digest of the epoch before, a threshold
+  rule $\kappa_j(\cdot)$, the object $x_j$, the \emph{version} $v_j$ of the object that the step consumes, a height
   $a_j$ of $I_j$ from which it no longer locks for this record, and the effect of $\com$ on $x_j$;
-\item for each arbiter $R_i$, in order: its identifier, an anchor and a threshold $\kappa_i \ge q_i$;
+\item for each arbiter $R_i$, in order: its identifier, an anchor and a threshold rule $\kappa_i(\cdot)$;
 \item a deadline $d$, which is a height of the first arbiter $R_1$;
 \item the owners' signatures over all of the above.
 \end{itemize}
 The participants are distinct instances and so are the arbiters. An instance that holds several objects of the step
-has one entry and one lock for all of them. An instance that is both a participant and an arbiter has one threshold.
+has one entry and one lock for all of them. An instance that is both a participant and an arbiter has one anchor and one threshold rule.
 The effect of $\fail$ is always the same: the owner of $x_j$ stays its owner.
 
 An object's version is a counter that every operation on the object increases. A version is therefore consumed at
@@ -290,7 +300,7 @@ instance locks a counter kept for this purpose, which is the dummy object of Byz
 
 Table~\ref{tab:rules} gives the transitions. Each is a request that anyone may submit to the instance, with the
 receipts it needs attached. The instance orders the request if its guard holds and then emits the statement. Every
-request carries $F$, and every guard includes that $F$ is well formed, which means complete and signed by every owner it names.
+request carries $F$, and every guard includes that $F$ is well formed, which means complete, within the restrictions that this paper puts on a record, and signed by every owner it names.
 Whether a named owner really owns $x_j$ is known only at $I_j$, which checks it where the table says so.
 
 \begin{table*}[t]
@@ -359,19 +369,21 @@ $\st{Locked}(T', x, v)$ for $T \ne T'$; and, at any instance, two hand-offs of o
 (Section~\ref{sec:roster}). In each case the rules admit at most one of
 the two on a run of valid blocks, from whatever state: an outcome is recorded once, $\st{Fail}$ needs a height at or above $d$ and
 $\st{Commit}$ a height below it, a version is consumed once, a lock on version $v$ ends only by an application that
-moves the object to version $v + 1$, and a hand-off ends its epoch. Section~\ref{sec:exit} adds one pair. The last
+moves the object to version $v + 1$, and a hand-off ends its epoch. ``From whatever state'' includes a state that an unsafe roster
+has left behind, and this asks something of the way in which records are kept (Section~\ref{sec:prune}). Section~\ref{sec:exit} adds one pair. The last
 pair matters because an unsafe roster can hand off to two successors. Two receipts under the same epoch number are
-then not of one roster, and it is the two hand-offs that convict.
+then not of one roster, and it is the two hand-offs that convict. They also convict if they name the same roster at two different digests
+(Lemma~\ref{lem:closings}).
 
 \subsection{What a verifier checks}
 
 An instance that is shown a receipt of instance $X$ under the record $F$ checks that the identifier is the one in
-$F$; that the epoch is reached from $F$'s anchor by hand-off statements, each with a receipt from the roster before
-it; that every signer is in that epoch's roster, with at least $\kappa_X$ distinct signers; that the statement is
+$F$; that the epoch is reached from $F$'s own anchor by hand-off statements, each with a receipt from the roster before
+it; that every signer is in that epoch's roster, with at least as many distinct signers as $F$'s rule asks of that roster; that the statement is
 proved under the signed digest and names $T$, the object and the version; and that the signed bytes contain a
-domain tag, the identifier, the epoch, the height and the closing digest of the epoch before. If the instance has already recorded a later epoch of $X$ than
-the anchor's, it starts from its own record. Section~\ref{sec:roster} says which epochs may still be accepted, and how
-a receipt stays usable after its roster has retired.
+domain tag, the identifier, the epoch, the height and the closing digest of the epoch before. Hand-offs that the instance has recorded in another lane
+serve here only as far as they continue $F$'s anchor. Section~\ref{sec:roster} states these rules, says which epochs may still be accepted, and how
+a receipt stays usable after its roster has retired. Section~\ref{sec:start} shows what goes wrong with a later starting point or a fixed number of signers.
 
 \subsection{Choosing the arbiters}
 
@@ -396,8 +408,8 @@ all participants, in any order & never & any participant is dead \\
 
 An outside arbiter protects a party against the other side's outages: if a participant dies before locking, the
 lane fails at the deadline and the objects come back. The participants as arbiters protect against nothing of the
-kind, and add no instance that a party must trust. Each party can also set the threshold $\kappa_i$ it accepts from
-an arbiter it trusts less.
+kind, and add no instance that a party must trust. The parties can also agree on a stricter threshold rule for
+an arbiter they trust less.
 
 \subsection{Cost}
 
@@ -419,9 +431,10 @@ kilobyte when the batch doubles~\cite{centelles2026dovetail}.
 \section{What holds under which assumption}\label{sec:thms}
 
 Throughout, $T$ is a lane run by the rules of Table~\ref{tab:rules}, and ``safe'' for an instance of the lane means
-safe at the threshold that $F$ fixes for it. The proofs use Lemma~\ref{lem:one} and the guards, and nothing about
-the network. Lemma~\ref{lem:one} speaks of one epoch. Where an instance changes its roster during the lane, ``safe''
-means that the hypothesis of Proposition~\ref{prop:fence} holds for it, which gives the same consequence.
+safe at the threshold that $F$'s rule gives for its roster. The proofs use Lemma~\ref{lem:one} and the guards, and nothing about
+the network. Lemma~\ref{lem:one} speaks of one epoch. Where an instance changes its roster, ``safe''
+means that the hypothesis of Proposition~\ref{prop:fence} holds for it, which gives the same consequence. Likewise ``live'' means live at that threshold in
+every epoch that the lane sees.
 
 \subsection{Agreement}
 
@@ -449,10 +462,10 @@ unsafe.
 \end{cor}
 \begin{proof}
 The first part of A1 is unconditional. For the second, take two safe participants. One of them is an arbiter. Its
-threshold is the same in both roles, so it is a safe arbiter, and Theorem~\ref{thm:agree} applies.
+anchor and threshold rule are the same in both roles, so it is a safe arbiter, and Theorem~\ref{thm:agree} applies.
 \end{proof}
 
-With two thresholds for one instance the corollary would fail: an instance that is safe at its threshold as a
+With two threshold rules for one instance the corollary would fail: an instance that is safe at its threshold as a
 participant need not be safe at a lower one as an arbiter.
 
 The corollary covers a swap between two instances with one of them as the only arbiter, which is two-phase commit
@@ -517,7 +530,7 @@ $D + \delta$.
 A participant may lock after the deadline, as long as its height is below $a_j$. It then waits for a fail and for
 nothing else. The lock receipts reach the participants from the arbiter's chain, so a participant that died after
 locking does not block the others. Its receipt stays acceptable even if it died after a change of its roster, by the
-second clause of the rule in Section~\ref{sec:roster}. If the verifiers bound the age of an anchor, as the second
+second clause of (V2) in Section~\ref{sec:roster}. If the verifiers bound the age of an anchor, as the second
 way of that section does, the theorem needs in addition that they hold current ones. The time to obtain one is not counted.
 
 The theorem asks for safe arbiters only so that they answer coherently. If every arbiter, safe or not, issues a
@@ -567,17 +580,19 @@ Let $U$ be the set of unsafe instances of $T$.
 \item A safe participant $I_j$ changes only $x_j$ in the course of $T$, and gives it up only by applying
   $\com$.
 \item If two safe participants apply different outcomes of $T$, then for every arbiter $R_i$ their chains
-  together contain two receipts of $R_i$ for contradictory statements. If the two receipts of $R_i$ are of one
-  roster, at least $2\kappa_i - n_i \ge f_i + 1$ members of $R_i$ signed both, and all who did are Byzantine.
+  together contain two receipts of $R_i$ for contradictory statements, each by the roster that made the statement. If both are of the roster of one
+  epoch $e$, at least $2\kappa_i(e) - n_i(e) \ge f_i(e) + 1$ of its members signed both, and all who did are Byzantine.
 \end{enumerate}
 \end{thm}
 \begin{proof}
 (i) If $I_i$ is safe and applied $\fail$ while $I_j$ is safe and applied $\com$, Theorem~\ref{thm:agree} leaves no
 safe arbiter. (ii) $\st{Lock}(F)$ and $\st{Apply}(F, \cdot)$ are the only requests of $T$ at $I_j$, and both act on
 $x_j$ alone, and only if its owner has signed $F$. Only the effect of $\com$ transfers it. (iii) A participant's block keeps the final
-certificate on which it applied. One participant's chain therefore contains a receipt of each $R_i$ for $\com$, and
-the other's a receipt of each $R_i$ for $\fail$. For each $i$ the two statements are contradictory
-(Section~\ref{sec:protocol}), and Lemma~\ref{lem:convict} applies with $\kappa = \kappa' = \kappa_i \ge q_i$.
+certificate on which it applied. One participant's chain therefore shows $\com$ of each $R_i$, and
+the other's $\fail$ of each $R_i$. By (V2) a participant accepts a statement on a certificate of the epoch in which it was made, or on a path to the closing
+digest of that epoch. In the second case the hand-off receipt that it recorded for the epoch is on its chain, and with the path it is a receipt of the same roster for the
+statement. For each $i$ the two statements are contradictory
+(Section~\ref{sec:protocol}). If they were made in one epoch $e$, Lemma~\ref{lem:convict} applies with $\kappa = \kappa' = \kappa_i(e) \ge q_i(e)$.
 \end{proof}
 
 By (i) and (ii), the instances on which an owner's position in $T$ depends are its own, those that hold what it is
@@ -734,7 +749,8 @@ coordinator, chosen in rotation. All of the following are certified statements, 
   highest view for which it certified $\st{Accept}$, or empty. From then on it certifies nothing of an
   earlier view. The statement is valid only if $P$ is empty or of a view below $v$.
 \item The coordinator certifies $\st{Propose}(v, o, J)$. For $v > 1$, $J$ holds valid statements $\st{New}(v, \cdot)$ from $l$
-  arbiters, and $o$ is the outcome of the prepared certificate of the highest view in $J$. If $J$ has none, or if
+  arbiters, and $o$ is the outcome of a prepared certificate of the highest view that occurs in $J$. If there are two of that view for different
+  outcomes, a proposal of either is valid. If $J$ has none, or if
   $v = 1$, then $o$ is $\com$ if the coordinator has $\Lambda$, and $\fail$ otherwise. In view~1 it waits for
   $\Lambda$ during a fixed number of ticks before it proposes $\fail$. Every statement for $\com$ in this protocol
   carries $\Lambda$, and so does a prepared certificate for $\com$. It is not valid without.
@@ -746,6 +762,7 @@ coordinator, chosen in rotation. All of the following are certified statements, 
   statements of views at least $v$ from $l$ arbiters, itself included, and the arbiter then certifies $\st{Started}(v)$, which contains
   them. After $v \tau$ ticks on the timer, for a fixed $\tau$, it enters $v + 1$.
 \end{enumerate}
+An arbiter keeps statements of views that it has not entered, and acts on them when it enters.
 A participant that has locked applies $o$ when it is shown $\st{Accept}(v, o)$ from $l$ arbiters for one $v$, and a
 valid $\Lambda$ if $o = \com$.
 
@@ -778,7 +795,7 @@ starts its timer for $v$ first, at a moment $t_v$, and no live arbiter has excee
 consumes the $\st{Started}(v)$ of that moment. It contains statements of views at least $v$ from $l \ge m - l + 1$
 arbiters, so every live arbiter is in $v$, or has left it. Suppose none has left it
 for another three delays. Then the coordinator consumes $\st{New}(v, \cdot)$ from $l$ arbiters and proposes, all live arbiters
-consume the proposal and prepare it, and all consume $l$ such statements and accept. The proposal is valid without any act of
+consume the proposal and prepare it, and all consume $l$ such statements and accept. The proposal is valid whichever certificate of the highest view the coordinator took, and without any act of
 a participant, since $\fail$ needs no justification beyond $J$. The four delays are at most
 $4\beta$ ticks of any clock. The first live arbiter to leave $v$ has counted $v\tau$ ticks from $t_v$ or later. So
 the supposition holds as soon as $v\tau > 4\beta$.
@@ -796,9 +813,17 @@ over.
 The care in step~5 is needed. Let an arbiter enter a view as soon as it is shown one statement of it. Take $m = 3$ and $l = 2$ with all
 arbiters safe, two of them live and the third neither live nor dead. While the third coordinates, the live two tick slowly and it runs ahead by some
 views. In each view that a live one coordinates, a statement of the third from the view after arrives at once, and both
-leave before they accept. No outcome is ever reached (Table~\ref{tab:modelb}, row~T3).
+leave before they accept. No outcome is ever reached (Table~\ref{tab:modelc}, row~T3).
 
- For $m = 2$ the second case of the proof applies with $l = 1$ and
+The clause for two outcomes in step~2 is needed as well, for the last sentence of the theorem. The agreement proof excludes such a pair only with $s$ safe arbiters, and
+termination is claimed with fewer. Take $m = 3$ and $l = 2$ with the third arbiter unsafe. As coordinator it proposes $\com$ to
+one live arbiter and $\fail$ to the other, prepares both, and falls silent. The two live arbiters have accepted different outcomes in one
+view, and from then on every $J$ consists of their two reports. If neither outcome could be proposed, no later view would succeed (row~T6).
+
+The condition $v\tau > 4\beta$ cannot be weakened for $l < m$. A complete search of one view shows schedules in which the first live arbiter to
+leave has counted $4\beta$ ticks while another has not accepted (row~T4).
+
+For $m = 2$ the second case of the proof applies with $l = 1$ and
 needs no unsafe instance: two arbiters cannot give independent termination with one of them down.
 
 The other points on the bound, such as $(m, s, l) = (3, 3, 2)$ or $(5, 3, 4)$, favor liveness. For $s = m$ the bound
@@ -821,8 +846,8 @@ instance other than $I$ belong to two of them.
   \emph{lane-local}: at every instance other than $I$, the events of a lane depend only on that lane's requests and
   on statements that the lane's instances certified for it. Then for every $N$ there is an execution in which every
   instance other than $I$ is safe and in every $T_a$ every participant other than $I$ applies $\com$.
-\item Let $2\kappa - n \le b < \kappa$, and let the lanes run the protocol of Section~\ref{sec:protocol} within one
-  epoch of $I$. Then in every execution the number of lanes in which some safe participant applies $\com$ is at most
+\item Let $2\kappa - n \le b < \kappa$, and let the lanes run the protocol of Section~\ref{sec:protocol}, with all locks of $x$ for them made
+  in one epoch of $I$. Then in every execution the number of lanes in which some safe participant applies $\com$ is at most
   \[ \Big\lfloor \frac{n - b}{\kappa - b} \Big\rfloor . \]
 \item The bound in (b) is reached if the agreement protocol inside $I$ lets a member decide on the votes of
   $q \le \kappa$ members, and the lanes have safe and live arbiters.
@@ -837,7 +862,7 @@ certifies in $E^a$. The scheduler runs $E^1, \dots, E^N$ one after another. A sa
 other lane and, by lane-locality, acts on nothing from another lane. It receives what it receives in $E^a$, and so
 it acts as in $E^a$.
 
-(b) By Theorem~\ref{thm:valid} a receipt for $\st{Locked}(T_a, x, v)$ exists for each such lane. Its certificate has at
+(b) By Theorem~\ref{thm:valid} a receipt for $\st{Locked}(T_a, x, v)$ exists for each such lane, by the roster that made the statement. Its certificate has at
 least $\kappa - b$ honest signers. The statements for two lanes are contradictory, so by Lemma~\ref{lem:convict} no
 honest member signed certificates for both. The sets of honest signers are disjoint subsets of $n - b$ members.
 
@@ -925,13 +950,14 @@ certificate for $\fail$ may act on the free object of the second holder for this
 holder may learn of the first one's lock after its own last height. So for a jointly held object the record has one last height per
 holder, and the third row of Table~\ref{tab:rules} admits a height at or above it if the request shows a receipt of the other holder
 for $\st{Locked}(T, x, v)$ or $\st{Applied}(T, \fail)$. Once both last heights have passed and neither holder has locked
-or failed $x$ for $T$, neither can, and the owner can safely sign another operation on the version (row~J3). If the rule
+or failed $x$ for $T$, neither can if both are safe, and the owner can sign another operation on the version (row~J3). An unsafe holder can still certify a lock for $T$ after its
+last height. With the fail certificate the safe holder then moves on, and the owner's new operation is lost, though no false statement about $x$ is accepted (row~J5). If the rule
 had no last height, an old fail certificate shown to one holder would part the copies after such a reuse (row~J4). An owner that
 signs two operations on one version before that can still leave the copies apart. Then no further statement about its object
 is accepted. The second consequence is that joint holding does not compose with the exit of
 Section~\ref{sec:exit}. One holder can order the freeze and the other the application. Then neither
 $\st{Out}(T)$ nor $\st{In}(T, \cdot)$ has both receipts, and a frozen counterparty waits without bound, with every
-instance safe and live (row~J2). A record that names a jointly held object must not allow the exit.
+instance safe and live (row~J2). A record that names a jointly held object and allows the exit is therefore not well formed.
 
 For fungible assets there is a cheaper containment that we only mention: a home instance of the asset that
 records how much of it lives at each instance bounds what an unsafe instance can export by what was deposited in
@@ -939,8 +965,8 @@ it.
 
 \section{Rules that cannot be removed}\label{sec:rules}
 
-Each of the following variants looks like a simplification or an optimization. Each fails, and all but the last fail
-with every instance safe, so no assumption about corruption explains the failure away. In the last every roster is
+Each of the following variants looks like a simplification or an optimization. Each fails, and with one exception each fails
+with every instance safe, so no assumption about corruption explains the failure away. The exception is the retired roster, where every roster is
 safe while it serves.
 
 \subsection{A lock with a local timeout}
@@ -990,7 +1016,7 @@ The same care applies to the check. If a participant accepts the last arbiter's 
 that $R_m$ checked the others, then $R_m$ alone breaks agreement while $R_1, \dots, R_{m-1}$ are safe
 (Table~\ref{tab:model}, row~C1). The value of the chain is that each participant verifies each link itself.
 
-\subsection{An arbiter that forgets}
+\subsection{An arbiter that forgets}\label{sec:prune}
 
 \begin{prop}[pruning]\label{prop:prune}
 Let $R_1$ discard its record of a committed lane after the deadline. Then there is an execution in which every
@@ -999,7 +1025,7 @@ Lemma~\ref{lem:convict} convicts honest members of $R_1$. If $R_1$ is the only a
 different outcomes in it. If another arbiter is safe and keeps its record, agreement holds.
 \end{prop}
 \begin{proof}
-$R_1$ orders $\st{Commit}(F, \Lambda)$. After height $d$ the record is
+$R_1$ orders $\st{Commit}(F, \Lambda)$. After height $d$, in the same epoch, the record is
 discarded. A relay submits $\st{Fail}(F)$. Its guard holds, since $\com$ is no longer recorded, and the honest
 members certify $\st{Fail}(T)$. The same honest members signed
 digests whose chains contain $\st{Commit}(T)$ and $\st{Fail}(T)$. If $R_1$ is the only arbiter, both receipts are final
@@ -1033,38 +1059,66 @@ second is Theorem~\ref{thm:term}.
 The relay in (b) may have to be the owner. The case in question is a lane that its parties have given up.
 
 \para{What is kept for ever.} An arbiter must be able to answer for every lane it ever decided, and with the exit a
-participant for every version it ever consumed. Anyone can add to these records, since anyone can found a lane, so they must not grow in
+participant for every version it ever consumed and every lane it ever refused. A verifier keeps the hand-offs it has recorded (Section~\ref{sec:roster}).
+Anyone can add to these records, since anyone can found a lane, so they must not grow in
 the state. Each instance keeps them in an \emph{authenticated dictionary} and stores only its root. $R_1$ keeps the lanes it
-committed, by deadline; a later arbiter keeps the outcome it endorsed, by lane; a participant keeps the lane that
-consumed each version, by object and version. A request that the dictionary bears on carries a path that shows the entry
+committed, by deadline and lane; a later arbiter keeps the outcome it endorsed, by lane; a participant keeps the lane that
+consumed each version, by object and version, and its refusals, by lane; a verifier keeps the successor of each entry of a foreign instance. A request that the dictionary bears on carries a path that shows the entry
 present or absent under the current root, and the instance updates the root from the same path. The entries themselves are on
 the chain, and whoever has them can compute every path. The price is that a relay must be able to get them from someone.
 Lanes with a deadline that has passed can no longer enter the dictionary of $R_1$.
 
+\para{An inherited root.} Not every authenticated dictionary will do. A roster takes over the roots that the roster before it closed with, and an unsafe one may
+have built anything under them. Suppose that the dictionary is a list of leaves in the order of their keys, each with the next key, and that a leaf from $a$ to $b$ shows that the
+keys between are absent. An unsafe roster hands over a root with two overlapping leaves, from 10 to 50 and from 20 to 60. The next roster is honest. It
+commits a lane with key 30 and splits the first leaf, as it should. The second leaf still shows that 30 is absent. At the deadline a relay submits $\st{Fail}(F)$ with that path, and the
+honest members certify it. They have certified $\com$ and $\fail$ for one lane in one epoch, and Lemma~\ref{lem:convict} convicts them (Table~\ref{tab:modelc}, row~K1).
+
+The dictionary must therefore be one in which the key alone determines where its entry is, such as a binary tree whose branches are the bits of
+the hashed key. A path for a key then has one possible place. After an insertion the root commits to the new entry at that place, so no path shows the key absent, whatever
+the rest of the tree contains (row~K2). The tree that holds the objects of an instance needs the same property, so that an object has one version and one lock. With this rule each pair of Section~\ref{sec:protocol} is contradictory from every inherited state. The guard that excludes the second statement
+of a pair reads the place that the first one wrote: the lane's at an arbiter, and the object's, the version's or the refused lane's at a participant. For $\st{Fail}$ before $\st{Commit}$ it reads the height, and nothing follows a hand-off in its epoch.
+
 \subsection{A retired roster}\label{sec:roster}
 
 Rosters change. At the end of epoch $e$ the roster certifies a \emph{hand-off} statement that names the roster of
-epoch $e + 1$. We add two rules for honest members: (F3) the hand-off is in the last block of its epoch, so a
+epoch $e + 1$, with its size and quorum. We add two rules for honest members: (F3) the hand-off is in the last block of its epoch, so a
 chain of epoch $e$ that continues past it is invalid; (F4) a member of the roster of $e + 1$ signs only digests
 that extend the digest $H_e$ of that last block, starts from the state that $H_e$ commits to, and puts $H_e$ into
 every finality message of the epoch.
 
-Whoever relies on $X$ \emph{follows} it from an anchor: a verifier in the lane, and also a member of a later roster
+\begin{lem}[two closings convict]\label{lem:closings}
+Let two hand-off receipts of one roster in one epoch, at thresholds $\kappa$ and $\kappa'$, be for two different digests, each with the hand-off in its last block. Then at least
+$\kappa + \kappa' - n$ members signed both, and every member that signed both is Byzantine. The two hand-offs may name the same roster.
+\end{lem}
+\begin{proof}
+The count is as in Lemma~\ref{lem:convict}. If an honest member signed both, then by (F2) one digest extends the other, and since they differ, the longer chain continues
+past the hand-off of the shorter one. By (F3) it is invalid, which contradicts (F1).
+\end{proof}
+
+The case of one successor matters. An unsafe roster can close one chain on which $T$ was committed and another on which it was not, both in favor of the same safe roster. That
+roster continues the second and certifies $\fail$. The two outcomes are then of two rosters, and the two hand-offs, which are equal as statements, are what convicts (Table~\ref{tab:modelc}, row~G5).
+
+An \emph{entry} of $X$ consists of an epoch $e$, its roster, and the closing digest $H_{e-1}$. An anchor is an entry. The first epoch has the empty chain before it.
+Whoever relies on $X$ follows it from entry to entry: a verifier in a lane, and also a member of a later roster
 of $X$, who has to learn $H_e$. A follower obeys two rules.
 \begin{enumerate}[label=(V\arabic*),leftmargin=2.4em]
-\item Its newest epoch is $e$, with a roster and the closing digest $H_{e-1}$ that it recorded. It counts a certificate of $X$ only if it is by that roster, for epoch $e$, and carries that $H_{e-1}$.
-  It records epoch $e + 1$, with its roster and closing digest $H_e$, only on a hand-off receipt with such a
-  certificate.
-\item It accepts a statement of $X$ on a receipt with such a certificate, or on a proof that the
-  statement is in $\ch(H)$ for a closing digest $H$ it has recorded. Nothing else counts, whatever signatures it carries.
+\item A certificate of $X$ \emph{counts under} an entry $(e, \cdot, H_{e-1})$ and a threshold rule if it is for epoch $e$, by $\kappa(e)$ members of the roster of that entry, and
+  carries that $H_{e-1}$. On a hand-off receipt whose certificate counts under an entry, with the hand-off in the last block of its digest $H_e$, the follower records the \emph{successor} of that entry
+  under that rule: the epoch $e + 1$, the roster named, and $H_e$. The first successor recorded stays.
+\item For a lane with record $F$ a verifier walks from $F$'s anchor along the successors recorded under $F$'s rule, as far as they go, to its \emph{newest entry} for $F$. It
+  accepts a statement of $X$ in two cases: on a receipt whose certificate counts under the newest entry, if the statement was made after the closing digest of that entry; or, if the
+  statement was made in the epoch $e$ of an earlier entry of the walk, on a proof that it is in $\ch(H_e)$. Nothing else counts, whatever signatures it carries.
 \end{enumerate}
-The second clause of (V2) keeps old receipts usable. A lock receipt that was made before a hand-off is for a statement
+Heights show in which epoch a statement was made, since the closing digests fix the lengths of their chains. A successor may be recorded in one lane and used in another, because it is stored
+with the entry it follows. What a stranger's record claims about $X$ hangs on that record's own anchor and touches no other lane.
+
+The second case of (V2) keeps old receipts usable. A lock receipt that was made before a hand-off is for a statement
 of $\ch(H_e)$. A verifier that has recorded the hand-off accepts it on the path to $H_e$ and needs nothing from the new roster.
-The newest closing digest is enough, since its chain contains the earlier ones.
 Whoever relays a hand-off can compute that path for the receipts it holds. The hand-off receipt of the epoch in which the statement
-was made, together with a path to its digest, is itself a
-receipt of that roster for the statement, so the evidence of Lemma~\ref{lem:convict} is kept. Without the
-clause the statement would have to be certified again, and an instance that dies after a hand-off would block every
+was made, together with the path, is itself a
+receipt of that roster for the statement, so the evidence of Lemma~\ref{lem:convict} is kept, and it is on the verifier's own chain. Without this
+case the statement would have to be certified again, and an instance that dies after a hand-off would block every
 lane in which it had locked (Table~\ref{tab:modelb}, row~H5).
 
 The members of a retired roster still hold their keys. If enough of them are corrupted later, they can certify
@@ -1094,29 +1148,30 @@ verifier the hand-off.
 Epoch numbers in the signed bytes do not help, because the forged receipts carry the right epoch. What helps is
 that a roster stays safe for as long as a verifier may still believe it.
 
+Fix $X$ and a threshold rule. Call the entry of the first epoch \emph{true}. If an entry of epoch $e$ is true, call the entry of epoch $e + 1$ true that names the roster and carries the digest $H_e$ of
+a hand-off receipt which counts under the entry of epoch $e$ and which existed at some time when the roster of $e$ was safe.
+
 \begin{prop}[the fence]\label{prop:fence}
-Let the safe verifiers of the lane follow $X$ by (V1) and (V2) from true anchors.
-Suppose that for every $e$ the roster of epoch $e$ is safe at every time at which some safe verifier of the lane
-has $e$ as its newest recorded epoch of $X$. Then all
-statements of $X$ that safe verifiers of the lane accept lie on one valid chain of $X$.
+Let the safe verifiers of a lane follow $X$ by (V1) and (V2), and let $F$'s anchor for $X$ be true. Suppose that whenever a safe verifier of the lane counts a certificate under a true entry of that epoch or a later one,
+in this lane or in another with the same rule, the roster of that entry is safe at that time. Then all
+statements of $X$ that safe verifiers of the lane accept in it lie on one valid chain of $X$.
 \end{prop}
 \begin{proof}
-We show by induction on $e$ that all safe verifiers whose newest epoch is $e$ have recorded the same roster and the same
-closing digest $H_{e-1}$, and that $\ch(H_{e-1})$ is valid. For the epoch of the earliest anchor this is what a true anchor
-says, and a later true anchor names the epoch that the induction reaches.
+\emph{Each epoch has at most one true entry, and its closing digest is of a valid chain.} This is by induction on $e$. It holds for the first epoch. Let two hand-off receipts count under the one true entry of
+epoch $e$, each existing at a time when the roster was safe. At the later of the two times both exist and the roster is safe, since corruption only grows. They share more than $b$ signers, so a member that is honest at
+that time signed both. By Lemma~\ref{lem:closings} the digests are equal, and so is the roster that the last block names. The honest signer found the blocks of epoch $e$ valid from the state that
+$H_{e-1}$ commits to, by (F1) and (F4), and $\ch(H_{e-1})$ is valid, so $\ch(H_e)$ is.
 
-Take two certificates that safe verifiers count under epoch $e$, at times
-$t_1 \le t_2$. Both exist at $t_2$, when the roster of $e$ is safe, and corruption only grows. Both carry $H_{e-1}$, by the
-induction hypothesis and (V1). They share more than $b$ signers, so an honest member signed both. It signed for this
-$H_{e-1}$, so by (F4) both digests extend $H_{e-1}$, and by (F1) their blocks in epoch $e$ are valid from the state that $H_{e-1}$ commits
-to. By (F2) one extends the other. So all digests counted under $e$ lie on one valid chain. A hand-off is counted in the same way. By
-(F3) it is in the last block of that chain, so there is one hand-off digest $H_e$, it names one roster, and it
-extends every other digest counted under $e$. That is the claim for $e + 1$.
+\emph{A safe verifier's walk visits true entries only.} The anchor is true. If a visited entry is true, its recorded successor was counted under it at a time when its roster was safe, by hypothesis,
+so the successor is true.
 
-A statement accepted by the second clause of (V2) is in $\ch(H)$ for a recorded closing digest $H$, which is one of the $H_e$.
-So all accepted statements lie on the valid chain that the closing digests and the newest counted digest form.
+\emph{Accepted statements.} Two digests counted by safe verifiers under the true entry of $e$ were both counted when its roster was safe. As above, an honest member signed both, both extend
+$H_{e-1}$ with valid blocks, and by (F2) one extends the other. The same holds for a counted digest and the $H_e$ of the next true entry. By (F3) nothing of the epoch extends $H_e$ properly, so
+$H_e$ extends the counted digest. A statement accepted in the second case of (V2) is in $\ch(H_e)$ for a true entry of the walk. So all accepted statements lie on the chain that the true closing digests and the
+longest digest counted under the last entry form.
 \end{proof}
 
+The hypothesis is met if the roster of each true entry, from $F$'s anchor on, stays safe until every safe verifier of the lane has recorded the successor of that entry.
 The proof assumes nothing about members of later rosters who are still catching up. This is what the closing digest in
 the signed bytes is for. Suppose it were absent. All verifiers and all of roster~2 have recorded epoch~2, and then roster~1 is corrupted. The
 honest members of roster~3 start from an anchor at epoch~1. Roster~1 shows them a hand-off to a false roster, which hands off to roster~3
@@ -1138,6 +1193,34 @@ members erase their keys on retiring, which meets the hypothesis and cannot be a
 rules leave no violation, and accepting any epoch, or any epoch not known to be closed, leaves both violations of
 Proposition~\ref{prop:retired} (Table~\ref{tab:modelb}, rows~H1 to~H4).
 
+\subsection{Where to start, and how many signers}\label{sec:start}
+
+Two shortcuts in following an instance fail although no roster is ever corrupted beyond its $f$, retired or not.
+
+\begin{prop}[two shortcuts]\label{prop:shortcuts}
+Let every roster of every instance have at most $f(e)$ Byzantine members for ever, and let $T$ have two participants.
+\begin{enumerate}[label=(\alph*),leftmargin=2.1em]
+\item Let a verifier that has recorded, in any lane, a later entry of $X$ than $F$'s anchor start from the newest one it has recorded. Then there is an execution in which the two participants
+  apply different outcomes of $T$. The same holds if it starts from the newest entry of any sequence of successors that has an entry with the epoch number of $F$'s anchor.
+\item Let $F$ fix for each arbiter a number of signers, at least the quorum of the roster at the anchor, in place of a rule. If each arbiter changes to a roster with $f(e) \ge \kappa$, there is an execution in which the two participants
+  apply different outcomes. If one arbiter changes to a roster with $n(e) < \kappa$ before it decides, a participant that locked waits for ever, with every instance safe and live at its own quorum.
+\end{enumerate}
+\end{prop}
+\begin{proof}
+(a) A stranger founds a lane of its own with an object at $I_1$. Its record names the arbiters of $T$, each with a false anchor: a roster of the stranger's
+under the epoch number of $F$'s anchor or a later one. These rosters certify hand-offs, and in the stranger's lane $I_1$ records them. In $T$ both participants lock, and the arbiters certify
+$\com$. $I_2$ applies it. $I_1$ starts from the stranger's entries, for either way of choosing them. The stranger's rosters certify $\fail$ for every arbiter, and $I_1$ applies it.
+(b) In the first case the arbiters certify $\com$, and $I_2$ applies it. In each arbiter $\kappa$ Byzantine members of the new roster sign a digest over $\fail$. The certificates count, and $I_1$ applies $\fail$. In the
+second case no certificate of the new roster has $\kappa$ signers, so the arbiter has no receipt for any outcome, and Proposition~\ref{prop:dead} applies.
+\end{proof}
+
+A stranger's lane costs its founder nothing, so (a) is open to anyone. The two false starting points differ in what they check. The epoch number alone does not say whose roster it is, and only the entry itself does.
+A verifier misled about a participant instead of an arbiter accepts a lock that was never made (Table~\ref{tab:modelc}, rows~H10 and~H11). With (V1) and (V2) the stranger's entries are never on the walk from a
+true anchor (row~H12).
+
+An example for (b) is an arbiter that grows from 31 members to 100 with $\kappa = 21$. It tolerates 33 Byzantine members by its own quorum of 67, and 21 of them speak for it in the lane. For numbers between $f(e) + 1$ and $q(e)$ no
+false certificate arises while at most $f(e)$ members are Byzantine, but beyond that two contradictory receipts convict only $2\kappa - n(e)$ members, which can be none. With the rule of Section~\ref{sec:setting} none of this happens (rows~H13 to~H16).
+
 \section{Two extensions}\label{sec:ext}
 
 \subsection{Leaving together when an arbiter has died}\label{sec:exit}
@@ -1147,7 +1230,7 @@ the other participants can change that. If the record allows it, the participant
 This is cooperative termination for two-phase commit, with certificates and an irrevocable first step. The rules
 are added to Table~\ref{tab:rules}.
 \begin{itemize}
-\item $\st{Freeze}(F)$ at $I_j$, asked by the owner of $x_j$ or by anyone who shows $\st{Out}(T)$ of another
+\item $\st{Freeze}(F)$ at $I_j$, asked by the owner that $F$ names for $x_j$ or by anyone who shows $\st{Out}(T)$ of another
   participant. If $x_j$ is locked for $T$, the lock is marked frozen. If $I_j$ has neither locked nor applied for $T$, it
   records $T$ as refused, and neither $\st{Lock}(F)$ nor $\st{Apply}(F, \cdot)$ is valid from then on. In both cases $I_j$ certifies
   $\st{Out}(T)$. If $I_j$ has already applied an outcome of $T$, the request is invalid.
@@ -1170,8 +1253,12 @@ members are convicted, with every instance safe (Table~\ref{tab:model}, row~E5).
 
 A refusal must be kept as well. A record may name a version that the object has not reached, and the refusal must outlive the
 operations in between. If it is dropped when the version changes, the old record locks once version $v_j$ is reached, and the
-participant commits after the others have left with $\fail$ (row~E7). It can be dropped when the object has passed $v_j$ or the
-height has reached $a_j$, because from then on $T$ can neither lock nor apply (row~E8).
+participant commits after the others have left with $\fail$ (row~E7). From the time when the object has passed $v_j$ or the
+height has reached $a_j$ it has no effect, because $T$ can then neither lock nor apply (row~E8). But $F$ chooses $v_j$ and $a_j$, and anyone can found lanes on an object of their own that name a version and a height far
+ahead, freeze each, and leave a refusal behind. So refusals go into a dictionary like the consumed versions, by lane, and a request to lock for a lane that allows the exit shows that the lane is not in it (Table~\ref{tab:modelc}, row~K3).
+
+The first clause of $\st{Freeze}$ says ``the owner that $F$ names'' and not ``the owner of $x_j$'' for the same reason. While the object has not reached $v_j$, its present owner may be somebody who has no part in the lane and
+could force it apart (row~E9).
 
 \begin{thm}[exit]\label{thm:exit}
 Let the lane allow the exit.
@@ -1299,7 +1386,7 @@ is free again locks for the same $T$, and the old final certificate is applied a
 With the rules neither occurs in the same configurations.
 
 \para{Replay across instances and epochs.} The signed bytes of a finality message carry a domain tag, the
-instance, the epoch and the height. A certificate of one instance is not one of another, and
+instance, the epoch, the height and the closing digest of the epoch before. A certificate of one instance is not one of another, and
 Section~\ref{sec:roster} treats old epochs.
 
 \para{Old records.} A signed record is a standing authorization to lock. Anyone who kept it can submit it, long after
@@ -1321,8 +1408,8 @@ With a chain it needs every arbiter, and Theorem~\ref{thm:contain} gives two con
 
 \section{The model}\label{sec:model}
 
-The model is an explicit-state transition system in Python. It has four parts: the protocol with its exit and seals, the
-hand-offs, a second formulation of the protocol, and the liveness trade-off. The first two are described here. Each
+The model is an explicit-state transition system in Python. Its parts are the protocol with its exit and seals, the
+hand-offs, a second formulation of the protocol, the liveness trade-off with the view protocol, following an instance across epochs, and the dictionaries. The first two are described here. Each
 instance is one certifying log. A safe instance
 emits only the statements that the rules of Table~\ref{tab:rules} allow in its state. An unsafe instance may emit
 any statement of its own at any time. Every certificate ever made stays in a pool, and any enabled step may run
@@ -1331,9 +1418,9 @@ reordering, duplication and replay. There is no clock: the deadline passes when 
 instance may stop at any point. Agreement, validity, single application and the evidence check are evaluated in
 every reachable state. Termination is evaluated in every state in which no live instance has a step left to take.
 
-The state spaces are finite, and each configuration is enumerated completely, with no bound on depth. The bounds
+Except where a row says that schedules are sampled, the state spaces are finite, and each configuration is enumerated completely, with no bound on depth. The bounds
 are those of the configurations: at most three participants and three arbiters, one lane except where two are
-named, and at most two versions of an object. Tables~\ref{tab:model} and~\ref{tab:modelb} list the runs. For the protocol, and for the
+named, and at most two versions of an object. Tables~\ref{tab:model} to~\ref{tab:modelc} list the runs. For the protocol, and for the
 exit with one arbiter, the model was run on every assignment of unsafe and dead instances. For the exit with two
 arbiters, and for the fallback arbiter with three participants, it was run on every unsafe set with no instance
 dead and on every dead set with no instance unsafe. The dead set decides which steps are owed and not which states
@@ -1355,7 +1442,19 @@ arbiters that certify whatever verifies. Agreement holds with $s = 2(m-l)+1$ saf
 (row~T2). The third simulates the termination of that protocol message by message for $m = 3$ and $l = 2$. If one statement is enough to
 enter a view, the schedule described after the theorem prevents every outcome for as long as it was run, 20,000 rounds. With the rule
 of the proof it does not, and an outcome is also reached in 200 random schedules with a slow third arbiter and in 200 with an unsafe one
-(row~T3). A simulation samples schedules and proves nothing about the rest.
+(row~T3).
+
+\para{Termination of the view protocol} is checked further for $m = 3, 4, 5$ and every $l > m/2$. The step of the proof that needs care is one view with a live coordinator, and there every schedule
+is enumerated, for $\beta = 1$ and for $l \le 3$ also $\beta = 2$, with the other $m - l$ arbiters adding any statement at any moment. The first live arbiter to leave the view has counted at most $4\beta$ ticks while another has not
+accepted, and $3\beta$ if $l = m$ (row~T4). The enumeration takes from the proof that the first live arbiter to leave has timed out, that its clock is the only one that matters, and that it is enough to follow one arbiter that has yet to accept. The whole protocol is then run message by message under
+random and hostile schedules, with the other arbiters slow or unsafe, and in each view that meets the condition of the proof all live arbiters accept one outcome (row~T5). Simulations sample schedules and prove nothing about the rest.
+
+\para{Following an instance} is modelled in four ways. In the first, the lane runs while the arbiter or a participant hands off twice, no roster is ever corrupted beyond its $f$, and a stranger's lane can make any verifier record false entries.
+All interleavings are enumerated for each way to choose the starting entry (rows~H10 to~H12). In the second, rosters change size, and the threshold is a fixed number or follows the rule
+(rows~H13 to~H15). The third enumerates the chains of up to three blocks with which an unsafe roster can close, and the pairs of receipts of an honest successor that a judge would take for contradictory (rows~G1 to~G4), and every pair of signer sets for two closings in rosters
+of four, five and seven (row~G5). The fourth plays hand-offs over four epochs member by member under random schedules, with corruption after retirement and joining members from any true entry. It samples (row~H16).
+
+\para{The dictionaries} are modelled with hashes as formal terms: every planted set of up to three leaves over seven keys for the list, and every tree of depth three, with any subtree replaced by junk, for the tree placed by key (rows~K1 and~K2).
 
 \begin{table*}[tp]
 \caption{Runs of the model. ``Assignments'' counts the choices of unsafe and dead sets enumerated; ``states'' is
@@ -1387,6 +1486,8 @@ E7$*$ & exit, one object a version early, refusals dropped when the version chan
   contradictory pair \\
 E8$*$ & as E7, refusals kept until the last height & 1 & 704 & none \\
 E6$*$ & exit, $k = 3$, one participant unsafe, another dead & 1 & 1,500 & A1, A3; without the exit, none \\
+E9$*$ & as E8, no named owner wants to leave, the object's present owner may freeze & 1 & 382 & an outsider forces the exit \\
+E10$*$ & as E9, only the owner that the record names may & 1 & 160 & none \\
 \midrule
 V1 & participants do not check locks; arbiter unsafe & 1 & 108 & A1, A2 \\
 L1 & locks time out locally & 1 & 52 & A1, with no contradictory pair \\
@@ -1410,8 +1511,7 @@ Y3 & an instance creates an output without locking & 1 & 20 & output created twi
 \end{table*}
 
 \begin{table*}[tp]
-\caption{Runs of the model, continued: one object in two lanes (D), joint holding (J), seals (S), hand-offs (H) and the
-trade-off (T). Columns and marks as in Table~\ref{tab:model}. ``Twice'': one object committed in two
+\caption{Runs of the model, continued: one object in two lanes (D), joint holding (J), seals (S) and hand-offs (H). Columns and marks as in Table~\ref{tab:model}. ``Twice'': one object committed in two
 lanes.}\label{tab:modelb}
 \centering\small
 \begin{tabularx}{\textwidth}{@{}l>{\RR}p{0.39\textwidth}rr>{\RR}X@{}}
@@ -1433,6 +1533,7 @@ J0$*$ & jointly held object, fail only for a locked one & 1 & 59 & the two copie
 J1$*$ & jointly held object & 1 & 96 & none \\
 J3$*$ & as J1, the owner reuses the version after both last heights & 1 & 1,224 & none \\
 J4$*$ & as J3, fail on a free object at any height & 1 & 1,465 & an old record cancels it; the two copies part \\
+J5$*$ & as J3, one holder unsafe & 1 & 386 & a late lock cancels the later operation \\
 J2$*$ & jointly held object, with the exit & 1 & 555 & A1 between the holders, A3 \\
 \midrule
 S1 & two arbiters release on their own decision; $R_2$ unsafe & 1 & 224 & opens with no final certificate \\
@@ -1451,12 +1552,47 @@ H6 & 3 and 4 epochs; rosters safe while a verifier follows them; closing digest 
 H7 & as H6, and while a member of the next roster does & 2 & 10,500 & accepted statements on two chains \\
 H8 & as H6, and while a member of any later roster does & 2 & 5,741 & none \\
 H9 & as H6, closing digest in the signed bytes & 2 & 17,906 & none \\
+\bottomrule
+\end{tabularx}
+\end{table*}
+
+\begin{table*}[tp]
+\caption{Runs of the model, continued: following an instance (H), evidence after an unsafe roster (G), dictionaries under an inherited root (K) and the
+trade-off (T). Columns as in Table~\ref{tab:model}. For runs that are not state spaces the first number counts cases or schedules.}\label{tab:modelc}
+\centering\small
+\begin{tabularx}{\textwidth}{@{}l>{\RR}p{0.39\textwidth}rr>{\RR}X@{}}
+\toprule
+Row & Configuration & Assignments & States & Result \\
+\midrule
+H10 & no roster corrupted beyond $f$, a stranger's lane with a false anchor; start from the newest recorded entry & 4 & 242,397 & A1 if the
+  arbiter is misrepresented; A2, A3 if a participant is \\
+H11 & as H10, start from a sequence with the anchor's epoch number & 4 & 197,656 & as H10 \\
+H12 & as H10, start from the anchor's entry & 4 & 165,816 & none \\
+H13 & arbiter's roster grows from 4 to 10, $f$ Byzantine in each, threshold fixed at 3 & 2 & 1,298 & A1 \\
+H14 & it shrinks from 10 to 4, threshold fixed at 7 & 2 & 446 & A3 \\
+H15 & as H13 and H14, threshold by rule & 4 & 2,078 & none \\
+H16 & member by member, 4 epochs, late corruption, random schedules; rosters of 4, and of 4, 10, 4, 7 & 12,000 & & none; two chains in 41 of 6,000 if the
+  closing digest is not checked, in 2,034 of 6,000 with the threshold fixed at 3 \\
+\midrule
+G1 & receipts of an honest roster after an unsafe one; every statement counts & 273 & & honest members convicted in 164 \\
+G2 & the start of the epoch taken from any hand-off supplied & 273 & & the same 164 \\
+G3 & heights are labels that a member writes & 273 & & the same 164 \\
+G4 & the start taken from the closing digest in the certificates & 273 & & none \\
+G5 & two closings of one epoch for one successor, every pair of signer sets, $n = 4, 5, 7$ & 912 & & at least $2\kappa - n$ convicted, none honest \\
+\midrule
+K1 & linked list of leaves, any planted set of up to 3; insert an absent key & 7,385 & & shown absent afterwards in 3,832 \\
+K2 & tree placed by key, any planted tree of depth 3 & 24,240 & & never \\
+K3 & a stranger's refused lanes, up to 1,000 & 6 & & one hash each in a table; one root in a dictionary \\
 \midrule
 T1 & the proof of Theorem~\ref{thm:lower} on random protocols & 13,075 &  & a violation in each \\
 T2 & the protocol of Theorem~\ref{thm:tight}, five pairs $(m,l)$ & 10 & 576,565 & A1 fails iff
   $s < 2(m-l)+1$ \\
 T3 & its termination, simulated, $m = 3$, $l = 2$ & 402 & & no outcome in one schedule if one statement opens a view; otherwise
   always one \\
+T4 & one view of that protocol with a live coordinator, $m = 3, 4, 5$, every $l > m/2$ & 62 & 173,277 & the first to leave has counted at most $4\beta$ ticks before all accept;
+  $3\beta$ if $l = m$ \\
+T5 & the whole protocol, the same $m$ and $l$, the others slow or unsafe, sampled schedules & 825 & & all live accept in each of 20,563 late views with a live coordinator \\
+T6 & $m = 3$, $l = 2$, two outcomes prepared in one view & 200 & & no outcome in 100 of 100 if neither may be proposed; one in 100 of 100 if either may \\
 \bottomrule
 \end{tabularx}
 \end{table*}
@@ -1468,13 +1604,13 @@ never contains an honest member. For five shapes of roster from four to ten memb
 certificates is $\lfloor (n-b)/(\kappa-b) \rfloor$ for $b < \kappa$, as in Theorem~\ref{thm:double}. With certificates of $f + 1$ signers a pair can share no signer. With one honest
 member that signs twice, as after restoring an old record, that member is in the intersection.
 
-\para{What the model does not cover.} It has no time, so the bound of Theorem~\ref{thm:term} is not checked. It
+\para{What the model does not cover.} The model of the protocol has no time, so the bound of Theorem~\ref{thm:term} is not checked. It
 does not look inside an instance, and it assumes that receipts cannot be forged. Lanes do not exceed two. Effects
 are not modelled, so Theorem~\ref{thm:contain}(i) and~(ii) are not checked. The exit is run with one and two
-arbiters, and not together with a hand-off. The hand-off model has two participants and one arbiter, and only one
-participant and the arbiter change roster. Unsafe instances certify anything, so
-Theorem~\ref{thm:double}(b) is checked only by the count of signers. The view protocol is checked exhaustively for agreement and
-only by simulation for termination. The dictionaries are not modelled: a safe instance simply remembers. A complete enumeration of small configurations is not a proof for larger ones.
+arbiters, and not together with a hand-off. The hand-off models have two participants and one arbiter, and at most one
+participant and the arbiter change roster. False anchors, late corruption and changes of size are not combined in one enumeration. The member-by-member runs combine the last two, without a lane. Unsafe instances certify anything, so
+Theorem~\ref{thm:double}(b) is checked only by the count of signers. The view protocol is checked exhaustively for agreement with three views and for the termination of one view, and
+by simulation beyond that. In the lanes a safe instance simply remembers; the dictionaries are checked apart from them. A complete enumeration of small configurations is not a proof for larger ones.
 
 \section{What an implementation needs}\label{sec:impl}
 
@@ -1491,20 +1627,20 @@ protocol, including one whose own messages are not signed~\cite{civit2025abcpp,k
 
 \para{Statements under the digest.} Each block needs a tree of the statements it emits, so that a receipt is a
 short proof. The trees of all blocks need to hang under one append-only tree, so that whoever holds a receipt under one
-digest can extend its path to any later digest, in particular to a closing one.
+digest can extend its path to any later digest, in particular to a closing one. In that tree the height of a block must determine its place, and the root must commit to the number of blocks, so
+that a path shows the height of a statement and nobody can write a false one.
 
-\para{Authenticated dictionaries.} One per kind of record that is kept for ever (Section~\ref{sec:rules}), with paths
-for presence and absence, and someone who serves the entries.
+\para{Authenticated dictionaries.} One per kind of record that is kept for ever (Section~\ref{sec:prune}), with paths
+for presence and absence, entries placed by their key alone, and someone who serves the entries.
 
 \para{Durable signing records.} Lemma~\ref{lem:convict} protects an honest member only if it never signs a digest
 that does not extend its last one. At threshold $q$ there is no slack: one honest member that loses its record can
 complete a conflicting certificate and be convicted with the corrupt ones.
 
 \para{A hand-off discipline.} One of the three ways of Section~\ref{sec:roster}, stated in the descriptor of the
-instance, so that a relying party knows for how long an anchor is good.
+instance, so that a relying party knows for how long an anchor is good. The hand-off names the size and the quorum of the new roster, from which each relying party computes its threshold.
 
-\para{A lock table.} Per object: a version and a lock. With the exit also a frozen flag, and for every refused lane its
-hash until the object has passed the version that the lane names or the lane's last height is reached. No timers. The last height is in
+\para{A lock table.} Per object: a version and a lock, and with the exit a frozen flag. Refusals are in a dictionary. No timers. The last height is in
 the record.
 
 \para{Availability of what was checked.} A block keeps the receipts that its requests carried, so that each instance
@@ -1606,8 +1742,8 @@ groups.
 
 \para{Evidence across epochs.} Lemma~\ref{lem:convict} is for one roster. If a participant accepted an arbiter's
 commit under one epoch and another accepted its fail under the next, the two receipts share no roster. One of two
-things happened: the earlier roster certified an invalid chain, or the later roster contradicted the state it
-inherited. Telling them apart needs the blocks and their re-execution, unless incoming members validate the
+things happened: the earlier roster signed a chain that the later one does not continue, or the later roster contradicted the state it
+inherited. In the first case Lemma~\ref{lem:closings} convicts if the earlier roster closed both chains. In general, telling the two apart needs the blocks and their re-execution, unless incoming members validate the
 history they inherit. Parts (iii) of Theorem~\ref{thm:contain} and (b) of Theorem~\ref{thm:exit} are stated for
 receipts of one roster for this reason.
 
@@ -1658,7 +1794,7 @@ second holder is a question about the objects, not about the commit protocol.
 The decisive next step is small. Lemma~\ref{lem:convict} and Theorem~\ref{thm:agree} are statements about
 certificates and guards and need nothing from inside an instance. They should be machine-checked first, and an
 instance that issues the finality message of Section~\ref{sec:setting} should then replay the traces behind
-Tables~\ref{tab:model} and~\ref{tab:modelb}.
+Tables~\ref{tab:model} to~\ref{tab:modelc}.
 
 \para{Reproducibility and disclosure.} The companion archive contains the scripts of the model with their saved
 output. Ember Arlynx directed the research. Anthropic Claude, Google Gemini, OpenAI Codex and collaborating AI

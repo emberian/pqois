@@ -26,7 +26,7 @@ class Cfg:
     def __init__(self, lanes, unsafe=(), dead=(), exit=False, settled=True,
                  prune=False, index=False, void=True, deadline=1, last=False,
                  other="", keep=True, late_fail=False, foreign=(),
-                 signed=True):
+                 signed=True, willing=True, outsider=False):
         self.lanes, self.exit, self.settled = lanes, exit, settled
         self.unsafe, self.dead = frozenset(unsafe), frozenset(dead)
         self.prune, self.index, self.deadline = prune, index, deadline
@@ -40,6 +40,10 @@ class Cfg:
         self.late_fail = late_fail  # fail on a free object at any height
         self.foreign = foreign      # (lane, holder): owner has not signed
         self.signed = signed        # the guard of fail checks the signature
+        self.willing = willing      # owners named in the record may freeze
+        # The object's present owner may freeze as well. Before the version
+        # that the record names, that is somebody the record does not name.
+        self.outsider = outsider
 
 
 def counts(certs, holders, *st):
@@ -101,7 +105,8 @@ def successors(c, S):
                          h={h: (ver + 1, None, False, own, kept, hist)})
                 if c.other == "after":
                     if all(H[g][0] == v and H[g][1] is None
-                           and ("closed", T) in H[g][4] for g in hs):
+                           and ("closed", T) in H[g][4]
+                           for g in hs if g in H):
                         emit([(h, "owner", v)], False)
                     if lk is None and ver == v and any(
                             (g, "owner", v) in certs for g in hs):
@@ -133,10 +138,12 @@ def successors(c, S):
                 if not c.exit:
                     continue
                 shown = any(counts(certs, q, "out", T) for q in others)
-                if lk == T and not frozen:
+                ask = shown or c.willing or c.outsider and ver < v
+                if ask and lk == T and not frozen:
                     emit([(h, "out", T)], live and shown,
                          h={h: (ver, lk, True, own, mem, hist)})
-                if lk != T and ("settled", T) not in mem and not refused:
+                if ask and lk != T and ("settled", T) not in mem \
+                        and not refused:
                     emit([(h, "out", T)], live and shown,
                          h={h: (ver, lk, frozen, own, mem | {("refused", T)},
                                 hist)})
@@ -209,6 +216,8 @@ def run(c):
         guilty, sold = contradictory(s[0]), {}
         if guilty - c.unsafe:
             bad.add("FRAMED")
+        if not c.willing and any(x[1] == "out" for x in s[0]):
+            bad.add("FORCED OUT")
         for T, (parts, _) in c.lanes.items():
             res = set()
             for hs, v in parts:
@@ -361,6 +370,14 @@ def report():
          {"CANCELLED", "HALVES APART"})
     show("the same, fail after the last height only if the other holder acted",
          Cfg(pair, last=True, other="after"), ())
+    show("the same, the first holder unsafe",
+         Cfg(pair, {"I"}, last=True, other="after"), {"CANCELLED"})
+    show("exit, P2's object one version early, no owner in the record wants "
+         "to leave, the present owner may freeze",
+         Cfg(ahead, exit=True, last=True, other="before", willing=False,
+             outsider=True), {"FORCED OUT"})
+    show("the same, only the owner that the record names may",
+         Cfg(ahead, exit=True, last=True, other="before", willing=False), ())
     print("   One object in two lanes; the unsafe sets for which both commit:")
     for text, second in (("arbiters R1, R2", "R2"),
                          ("R1 in both lanes, one commit per version", "R1")):

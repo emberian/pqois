@@ -12,9 +12,12 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import cross
+import dictionary
+import follow
 import roster
 import signers
 import tradeoff
+import views
 from model import Config, Lane, explore
 
 
@@ -314,6 +317,16 @@ def main():
 
     print("\n11. The liveness trade-off")
     good &= tradeoff.report()
+
+    print("\n12. Termination of the view protocol for m = 3, 4, 5")
+    good &= views.report()
+
+    print("\n13. False anchors, rosters of different sizes, evidence across a "
+          "hand-off")
+    good &= follow.report()
+
+    print("\n14. Dictionaries under an inherited root")
+    good &= dictionary.report()
 
     print(f"\nall as predicted: {good}")
     print(f"{time.time() - t0:.0f} s", file=sys.stderr)

@@ -24,6 +24,15 @@ A second reader (`SECOND-READER.md` there) added these:
 15. **Lemma 1 covers statements made in the epoch of the roster that certified them.** A later roster inherits an old chain and signs over whatever is on it, so receipts of its for inherited statements convict nobody (§1.3).
 16. Every point of the trade-off was known to be attained for consensus and for ledgers; only the transfer to commit is ours. Its termination needs a rule for entering views that one arbiter cannot abuse (§3.6).
 
+A third reader (`READER-3.md` there) added these. The paper has the proofs.
+
+17. **A verifier walks from F's own anchor.** Hand-offs are recorded as successors of the entry they follow (epoch, roster, closing digest). The earlier rule, "start from your own newest record", let a stranger's lane with a false anchor for the arbiter break agreement with every instance safe (§1.4).
+18. **F fixes a threshold rule, not a number**, from which each roster's κ(e) ≥ q(e) follows. A fixed number stops meaning anything when a roster changes size (§1.1).
+19. **A statement counts only under a certificate of its own epoch, or under the closing digest of that epoch.** The start of an epoch is read from the closing digest in the certificates (§1.3, §1.4).
+20. **Two hand-offs of one epoch at different digests convict**, also if they name the same successor (§1.3).
+21. **A dictionary places each entry by its key alone.** Otherwise a root inherited from an unsafe roster can make honest members certify commit and fail (§1.2). Refusals and recorded hand-offs go into dictionaries too.
+22. Only the owner that F names may freeze (§2.5). Reuse of a version of a jointly held object needs both holders safe (§3.5). If two outcomes were prepared in the highest view reported, either may be proposed (§3.6).
+
 **Tags.** `[READ x]`: read in this lane, at the place named; §9 says how much of each source. `[READ via X]`: another file says so and I did not open the source. `[RAN n]`: section n of `scripts/atomic-commit/run.out`. `[MEMORY]`: recall, unchecked. `[INFERRED]`: my reasoning.
 
 **Short names.** v2 = `architecture-v2.md`; core = `core-v3.md`; AG = `aggregation.md`; OP = `open-problems.md`. Paper names are in §9.
@@ -55,17 +64,19 @@ One canonical record F, hashed to **T = H(F)**. T names the lane, and every mess
 
 | Field | Content |
 |---|---|
-| participants, j = 1…k | instance id; anchor (epoch, height, chain digest); threshold κ_j ≥ q_j; object id x_j; **object version v_j**; last height a_j of I_j at which this record may still lock; effect on commit. On fail the owner stays the owner |
-| arbiters, i = 1…m, in order | instance id; anchor; threshold κ_i ≥ q_i |
+| participants, j = 1…k | instance id; anchor (an entry: epoch, roster, closing digest of the epoch before); threshold rule κ_j(·); object id x_j; **object version v_j**; last height a_j of I_j at which this record may still lock; effect on commit. On fail the owner stays the owner |
+| arbiters, i = 1…m, in order | instance id; anchor; threshold rule κ_i(·) |
 | deadline d | a height of the first arbiter R₁ |
 | payloads | per payload: hash of the ciphertext, custodian, sealing policy (§2.6) |
 | exit rule | none, or the cooperative exit of §2.5 |
 | owners' authorisations | signatures over all of the above |
 
 Rules for a valid record:
-- Every threshold is at least the instance's quorum q. An instance that is both participant and arbiter has one threshold: safe at κ as a participant does not imply safe at a lower κ′ as an arbiter.
+- A threshold rule gives κ(e) for the roster of each epoch from its size and quorum, with q(e) ≤ κ(e) ≤ n(e); the hand-off names both. A fixed number fails when rosters change size: at κ = 21, a roster that grew from 31 to 100 with 21 corrupt members, well within its f = 33, certifies both outcomes, and one that shrank below 21 certifies nothing `[RAN 13]`. κ, n and f below are those of the epoch in question.
+- An instance that is both participant and arbiter has one anchor and one rule: safe at κ as a participant does not imply safe at a lower κ′ as an arbiter.
 - Participants are distinct instances, and so are arbiters. Several objects at one instance are one entry with one lock.
 - Every instance the step touches is a participant with an object to lock, including one that only creates an output (§4.1).
+- A record that names a jointly held object does not allow the exit (§3.5).
 - An effect may only move what the instance already holds, or it labels what it creates with the instances it depends on (§3.5, item 5).
 
 ### 1.2 What an instance records
@@ -82,18 +93,21 @@ It must also never stop answering. Anyone may submit a signed record at any time
 
 A later arbiter has no height at which its record is final. It keeps one outcome per lane as long as the lane can be asked about.
 
-Anyone can add to these records by founding lanes, so they must not grow in the state. Each kind (committed lanes by deadline, endorsed outcomes by lane, consumed versions by object) is an authenticated dictionary. The instance stores the root; a request brings the path that shows an entry present or absent. The entries are on the chain, and someone has to serve them.
+Anyone can add to these records by founding lanes, so they must not grow in the state. Each kind (committed lanes by deadline, endorsed outcomes by lane, consumed versions by object, refusals by lane, recorded hand-offs by the entry they follow) is an authenticated dictionary. The instance stores the root; a request brings the path that shows an entry present or absent. The entries are on the chain, and someone has to serve them.
+
+The key alone must determine where an entry is, as in a sparse Merkle tree. A roster inherits its roots, and an unsafe predecessor may have built anything under them. In a sorted list of linked leaves it can plant two that overlap; an honest successor inserts a lane by splitting one, the other still shows the lane absent, and the honest members certify commit and later fail `[RAN 14]`.
 
 ### 1.3 What a certificate proves, and whom two of them convict
 
 A **receipt** is a statement leaf, its path to a chain digest, and κ RATIFY signatures on that digest (core §1.2). Statements used here: `LOCKED(T, x, v)`, `REFUSED(T)`, `COMMIT(T)`, `FAIL(T)`, `ENDORSED(T, o)`, `APPLIED(T, o)`, `EXITED(T, o)`, `FROZEN(T)`, `LEFT(T, o)`. Attached receipts belong to requests and not to statements, so a relay may replace one by any other valid receipt for the same statement.
 
-**The contradictory pairs** are: `COMMIT`/`FAIL`; two endorsements; `APPLIED` with two outcomes; `LOCKED(T, x, v)`/`LOCKED(T′, x, v)`; `FROZEN`/`LEFT`; and two hand-offs of one epoch to different rosters. `FROZEN`/`EXITED` is *not* one: everyone who leaves by the exit certifies both.
+**The contradictory pairs** are: `COMMIT`/`FAIL`; two endorsements; `APPLIED` with two outcomes; `LOCKED(T, x, v)`/`LOCKED(T′, x, v)`; `FROZEN`/`LEFT`; and two hand-offs of one epoch, to different rosters or at different digests `[RAN 13]`. `FROZEN`/`EXITED` is *not* one: everyone who leaves by the exit certifies both.
 
-**Lemma 1 (contradiction convicts).** Call two statements contradictory if no sequence of valid blocks contains both, from whatever state it starts. Take two receipts of one roster in one epoch, for contradictory statements made in that epoch, with thresholds k and k′. At least k + k′ − n members signed both digests, and every one of them is Byzantine.
+**Lemma 1 (contradiction convicts).** Call two statements contradictory if no sequence of valid blocks contains both, from whatever state it starts. Take two receipts of one roster in one epoch, for contradictory statements, neither of them in the chain of the closing digest H that its own certificate carries, with thresholds k and k′. At least k + k′ − n members signed both digests, and every one of them is Byzantine.
 
-*Proof.* The count is quorum intersection. An honest member signs only digests that extend its last one, and only after executing the chain. Its two digests would therefore lie on one chain that it had executed, and that chain would contain both statements. ∎
+*Proof.* The count is quorum intersection. An honest member signs under one H per epoch, only digests that extend its last one, and only after executing the blocks since H. Its two digests would therefore lie on one chain whose blocks since H it had executed, and those would contain both statements. ∎
 
+- The judge reads the start of the epoch from H in the certificates. A start taken from another hand-off, which an unsafe predecessor can supply, or from heights that a member writes as labels, convicts honest members `[RAN 13]`.
 - With k, k′ ≥ q this gives at least f + 1 members.
 - The judge does not need to know whether the instance forked or executed wrongly on one chain. Core §1.6 covers only the fork.
 - Signer by signer, for n = 4, 6 and 7: a contradictory pair exists exactly when at least k + k′ − n members are Byzantine, and no honest member is ever in the intersection `[RAN 9]`.
@@ -103,11 +117,11 @@ A **receipt** is a statement leaf, its path to a chain digest, and κ RATIFY sig
 
 ### 1.4 What a verifier checks on a foreign receipt
 
-1. The instance id is the one in F, and the epoch is reached from F's anchor by hand-off certificates, each signed by the outgoing roster.
-2. Every signer is in that epoch's roster, with no duplicates, and there are at least κ of them.
-3. If the verifier has recorded a later epoch, it accepts the statement only with a path that shows it under the closing digest it recorded, and then needs no signature of the retired roster. If it has not, it accepts the receipt under its newest recorded epoch. So a lock or an outcome certified before a hand-off stays usable, also if its instance has died since `[RAN 8, (b) and (c)]`.
+1. The instance id is the one in F, and the epoch is reached from F's own anchor by hand-off certificates, each signed by the outgoing roster. The verifier stores each hand-off as the successor of the entry (epoch, roster, closing digest) that it follows, and walks from F's anchor along these. A hand-off recorded in another lane helps only if it is on that walk. Starting from the newest record of any lane, or matching the anchor by epoch number, lets a stranger's lane with a false anchor put a false roster in the arbiter's place `[RAN 13]`.
+2. Every signer is in that epoch's roster, with no duplicates, there are at least κ(e) of them, and the message carries the closing digest of the entry.
+3. A statement made in the epoch of the newest entry on the walk needs a certificate of that epoch. One made in an earlier epoch of the walk needs a path to the closing digest of that epoch, and no signature beyond the recorded hand-off. So a lock or an outcome certified before a hand-off stays usable, also if its instance has died since `[RAN 8, (b) and (c)]`.
 4. The path is correct and the leaf names T, the object and the version.
-5. The bytes signed include the domain tag, the instance id, the epoch and the height.
+5. The bytes signed include the domain tag, the instance id, the epoch, the height and the closing digest of the epoch before.
 
 §4.3 gives the freshness rule that goes with step 3.
 
@@ -166,7 +180,7 @@ The second row deserves attention. In a swap, each party already depends on both
 
 If an arbiter dies, every locked object waits for it. If F allows the exit, the participants can leave without it. This is the old cooperative termination idea for two-phase commit `[MEMORY]`, with certificates and an irrevocable step.
 
-1. A participant in `LOCKED(T)` may order **freeze**: it certifies `FROZEN(T)` and will no longer accept the arbiters' outcome directly. One that has neither locked nor applied T certifies the same and will never do either. The refusal is kept until the object has passed version v_j or the height a_j is reached: if it is dropped when an earlier version is consumed, the old record can lock after the others left with fail `[RAN 10]`. The question is about the past, so a participant keeps the lane that consumed each version. One that forgets certifies `FROZEN` after `LEFT`, the others fail while it committed, and its honest members are convicted, with everyone safe `[RAN 5k]`.
+1. A participant in `LOCKED(T)` may order **freeze**: it certifies `FROZEN(T)` and will no longer accept the arbiters' outcome directly. One that has neither locked nor applied T certifies the same and will never do either. If the refusal is dropped when an earlier version is consumed, the old record can lock after the others left with fail `[RAN 10]`. It has no effect once the object has passed version v_j or the height a_j is reached, but F chooses both, and a stranger could fill the state with refusals that never lapse, so it goes into a dictionary by lane `[RAN 14]`. Without a `FROZEN` of another participant only the owner that F names may ask for the freeze: before version v_j the present owner may be an outsider to the lane `[RAN 10]`. The question is about the past, so a participant keeps the lane that consumed each version. One that forgets certifies `FROZEN` after `LEFT`, the others fail while it committed, and its honest members are convicted, with everyone safe `[RAN 5k]`.
 2. A participant that has already applied o certifies `LEFT(T, o)`, with the final receipts for o. It certifies one of `FROZEN` and `LEFT`, never both.
 3. With one such statement from every participant: if some `LEFT(T, o)` is present, the outcome is o; if all are `FROZEN`, the outcome is fail. The participant certifies `EXITED(T, o)`, not `LEFT`.
 
@@ -265,7 +279,7 @@ On the model, every state in which A1 fails carries a contradictory pair for eve
 
 **What does bound the total:**
 - **For arbiters, a cap that works.** An unsafe arbiter can split every lane open at it, all at once. The locks sit in the participants, so a safe participant can refuse new locks once the value locked under one arbiter reaches a cap. Total exposure to that arbiter is then the cap.
-- **For participants, a second holder (Corrected).** A second instance E named by the object's policy that co-signs locks, one per version, stops two locks on one version `[RAN 4c, 4d, 4e]`. It does not stop this: the unsafe instance lets lane T on version v commit, then locks version v + 1 for another lane as if T had failed; E sees a new version and co-signs, and no two receipts are contradictory `[RAN 4i]`. E has to follow the object: co-sign each lock and each outcome in order, validating against its own copy `[RAN 4j–4l]`. Then a double sale needs both unsafe, or every arbiter of the first lane unsafe. The object's identifier must fix the pair, or an unsafe seller names another E in the next lane. Every statement about the object needs both receipts. If only one of the two locks, the other has to apply the fail to a free object, or the copies part `[RAN 10]`. A record that names such an object must not allow the exit: one holder can freeze while the other applies, and then neither statement counts `[RAN 10]`. This is the arbiter chain applied to the object, with the chain's price: a dead E stops the object. It answers OP's A-iii: preventable exactly when one of the object's holders is safe.
+- **For participants, a second holder (Corrected).** A second instance E named by the object's policy that co-signs locks, one per version, stops two locks on one version `[RAN 4c, 4d, 4e]`. It does not stop this: the unsafe instance lets lane T on version v commit, then locks version v + 1 for another lane as if T had failed; E sees a new version and co-signs, and no two receipts are contradictory `[RAN 4i]`. E has to follow the object: co-sign each lock and each outcome in order, validating against its own copy `[RAN 4j–4l]`. Then a double sale needs both unsafe, or every arbiter of the first lane unsafe. The object's identifier must fix the pair, or an unsafe seller names another E in the next lane. Every statement about the object needs both receipts. If both holders are safe, the owner can reuse a version once both last heights have passed without a lock or a fail; an unsafe holder can still cancel the new operation by a late lock receipt `[RAN 10]`. If only one of the two locks, the other has to apply the fail to a free object, or the copies part `[RAN 10]`. A record that names such an object must not allow the exit: one holder can freeze while the other applies, and then neither statement counts `[RAN 10]`. This is the arbiter chain applied to the object, with the chain's price: a dead E stops the object. It answers OP's A-iii: preventable exactly when one of the object's holders is safe.
 - **A cheap partial form.** R₁ commits each (instance, object, version) at most once. That stops double sales among all lanes that share a safe first arbiter `[RAN 4f, 4g]`. It does nothing across arbiters, nothing for a resale on the next version `[RAN 10]`, and only R₁ may apply the rule: a later arbiter that refuses would block the lane.
 - **A conservation rule at the asset's home**, for fungible assets (`participant-trust.md` §5.2).
 
@@ -283,7 +297,7 @@ On the model, every state in which A1 fails carries a contradictory pair for eve
 | 5 | 3 | 4 | circuit |
 | 7 | 5 | 5 | circuit |
 
-The inequality is Lamport's N > 2F + M for consensus, with F = m − l silent and M = m − s lying members `[READ his 2002 note, Approximate Theorem 1]`. UpRight's 2u + r + 1 and Flexible BFT's quorum conditions are the same trade-off `[READ in part]`. TTW show that every point meeting the bound is achievable for ledgers `[READ TTW Theorem 1, Lemmas 7–9]`; the paper's Theorem 12 gives a commit protocol for every point, the agreement of Castro and Liskov among the arbiters with quorums of l, whose agreement holds in the model exactly down to s = 2(m − l) + 1 `[RAN 11]`. That the bound is attained is known (Lamport's note names Castro–Liskov). An arbiter must enter a higher view only on statements of m − l + 1 others and start its timer on l: with one statement, a single arbiter that is neither live nor dead prevents every outcome `[RAN 11, a simulation]`. So a lane that must survive a dead arbiter cannot also rest on a single safe one. The liveness-favouring points need a real agreement protocol run among the arbiters. Letting three arbiters decide independently and taking any two is not one: it gets stuck when one is dead, and splits when one is unsafe `[RAN 5c, 5d]`.
+The inequality is Lamport's N > 2F + M for consensus, with F = m − l silent and M = m − s lying members `[READ his 2002 note, Approximate Theorem 1]`. UpRight's 2u + r + 1 and Flexible BFT's quorum conditions are the same trade-off `[READ in part]`. TTW show that every point meeting the bound is achievable for ledgers `[READ TTW Theorem 1, Lemmas 7–9]`; the paper's Theorem 12 gives a commit protocol for every point, the agreement of Castro and Liskov among the arbiters with quorums of l, whose agreement holds in the model exactly down to s = 2(m − l) + 1 `[RAN 11]`. That the bound is attained is known (Lamport's note names Castro–Liskov). An arbiter must enter a higher view only on statements of m − l + 1 others and start its timer on l: with one statement, a single arbiter that is neither live nor dead prevents every outcome `[RAN 11, a simulation]`. The view timer must exceed four delays, exactly so for l < m, and if an unsafe arbiter got two outcomes prepared in one view, a proposal of either must be valid `[RAN 12]`. So a lane that must survive a dead arbiter cannot also rest on a single safe one. The liveness-favouring points need a real agreement protocol run among the arbiters. Letting three arbiters decide independently and taking any two is not one: it gets stuck when one is dead, and splits when one is unsafe `[RAN 5c, 5d]`.
 
 The exit escapes the bound only because it uses the participants.
 
@@ -356,14 +370,14 @@ I found no prior protocol that combines a chain of deciders, participants checki
 
 ## 6. The model
 
-`scripts/atomic-commit/`: `model.py` (protocol, exit, sealing, removed rules), `roster.py` (a roster change in mid-lane, and members who join after two), `signers.py` (Lemma 1 member by member, and how many contradictory receipts one roster can issue), `cross.py` (a second formulation of the protocol, with heights and joint holding of every statement), `tradeoff.py` (the proof of the liveness trade-off run on random protocols, and agreement of the protocol that meets the bound), `run.py`, `run.out`. Run `python3 -I run.py`; it takes a few minutes on a laptop.
+`scripts/atomic-commit/`: `model.py` (protocol, exit, sealing, removed rules), `roster.py` (a roster change in mid-lane, and members who join after two), `signers.py` (Lemma 1 member by member, and how many contradictory receipts one roster can issue), `cross.py` (a second formulation of the protocol, with heights and joint holding of every statement), `tradeoff.py` (the proof of the liveness trade-off run on random protocols, and agreement of the protocol that meets the bound), `views.py` (termination of that protocol: one view with every schedule, and whole runs by sampling), `follow.py` (false anchors, rosters that change size, and whom a judge convicts across a hand-off), `dictionary.py` (dictionaries under an inherited root), `run.py`, `run.out`. Run `python3 -I run.py`; it takes a few minutes on a laptop.
 
 **Abstraction.** Each instance is one certifying log. A safe one emits only what its rules allow; an unsafe one emits any statement of its own at any time. Every certificate stays in a pool from which anyone may be shown anything, at any time or never. That covers loss, delay, reordering and replay. The deadline passes when the scheduler says so. Dead instances may stop at any point.
 
 **Bound explored.** The state spaces are finite and enumerated completely, with no depth limit. The limits are in the configurations:
 - one lane, k ≤ 3 participants, m ≤ 3 arbiters, also with the participants as the arbiters;
 - the exit with one or two arbiters;
-- a roster change of one participant or of the arbiter, with two participants and one arbiter;
+- a roster change of one participant or of the arbiter, with two participants and one arbiter; up to two changes when anchors can be false or rosters change size;
 - two lanes only for double sales and for competition over one object;
 - at most two versions of an object.
 
