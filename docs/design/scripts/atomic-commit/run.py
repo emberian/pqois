@@ -12,6 +12,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import combined
+import confirm
 import cross
 import dictionary
 import evidence
@@ -340,6 +341,9 @@ def main():
 
     print("\n17. Whole runs of the view protocol, every schedule")
     good &= whole.report()
+
+    print("\n18. Termination when another participant forks at a handover")
+    good &= confirm.report()
 
     print(f"\nall as predicted: {good}")
     print(f"{time.time() - t0:.0f} s", file=sys.stderr)

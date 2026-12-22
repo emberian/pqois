@@ -23,3 +23,19 @@ session Atomic_Commit_Rosters = HOL +
     Sales
     Witness
     Handoff_Witness
+
+session Atomic_Commit_Confirmed in confirmed = Atomic_Commit_Rosters +
+  description "Atomic commit with confirmations: termination whatever the other participants do"
+  options [document = false]
+  theories
+    Confirm_Machine
+    Confirm_Rules
+    Confirm_Agreement
+    Confirm_Sales
+    Confirm_Exit
+    Confirm_Leave
+    Confirm_Termination
+    Fork_After_Confirm
+    Fork_Before_Confirm
+    Fork_At_Arbiter
+    All_Safe_Commit
