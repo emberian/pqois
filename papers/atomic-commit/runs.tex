@@ -9,10 +9,10 @@ live safe participant stays locked. An unsafe arbiter that has not crashed is ta
 \toprule
 Row & Configuration & Assignments & States & Result \\
 \midrule
-B & the protocol, $(k, m)$ from $(2,1)$ to $(3,3)$ & 6,720 & 8,501,856 &
-  A1 fails iff every arbiter is unsafe and two participants are safe; A3 fails iff an arbiter has crashed or, for $m \ge 2$, $R_1$ is unsafe; A2 never;
+B & the protocol, $(k, m)$ from $(2,1)$ to $(3,3)$ & 6,720 & 7,882,848 &
+  A1 fails iff every arbiter is unsafe and two participants are safe; A3 fails iff an arbiter has crashed; A2 never;
   each A1 failure has an incompatible pair for every arbiter; no safe instance has one \\
-O & participants as arbiters, $k \le 3$, $m \le k$ & 224 & 208,908 &
+O & participants as arbiters, $k \le 3$, $m \le k$ & 224 & 197,964 &
   A1 fails only for one arbiter among three participants; A3 as in B \\
 N & all safe, live and timely, $(k,m)$ from $(2,1)$ to $(3,2)$ & 5 & 88 & commit everywhere is the only end \\
 E0 & cooperative termination without the clause for a participant that has not locked & 1 & 168 & A3 \\
@@ -20,9 +20,9 @@ E1 & cooperative termination, $m = 1$, $k = 2, 3$ & 320 & 2,100,968 &
   A1 fails iff two participants are safe and the arbiter is unsafe, or $k = 3$ and a participant is; with all
   safe, A3 fails iff a participant has crashed \\
 E2 & cooperative termination, $k = 3$, one participant unsafe & 1 & 1,958 & A1, A3 \\
-E3 & cooperative termination, $m = 2$, $k = 2, 3$ & 94 & 752,034 & as E1, with ``every arbiter'' \\
+E3 & cooperative termination, $m = 2$, $k = 2, 3$ & 94 & 714,162 & as E1, with ``every arbiter'' \\
 E4 & cooperative termination with a fallback arbiter, $m = 1$ & 319 & 1,242,542 & see Appendix~\ref{app:exit} \\
-X$*$ & the protocol, and cooperative termination, $k \le 3$, $m \le 2$ & 1,740 & 5,194,960 & A1 and A3 as in B and E1; every A1 failure has a
+X$*$ & the protocol, and cooperative termination, $k \le 3$, $m \le 2$ & 1,740 & 4,963,872 & A1 and A3 as in B and E1; every A1 failure has a
   incompatible pair for every arbiter or, with cooperative termination, for a participant \\
 E5 & cooperative termination, participants do not record which transactions they applied & 1 & 388 & A1; a safe instance has an incompatible pair \\
 E7$*$ & cooperative termination, one object a version early, refusals dropped when the version changes & 1 & 1,451 & A1; a safe instance has an
@@ -149,16 +149,22 @@ Row & Configuration & Assignments & States & Result \\
 \midrule
 M1 & without confirmations, $(k, m) = (2,1), (2,2), (3,1)$ & 93 & 288,612 & A1 fails iff every arbiter is unsafe and two participants are safe; A3 fails iff an arbiter is unsafe or has crashed, or
   another participant is unsafe; A2 never \\
-M2 & with confirmations, the same & 93 & 1,574,299 & A1 as M1; A3 fails iff an arbiter is unsafe or has crashed; A2 never \\
-M3 & as M2, the later arbiter verifies the confirmations too; $m = 2$, one participant unsafe & 1 & 6,500 & A3 \\
+M2 & the protocol, the same & 93 & 1,541,299 & A1 as M1; A3 fails iff an arbiter is unsafe or has crashed; A2 never \\
+M3 & as M2, the later arbiter verifies the confirmations against the handovers that it has recorded; $m = 2$, one participant unsafe & 1 & 6,500 & A3 \\
 M4 & without confirmations, the arbiters' $\com$ replaces the lock receipts; the arbiter unsafe & 1 & 950 & A1, A2, A3 \\
 M5 & without confirmations, a lock receipt that conflicts with the recorded handover counts after $\com$ of the arbiters; one participant unsafe & 1 & 162 & none \\
 M6 & as M5, the arbiter unsafe, a retired validator set of a safe participant corrupted after all have recorded its handover & 1 & 3,200 & A1, A2, A3 \\
 M7 & as M6, the protocol with confirmations & 1 & 6,750 & A1, A3 \\
 M8 & without confirmations, a participant that sees the conflict applies $\fail$; $k = 3$, one participant unsafe & 1 & 1,212 & A1 \\
 M9 & as M8, $(k, m) = (2, 1)$, every unsafe and crashed set & 27 & 6,552 & as M2 \\
-M10 & cooperative termination, all participants safe and live, $(k, m) = (2,1), (3,1), (2,2)$; the arbiters' certificates are verified against the recorded handovers & 15 & 1,008,694 & A1 fails iff every arbiter is unsafe; after a freeze A3 fails iff an arbiter is unsafe \\
-M11 & as M10, they are verified as self-contained proofs & 15 & 1,008,694 & A1 as M10; A3 never after a freeze \\
+M10 & cooperative termination, all participants safe and live, $(k, m) = (2,1), (3,1), (2,2)$; the arbiters' certificates are verified against the recorded handovers & 15 & 989,194 & A1 fails iff every arbiter is unsafe; after a freeze A3 fails iff an arbiter is unsafe \\
+M11 & as M10, they are verified as self-contained proofs & 15 & 989,194 & A1 as M10; A3 never after a freeze \\
+M12 & the later arbiters do not verify confirmations; $(k, m) = (2,1), (2,2), (3,1)$; every arbiter that has not crashed answers and does not fork & 93 & 560,699 & A1 as M1; A3 fails iff an arbiter has crashed or $R_1$ is unsafe and $R_2$ is safe \\
+M13 & as M12, the protocol; also $(k, m) = (2, 3)$ & 144 & 2,703,075 & A1 as M1; A3 fails iff an arbiter has crashed \\
+M14 & the protocol, $(k, m) = (2, 2)$; one arbiter, $R_1$ or $R_2$, has two branches after a handover, and both answer & 2 & 6,096 & A3 \\
+M15 & as M13, $(k, m) = (2, 2)$; $R_1$ and $I_2$ unsafe; a retired validator set of $I_1$, corrupted late, certifies a confirmation that $I_1$ never made & 1 & 6,600 & A3 \\
+M16 & as M14, $(k, m) = (2,2), (2,3), (3,2)$; an arbiter of which two branches are known counts as having certified both outcomes, and recorded handovers are relayed & 7 & 69,530 & none \\
+M17 & the rule of M16, $(k, m) = (2,2)$; one arbiter unsafe, a retired validator set of the other, corrupted late, signs a second branch & 2 & 82,770 & A1, A3 \\
 \bottomrule
 \end{tabularx}
 \end{table*}

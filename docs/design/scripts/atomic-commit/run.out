@@ -1,21 +1,19 @@
 1. The protocol: every safe/unsafe and live/dead assignment
    k participants, m arbiters in a chain, one lane, complete state spaces
    k=2 m=1: 64 assignments, 5968 states (largest 168); A1 fails in 8; mismatches with the prediction: 0
-   k=2 m=2: 256 assignments, 57552 states (largest 512); A1 fails in 16; mismatches with the prediction: 0
-   k=2 m=3: 1024 assignments, 564800 states (largest 2048); A1 fails in 32; mismatches with the prediction: 0
+   k=2 m=2: 256 assignments, 54992 states (largest 512); A1 fails in 16; mismatches with the prediction: 0
+   k=2 m=3: 1024 assignments, 525376 states (largest 2048); A1 fails in 32; mismatches with the prediction: 0
    k=3 m=1: 256 assignments, 84512 states (largest 700); A1 fails in 64; mismatches with the prediction: 0
-   k=3 m=2: 1024 assignments, 752480 states (largest 2048); A1 fails in 128; mismatches with the prediction: 0
-   k=3 m=3: 4096 assignments, 7036544 states (largest 8192); A1 fails in 256; mismatches with the prediction: 0
+   k=3 m=2: 1024 assignments, 716640 states (largest 2048); A1 fails in 128; mismatches with the prediction: 0
+   k=3 m=3: 4096 assignments, 6495360 states (largest 8192); A1 fails in 256; mismatches with the prediction: 0
    k=2 m=1 arbiters = first participants: 16 assignments, 1400 states (largest 128); A1 fails in 0; mismatches with the prediction: 0
-   k=2 m=2 arbiters = first participants: 16 assignments, 3724 states (largest 512); A1 fails in 0; mismatches with the prediction: 0
+   k=2 m=2 arbiters = first participants: 16 assignments, 3564 states (largest 512); A1 fails in 0; mismatches with the prediction: 0
    k=3 m=1 arbiters = first participants: 64 assignments, 19984 states (largest 512); A1 fails in 8; mismatches with the prediction: 0
-   k=3 m=2 arbiters = first participants: 64 assignments, 49528 states (largest 2048); A1 fails in 0; mismatches with the prediction: 0
-   k=3 m=3 arbiters = first participants: 64 assignments, 134272 states (largest 8192); A1 fails in 0; mismatches with the prediction: 0
+   k=3 m=2 arbiters = first participants: 64 assignments, 47416 states (largest 2048); A1 fails in 0; mismatches with the prediction: 0
+   k=3 m=3 arbiters = first participants: 64 assignments, 125600 states (largest 8192); A1 fails in 0; mismatches with the prediction: 0
    Prediction, exact in both directions:
      A1 fails  iff every arbiter is unsafe (and two participants are safe)
-     A3 fails  iff some arbiter is dead, or the first of several is unsafe (and a
-               live safe participant exists). An unsafe first arbiter can certify commit
-               without the confirmations; the later ones do not notice, and record it
+     A3 fails  iff some arbiter is dead (and a live safe participant exists)
      A2, apply-once, no honest instance convicted: never fail
      in every state where A1 fails, the certificates convict every arbiter
 
@@ -31,8 +29,8 @@
    vector, k=3, m=1: 256 assignments, 2050000 states; mismatches 0; honest convicted 0; A1 broken without evidence 0
    X, k=2, m=1: 256 assignments, 541520 states; mismatches 0; honest convicted 0; A1 broken without evidence 0
    X, k=3, m=1: 63 assignments, 701022 states; mismatches 0; honest convicted 0; A1 broken without evidence 0
-   vector, k=2, m=2: 31 assignments, 38378 states; mismatches 0; honest convicted 0; A1 broken without evidence 0
-   vector, k=3, m=2: 63 assignments, 713656 states; mismatches 0; honest convicted 0; A1 broken without evidence 0
+   vector, k=2, m=2: 31 assignments, 36750 states; mismatches 0; honest convicted 0; A1 broken without evidence 0
+   vector, k=3, m=2: 63 assignments, 677412 states; mismatches 0; honest convicted 0; A1 broken without evidence 0
    Prediction, exact: A1 fails iff every arbiter is unsafe, or k = 3 and a participant is
      unsafe (vector), or k = 3 and a participant and X are both unsafe (X); two
      participants being safe. With all instances safe, A3 fails iff a participant
@@ -578,15 +576,15 @@
 
 10. The second model
    chain, k=2, m=1: 64 assignments, 5968 states; mismatches 0; A1 without evidence 0
-   chain, k=2, m=2: 256 assignments, 57552 states; mismatches 0; A1 without evidence 0
+   chain, k=2, m=2: 256 assignments, 54992 states; mismatches 0; A1 without evidence 0
    chain, k=3, m=1: 256 assignments, 84512 states; mismatches 0; A1 without evidence 0
-   chain, k=3, m=2: 1024 assignments, 752480 states; mismatches 0; A1 without evidence 0
+   chain, k=3, m=2: 1024 assignments, 716640 states; mismatches 0; A1 without evidence 0
    exit, k=2, m=1: 15 assignments, 19224 states; mismatches 0; A1 without evidence 0
-   exit, k=2, m=2: 31 assignments, 103574 states; mismatches 0; A1 without evidence 0
+   exit, k=2, m=2: 31 assignments, 98938 states; mismatches 0; A1 without evidence 0
    exit, k=3, m=1: 31 assignments, 649240 states; mismatches 0; A1 without evidence 0
-   exit, k=3, m=2: 63 assignments, 3522410 states; mismatches 0; A1 without evidence 0
+   exit, k=3, m=2: 63 assignments, 3334358 states; mismatches 0; A1 without evidence 0
    Prediction. Chain: A1 fails iff every arbiter is unsafe and two participants are safe,
-     A3 iff an arbiter is dead, or the first of several is unsafe. Exit: A1 fails iff two participants are safe and every arbiter
+     A3 iff an arbiter is dead. Exit: A1 fails iff two participants are safe and every arbiter
      is unsafe, or k = 3 and a participant is; with all safe and nobody obliged to begin the
      exit, A3 fails iff anyone is dead. Every A1 state has a contradictory pair for every
      arbiter or, with the exit, for a participant.
@@ -599,7 +597,7 @@
    jointly held object, all safe: 166 states; violated: none
    jointly held object, every unsafe and dead set: 256 assignments, 84512 states; mismatches 0
    jointly held object with the exit, all safe and live: 1115 states; violated: A1, A3, HALVES APART
-   chain with last heights, k=2, m=1, 2: 320 assignments, 139456 states; mismatches 0
+   chain with last heights, k=2, m=1, 2: 320 assignments, 134080 states; mismatches 0
    exit with last heights, all safe: 867 states; violated: none
    exit, P2's object one version early, refusals dropped when the version changes, all safe: 1451 states; violated: A1, FRAMED
    the same, a refusal kept until the last height: 1040 states; violated: none
@@ -834,15 +832,70 @@
    confirm in the same situation: 6750 states; violated: agreement, termination
    a participant that sees the conflict gives up, P1 unsafe, k=3: 1212 states; violated: agreement
    the same, k=2, m=1: 27 assignments, 6552 states; mismatches 0 (as confirm)
+   carried, arbiters silent or forked: 93 assignments, 1541299 states; mismatches 0 (termination fails iff as confirm)
+   confirm, arbiters one chain: 93 assignments, 560699 states; mismatches 0 (termination fails iff an arbiter dead, or only the first of two unsafe)
+   carried, arbiters one chain: 144 assignments, 2703075 states; mismatches 0 (termination fails iff an arbiter dead)
+   carried, m=2, R1 has two branches that both answer, R2 safe: 2524 states; violated: termination
+   carried, m=2, R2 has two branches that both answer, R1 safe: 3572 states; violated: termination
+   carried, m=2, R1 on one chain and P2 unsafe, a confirmation of the safe P1 forged after its handover: 6600 states; violated: termination
    Cooperative termination, participants safe and live, every assignment of the arbiters;
      termination of all that have locked once one has frozen:
      certificates checked by recorded, k=2, m=1: 3 assignments, 6822 states; mismatches 0
      certificates checked by recorded, k=3, m=1: 3 assignments, 202404 states; mismatches 0
-     certificates checked by recorded, k=2, m=2: 9 assignments, 799468 states; mismatches 0
+     certificates checked by recorded, k=2, m=2: 9 assignments, 779968 states; mismatches 0
      certificates checked by own proof, k=2, m=1: 3 assignments, 6822 states; mismatches 0
      certificates checked by own proof, k=3, m=1: 3 assignments, 202404 states; mismatches 0
-     certificates checked by own proof, k=2, m=2: 9 assignments, 799468 states; mismatches 0
+     certificates checked by own proof, k=2, m=2: 9 assignments, 779968 states; mismatches 0
      Prediction. Agreement fails iff every arbiter is unsafe. Termination fails iff an arbiter
      is unsafe and its certificates are checked against the recorded handovers.
+
+19. Late corruption of a retired validator set, on and off
+  1. No confirmations. The arbiters are unsafe, so the adversary may break agreement and
+     termination in any case. Validity of a safe participant is what the step protects.
+   evidence, m=1, arbiters unsafe, retired set of P1 corrupted late: 3200 states; violated: agreement, termination, validity
+   evidence, m=1, the same without late corruption: 850 states; violated: agreement, termination
+   no step, m=1, arbiters unsafe, retired set of P1 corrupted late: 3200 states; violated: agreement, termination, validity
+   no step, m=1, the same without late corruption: 850 states; violated: agreement, termination
+   no step, m=2, arbiters unsafe, retired set of P1 corrupted late: 225000 states; violated: agreement, termination, validity
+   no step, m=2, the same without late corruption: 61250 states; violated: agreement, termination
+   evidence, k=2, m=1, no late corruption: 27 assignments, 6484 states; unlike the protocol with confirmations in 0 
+   evidence, k=2, m=2, no late corruption: 33 assignments, 171595 states; unlike the protocol with confirmations in 2 [(['P1'], [], ['termination']), (['P2'], [], ['termination'])]
+   evidence, k=3, m=1, no late corruption: 33 assignments, 110533 states; unlike the protocol with confirmations in 0 
+   no step, k=2, m=1, no late corruption: 27 assignments, 6484 states; unlike the protocol with confirmations in 0 
+   no step, k=2, m=2, no late corruption: 33 assignments, 171595 states; unlike the protocol with confirmations in 0 
+   no step, k=3, m=1, no late corruption: 33 assignments, 110533 states; unlike the protocol with confirmations in 0 
+  2. One arbiter unsafe, with two branches that both answer, no late corruption.
+   carried, m=2, R1 forks, handovers withheld: 2524 states; violated: termination
+   convict, m=2, R1 forks, handovers withheld: 2664 states; violated: termination
+   carried, m=2, R1 forks, handovers relayed: 2524 states; violated: termination
+   convict, m=2, R1 forks, handovers relayed: 2664 states; violated: none
+   carried, m=2, R2 forks, handovers withheld: 3572 states; violated: termination
+   convict, m=2, R2 forks, handovers withheld: 3708 states; violated: none
+   carried, m=2, R2 forks, handovers relayed: 3572 states; violated: termination
+   convict, m=2, R2 forks, handovers relayed: 3708 states; violated: none
+   convict, k=2, m=3, R1 fork, handovers relayed: 6628 states; violated: none
+   convict, k=2, m=3, R2 fork, handovers relayed: 8870 states; violated: none
+   convict, k=2, m=3, R3 fork, handovers relayed: 9412 states; violated: none
+   convict, k=3, m=2, R1 fork, handovers relayed: 16720 states; violated: none
+   convict, k=3, m=2, R2 fork, handovers relayed: 21528 states; violated: none
+   convict, k=2, m=2, P1, R1 fork, handovers relayed: 28650 states; violated: none
+   convict, k=2, m=2, P1, R2 fork, handovers relayed: 42400 states; violated: none
+   convict, k=2, m=3, R1, R2 fork, handovers relayed: 212416 states; violated: none
+   convict, k=2, m=3, R2, R3 fork, handovers relayed: 311912 states; violated: none
+   convict, k=2, m=3, R1, R3 fork, handovers relayed: 226060 states; violated: termination
+   convict, k=2, m=3, R1, R3 fork, handovers relayed, every endorsement justified: 231038 states; violated: none
+   convict, k=2, m=2, R1, R2 fork, handovers relayed: 42222 states; violated: agreement
+     The other arbiter R2 (R1) is safe, and its retired validator set signs a second branch late:
+   carried, m=2, R1 unsafe, R2 corrupted late: 19500 states; violated: termination
+   carried, m=2, R1 unsafe, the same without late corruption: 9750 states; violated: termination
+   convict, m=2, R1 unsafe, R2 corrupted late: 30220 states; violated: agreement, termination
+   convict, m=2, R1 unsafe, the same without late corruption: 10430 states; violated: termination
+   carried, m=2, R2 unsafe, R1 corrupted late: 33000 states; violated: termination
+   carried, m=2, R2 unsafe, the same without late corruption: 16500 states; violated: termination
+   convict, m=2, R2 unsafe, R1 corrupted late: 52550 states; violated: agreement, termination
+   convict, m=2, R2 unsafe, the same without late corruption: 17320 states; violated: termination
+  3. The protocol, R1 on one chain and P2 unsafe.
+   carried, m=2, a confirmation of the safe P1 forged late: 6600 states; violated: termination
+   carried, m=2, the same without late corruption: 1900 states; violated: none
 
 all as predicted: True

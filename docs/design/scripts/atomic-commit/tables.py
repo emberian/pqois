@@ -209,7 +209,14 @@ def compute(text):
 
     # Verification of the locks before the decision
     st("M1", "18", r"^   receipts, k=", count=3, n="sum")
-    st("M2", "18", r"^   confirm, k=", count=3, n="sum")
+    st("M2", "18", "carried, arbiters silent or forked", count=1, n="sum")
+    st("M12", "18", "confirm, arbiters one chain", count=1, n="sum")
+    st("M13", "18", "carried, arbiters one chain", count=1, n="sum")
+    st("M14", "18", "has two branches that both answer", count=2)
+    st("M15", "18", "a confirmation of the safe P1 forged", count=1)
+    st("M16", "19", r"^   convict, m=2, R\d forks, handovers relayed",
+       r"^   convict, k=\d, m=\d, R\d fork, handovers relayed", count=7)
+    st("M17", "19", r"^   convict, m=2, .* corrupted late", count=2)
     for row, pattern in dict(
             M3="later arbiters check the confirmations",
             M4="the arbiters' word replaces",
