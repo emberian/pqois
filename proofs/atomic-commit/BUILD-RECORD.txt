@@ -1,15 +1,18 @@
-Sessions Atomic_Commit_Rosters and Atomic_Commit_Confirmed, built from scratch from the sources below (the theories at commit 40fb344), Isabelle2026, 22 December 2026:
-    isabelle build -b -f -v -d . Atomic_Commit_Rosters Atomic_Commit_Confirmed
+Sessions Atomic_Commit_Rosters, Atomic_Commit_Confirmed and Atomic_Commit_Erased, built from scratch from the sources below (the theories at commit 15688db), Isabelle2026, 22 December 2026:
+    isabelle build -b -f -v -d . Atomic_Commit_Rosters Atomic_Commit_Confirmed Atomic_Commit_Erased
 
 Building Atomic_Commit_Rosters ...
-Timing Atomic_Commit_Rosters (4 threads, 457.715s elapsed time, 194.855s cpu time, 11.763s GC time, factor 0.43)
-Finished Atomic_Commit_Rosters (0:08:40 elapsed time, 0:03:36 cpu time, factor 0.42)
+Timing Atomic_Commit_Rosters (4 threads, 162.485s elapsed time, 151.740s cpu time, 13.191s GC time, factor 0.93)
+Finished Atomic_Commit_Rosters (0:03:18 elapsed time, 0:02:52 cpu time, factor 0.87)
 Building Atomic_Commit_Confirmed ...
-Timing Atomic_Commit_Confirmed (4 threads, 193.165s elapsed time, 95.111s cpu time, 7.941s GC time, factor 0.49)
-Finished Atomic_Commit_Confirmed (0:04:24 elapsed time, 0:01:56 cpu time, factor 0.44)
+Timing Atomic_Commit_Confirmed (4 threads, 113.058s elapsed time, 97.315s cpu time, 8.674s GC time, factor 0.86)
+Finished Atomic_Commit_Confirmed (0:02:21 elapsed time, 0:01:54 cpu time, factor 0.81)
+Building Atomic_Commit_Erased ...
+Timing Atomic_Commit_Erased (4 threads, 14.491s elapsed time, 9.711s cpu time, 0.661s GC time, factor 0.67)
+Finished Atomic_Commit_Erased (0:00:29 elapsed time, 0:00:18 cpu time, factor 0.62)
 
 sha256 of the sources:
-ef8b62bb59f120c7a907dfb9aa04293e6c8d800da6936b4ebebe2f517de5830f  ROOT
+705b813abaed5e7963d9cd43c7cbfb5ac23048463b6b0e48c15541a76e4a57af  ROOT
 7ee36b185b4e6477a804b4b441589f20293b00b6fe96deffb8017c94aac98df3  Agreement.thy
 65b7be36f70db38cd87b03357b6263340f5821fd2f70af6dad0468684b7cd6b3  Commit_Blocked.thy
 90569cbd3450a33a0dd0e24b06f8e1dd01b450bc210c057dcd502f76b6c7a8c3  Countermodels.thy
@@ -30,15 +33,21 @@ ccdc9227781dbe0014b9d45b9cc3d4c2cf394001b1edb81ef86cb95397463bb3  Rules.thy
 b2210811ee4e527fdd9a4866de48f315cdef6ea8b3db99cbd0bd94c245e3d686  View_Protocol.thy
 942d36c7e123e8f7fc3d4170e15fbbf47b6834a8d9cee359aac272879a9dbba8  View_Termination.thy
 b1b16438b3c96eaa762925217be0802bbe7910ea91d91e04e666bbdb505dfb02  Witness.thy
-1da437797677e335e43878d83f87912566fb32cec527c8436ed6bc346a6b2c02  confirmed/All_Safe_Commit.thy
-2f78de22a46c277ebcc10cfad22fdfb301d3961cd68463fd00875c88d006140c  confirmed/Confirm_Agreement.thy
+6bb5f65fe7017725f28c00afde3fdd3f78375a3c3013d60f7c2ba6eb87fad5c9  confirmed/All_Safe_Commit.thy
+a86c99c7a4374df3be2ba93fdfaf2cca4d40d8b0ed3a2cb3d43d51638d44cc63  confirmed/Closed_Epochs.thy
+5caf0472d798ce273e00126809c4f2bb002f016b879190798d18b9c70ba38132  confirmed/Confirm_Agreement.thy
 5a1fbeabdfbdab3cb27eb0aeac70a12911207120d2f22c2301f4dbdcd10990e0  confirmed/Confirm_Exit.thy
-01a0f9e0f070b23c95aefd931a0529c72a59b12db80a40e611ea194b0c340752  confirmed/Confirm_Leave.thy
-5c0ce492176e0ff44f9efc437b154d8d0ad7c07240cf59c34c57629763f61b5e  confirmed/Confirm_Machine.thy
+1f0af8d0361a6d2fd11c4bed19d3e00c105a78bbf26e206ef94082c10b21abc2  confirmed/Confirm_Leave.thy
+0f785356d085476d3738224470c35bf551998dc5a497649f2e7e0dfaa7a6d88f  confirmed/Confirm_Machine.thy
 69e70ad4c6ca2d98b2449c5e5758027561072e74f99cdae0bd996840e8285691  confirmed/Confirm_Needed.thy
 b79b98cfa9aabfae19c42886088cde96fd8bc6ef52587a373bc4229ab197f507  confirmed/Confirm_Rules.thy
 76f532bee7c38bfc8d6260369dad961daf42a0dee498e387ec327297888ba5ea  confirmed/Confirm_Sales.thy
-c6fb1ca9dc4c1a62e3c8d33872ed7a23ad49bdf8bd53fd26f53dccba710f8e2f  confirmed/Confirm_Termination.thy
-55a6f26ff3c772f1134d0d2cead0a7fea440e570bd3cfedaa324a6e605d5a1e0  confirmed/Fork_After_Confirm.thy
-6a750ffb3c9bd44b0ccf4f345cc8d5bed8ea72222c4bef39b5f9946fa2effadc  confirmed/Fork_At_Arbiter.thy
-1ee56407ebca38117f82ec7245cfbc95a2378cf16523a231c66e60b55ddb126a  confirmed/Fork_Before_Confirm.thy
+e10179edf4034dbafc117251f66e9c34946dbf28342706c859b85124f1ee5a5a  confirmed/Confirm_Termination.thy
+9d42ef84b2237b4c8640a1d25d23dcb2c95849bfcb457f4f40446ab28006407b  confirmed/Fork_After_Confirm.thy
+4aa65c13e5ec75df20590bbcd3eabc96e604024e05cbc78d5f6c96ffcb5db942  confirmed/Fork_At_Arbiter.thy
+e87be35e8b057174f05f6272dc857e59f518380f107284649756916124feef67  confirmed/Fork_Before_Confirm.thy
+72e14ef442fb656d6b260bf90e20fbb54cf2da1c60aca21e7f5b11fec89ef7a3  confirmed/Fork_Blocks.thy
+41fa3187b7efc81f0e17d0df8da7603fed3008707ff8c8bc32042e4ba245253a  erased/Blocked_And_Erasing.thy
+55fc42592d8b54ce5ca6ef658f06666c40c9ef9b4e3a56cbc91bed93fd8aec9f  erased/Convictions.thy
+136e942545d5b9d9e65287e13d2638116a5cfbcb0361aa19ddd2946fe71c833c  erased/Sealed.thy
+6e990d2cd01447140dacd0e6c4c779df4a440f64c038a6e1279b380ba0f50062  erased/Unsafe_First_Arbiter.thy
