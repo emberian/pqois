@@ -1,0 +1,9 @@
+# Cargo
+target/
+
+# LaTeX, under papers/ only
+/papers/**/*.aux
+/papers/**/*.bbl
+/papers/**/*.blg
+/papers/**/*.log
+/papers/**/*.out
