@@ -3,7 +3,7 @@
 **Title.** Who Must Be Safe for an Atomic Step?
 **Subtitle.** Atomic commit across independent Byzantine fault-tolerant instances
 **Author.** Ember Arlynx
-**Series and version.** Dregg Winter Workshop, Preprint v0.1.0, December 2026
+**Series and version.** Preprint v0.1.0, December 2026
 **Type.** Preprint, with a companion archive
 
 ## Abstract
