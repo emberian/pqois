@@ -1,6 +1,6 @@
 \section{Full statements}\label{app:full}
 
-This appendix states every result exactly, with its proof or its theorem name. Table~\ref{tab:all} gives the status of each, including
+This appendix states every result exactly, with its proof or its theorem name. Tables~\ref{tab:all} and~\ref{tab:allb} give the status of each, including
 those of Appendix~\ref{app:secondary}. Theorem names are those of the Isabelle/HOL development. It has two sessions. \isa{Atomic_Commit_Confirmed} has the protocol of Table~\ref{tab:rules}. \isa{Atomic_Commit_Rosters} has what does not depend on the state machine, and the variant of the protocol without confirmations, in which a participant verifies the lock receipts when it applies $\com$.
 A name that occurs in both sessions is cited for the first. Proofs of machine-checked statements are
 given in short form. ``Runs'' are rows of the tables in Appendix~\ref{app:model}. A run explores finitely many configurations exhaustively, unless its row says
@@ -10,7 +10,6 @@ that schedules are sampled. Runs supplement the proofs and do not replace them.
 \caption{Status of every statement. M: machine-checked in Isabelle/HOL. P: proved on paper.}\label{tab:all}
 \centering\footnotesize
 \renewcommand{\isa}[1]{{\footnotesize\path{#1}}}
-\renewcommand{\arraystretch}{0.92}
 \begin{tabularx}{\textwidth}{@{}l>{\RR}p{0.19\textwidth}>{\RR}p{0.13\textwidth}>{\RR}X>{\RR}p{0.12\textwidth}@{}}
 \toprule
  & Statement & Status & Theorems & Runs \\
@@ -34,12 +33,26 @@ that schedules are sampled. Runs supplement the proofs and do not replace them.
 \ref{thm:valid} & validity & M & \isa{theorem_6_validity} & B, V1, M2, M4 \\
 \ref{thm:contain} & containment of losses & M & \isa{theorem_10_i}, \isa{theorem_10_ii_one_object}, \isa{theorem_10_ii_given_up}, \isa{theorem_10_ii_signed}, \isa{theorem_10_iii} & (iii): B, X \\
 \ref{thm:term} & termination & M; the time bound P & \isa{termination_whatever_others_do}, \isa{Q_applies_fail}, \isa{Q_applies_commit}; without confirmations \isa{never_applies} & M1--M3 \\
+\ref{thm:answer} & termination with unsafe arbiters & M & \isa{termination_if_arbiters_answer}, \isa{safe_first_answers}, \isa{safe_later_answers} & B, M12, M13, M15 \\
+\ref{thm:fork} & an arbiter that forks & M, in a model without validator sets & \isa{fork_blocks} & M14 \\
+\S\ref{sec:safefor} & keys erased at a handover & M & \isa{closed_epoch}, \isa{erasing_safe}, \isa{one_face_or_conviction}, \isa{termination_with_convictions}, \isa{agreement_with_convictions} & M16, M17 \\
 \ref{prop:confirm} & necessity of a certified step before the decision & M, in a model without validator sets & \isa{unaware_no_commit}, \isa{step_needed}, \isa{step_needed_three}, \isa{step_needed_two} & M4--M6, M8, M9 \\
 \ref{prop:dead} & blocking by a crashed arbiter & P & & B \\
 \ref{thm:nontriv} & non-triviality & M, from the commit of $R_1$ on & \isa{non_triviality}, \isa{confirm_enabled}, \isa{commit_enabled} & N \\
 \ref{lem:conftime} & time for the confirmations & P & & \\
 \midrule
 \ref{lem:across} & evidence across validator-set changes & M & \isa{lemma_24}, \isa{evidence_across_rosters}, \isa{judged_guilty}, \isa{participant_pairs_across_rosters} & G7 \\
+\bottomrule
+\end{tabularx}
+\end{table*}
+
+\begin{table*}[p]
+\caption{Status of every statement, continued.}\label{tab:allb}
+\centering\footnotesize
+\renewcommand{\isa}[1]{{\footnotesize\path{#1}}}
+\begin{tabularx}{\textwidth}{@{}l>{\RR}p{0.19\textwidth}>{\RR}p{0.13\textwidth}>{\RR}X>{\RR}p{0.12\textwidth}@{}}
+\toprule
+ & Statement & Status & Theorems & Runs \\
 \midrule
 \ref{prop:timeout} & locks with timeouts & P & & L1 \\
 \ref{prop:indep} & independent arbiters & P & & I1--I3 \\
@@ -236,7 +249,7 @@ at which $R_1$ certifies a block of height at least $d$, and the time at which $
 We first bound the time that one request takes. Let every receipt in a request be from an arbiter. The arbiters are safe for $T$, so the instance can accept each of them after it has recorded the handovers that it lacks (\isa{all_can_be_shown}). The relayer submits the first missing handover receipt, or the request itself if none is missing, and presents each statement on a certificate or, if the instance has recorded the end of its epoch,
 on a Merkle path. By (V2) the submission stays valid until the instance records a further handover of an arbiter. So in every period of length $C + \delta$ the instance records such a handover or certifies the request. At most $g$ periods are of the first kind, and the request is certified within $(g+1)(C+\delta)$.
 
-At $t$ the relayer submits $\st{Fail}(F)$ to $R_1$, which uses no foreign certificate. If $\com$ is recorded, a receipt for it exists, and otherwise one for $\fail$ exists by $t + C$. $R_1$ has receipts for exactly one outcome $o$. Suppose $R_1, \dots, R_{i-1}$ have receipts for $o$. The relayer submits the endorsement of $o$ to $R_i$. If its guard fails, $R_i$ has recorded an
+At $t$ the relayer submits $\st{Fail}(F)$ to $R_1$, which uses no foreign certificate. If $\com$ is recorded, a receipt for it exists, and otherwise one for $\fail$ exists by $t + C$. $R_1$ has receipts for exactly one outcome $o$. Suppose $R_1, \dots, R_{i-1}$ have receipts for $o$. The relayer submits the endorsement of $o$ to $R_i$. If $o = \com$, it adds the self-contained proofs of the confirmations. They exist, because $R_1$ accepted each confirmation after a sequence of recorded handovers, and they are valid at every verifier. If the guard fails, $R_i$ has recorded an
 outcome already. It did so on a receipt of $R_1$, so the outcome is $o$. Either way $R_i$ has a receipt for $o$ within $(g+1)(C + \delta)$. After the last arbiter an outcome certificate exists, and all receipts in it are from arbiters. If $o = \com$, $R_1$ accepted a receipt for $\st{Confirmed}(T)$ from $I_j$. $I_j$ is safe for $T$, so the statement is on its chain (Proposition~\ref{prop:fence}(c)), and only an application ends a confirmed lock.
 So the guard of $\st{Apply}$ holds for either outcome, and $I_j$ certifies the application within $(g+1)(C + \delta)$. These are $m$ requests after the first.
 \end{proof}
@@ -250,8 +263,35 @@ $I_1$ as faulty (Lemma~\ref{lem:closings}).
 
 A participant may lock after the deadline. It then waits for a fail. A lock receipt stays usable if its instance crashes, also after a handover, by the second case of (V2). If verifiers bound the age of a checkpoint, they need in addition a current one, and the time to obtain it is not included.
 
-The theorem requires safe arbiters only so that their answers are consistent. Consider unsafe arbiters that answer: each certifies at some point an outcome that the rules allow it to certify, in addition to anything else. A single arbiter of this kind releases every participant, since its answer is $\fail$ unless all have confirmed. If there are two or more, an unsafe $R_1$ can first certify $\com$ without all confirmations. $R_2$ verifies only the receipt of $R_1$, endorses $\com$ and does not endorse a later $\fail$. A participant that has not confirmed then stays locked. It applies no wrong outcome. In the model without validator-set changes, termination
-fails exactly when an arbiter has crashed or, with two or more arbiters, $R_1$ is unsafe (run B). In the variant without confirmations only a crashed arbiter has this effect, because each later arbiter verifies the lock receipts too. An arbiter that is unsafe and does not answer blocks like a crashed one.
+\para{Unsafe arbiters.} An outcome $o$ \emph{stands} at an arbiter $R$ if every correct instance of the transaction can accept the statement of $R$ for $o$, after recording handovers that exist and however many it records later, and if, for $o = \com$, there is a self-contained proof of $\st{Confirmed}(T)$ for every participant. An arbiter $R_i$ \emph{answers} if the following holds: when some outcome stands at all of $R_1, \dots, R_{i-1}$, then one that does so stands at $R_i$ as well. Nothing else is required of it. It may certify both outcomes, or $\com$ without confirmations.
+
+\begin{thm}[termination with unsafe arbiters]\label{thm:answer}
+Let every arbiter of $T$ answer. Let $I_j$ be live and safe for $T$, let it have locked, and let there be no self-contained proof of $\st{Confirmed}(T)$ of $I_j$ unless $I_j$ has confirmed. Then $I_j$ applies an outcome. Nothing is assumed about the safety of the arbiters or about the other participants. A safe and live $R_1$ that reaches height $d$ answers. A later arbiter that is safe and live answers if whatever one correct instance has accepted from an earlier arbiter can be accepted by every other.
+\end{thm}
+\begin{proof}
+By induction one outcome $o$ stands at all arbiters. $I_j$ can thus record handovers after which it accepts an outcome certificate for $o$. If $o = \com$, there is a proof that $I_j$ has confirmed, and by assumption this is true. So the guard of $\st{Apply}$ holds until $I_j$ applies an outcome. For the second part let $R_i$ be safe and live. Suppose that it has endorsed $o'$. It has accepted receipts for $o'$ of all earlier arbiters and, for $\com$, verified the proofs. So $o'$ stands at the earlier ones, and since $R_i$ is safe it stands at $R_i$. If it has not endorsed, the request for an outcome that stands at all earlier ones remains possible, and $R_i$ certifies it.
+\end{proof}
+
+So an unsafe arbiter blocks only if it does not answer, and there are two ways in which it does not. It can be silent, like a crashed one. Or it can fork at a handover, so that its outcome stands for some instances and not for others. In the model without validator-set changes, where an unsafe arbiter that has not crashed certifies at some point an outcome that the rules allow, termination fails exactly when an arbiter has crashed (run B). The same holds when other participants fork at a handover (run M13). If the later arbiters did not verify the confirmations, an unsafe $R_1$ could block too (run M12).
+
+The condition on the confirmation of $I_j$ concerns its own retired validator sets. If one is corrupted late and an unsafe $R_1$ uses a forged confirmation, the later arbiters endorse $\com$. $I_j$ can then still confirm if it can accept all locks. If another participant is unsafe as well, it may not be able to, and stays locked (run M15). If the arbiters are safe for $T$, the condition is not needed (Theorem~\ref{thm:term}).
+
+\begin{thm}[an arbiter that forks]\label{thm:fork}
+Take the commit protocols of Appendix~\ref{app:price} with at least two arbiters, and let every instance be able to hand over at any time, by a statement that contains no statement of another instance. Let the protocol satisfy NT, and V when all instances are safe. Let no two participants apply different outcomes if at least one arbiter $S$ is safe in the following sense: the retired validator set of $S$ may be corrupted after every participant has recorded the handover of $S$. The retired validator set of a participant may be corrupted at any time after the participant has handed over, and the other arbiters may certify anything.
+Then for every arbiter $R$ there is an execution of the following kind in which a participant that has voted never applies an outcome. $R$ has two branches, each of which obeys the rules, and all other instances are safe. The participant has recorded the handover of one branch, and the other arbiters have followed the other branch. From then on the participant, its branch of $R$ and the other arbiters run on, and each consumes all that the others certify.
+\end{thm}
+\begin{proof}
+Assume that the participant always applies an outcome in such executions. Let $R$ be an arbiter and $S \ne R$ another one. For a participant $P$ consider the prefixes of an execution in which all commit, and let $P$ and all arbiters continue alone after each prefix. After the empty prefix $P$ does not apply $\com$, by V, and after the full execution it has. So there is a critical event. As in the proof of Theorem~\ref{thm:lower} it occurs at $P$ or at an arbiter, and all participants other than $P$ have voted before it. If the critical event of $P$ is its own vote, that of another participant is not. So we can choose $P$ such that it has voted before the critical event. Then $P$ applies $\fail$ if the event is left out, and $\com$ if it occurs. Call the two continuations $\alpha$ and $\beta$. Another participant $Q$ takes no step in either and has voted.
+
+After each continuation all instances hand over. $Q$ records the handover of $S$ from $\alpha$ and that of $R$ from $\beta$, and runs on with $R$ as it is after $\beta$ and all other arbiters as they are after $\alpha$. By assumption it applies an outcome $o$. The inputs of $Q$ can occur in two ways.
+\begin{enumerate}[label=(\arabic*),leftmargin=2.1em]
+\item $\alpha$ has happened and $S$ is safe. $R$ is unsafe and certifies the branch $\beta$. What this branch contains from $S$ and the participants comes from their retired validator sets. $P$ has applied $\fail$.
+\item $\beta$ has happened and $R$ is safe. All other arbiters are unsafe and certify the branch $\alpha$. What it contains from $R$ and the participants comes from their retired validator sets. $P$ has applied $\com$.
+\end{enumerate}
+In both cases one arbiter is safe, so $Q$ must agree with $P$. But $Q$ applies the same $o$ in both.
+\end{proof}
+
+With one safe arbiter sufficient for agreement, termination therefore needs that every arbiter is live (Theorem~\ref{thm:lower}, $l = m$) and that none forks at a handover, and for our protocol this is enough (Theorem~\ref{thm:answer}). In the model a participant stays locked if $R_1$, or if $R_2$, has two branches that both answer, with the other arbiter safe (run M14). Theorem~\ref{thm:fork} does not apply to a single arbiter. It is proved in the model of the lower bound, in which handovers and corrupted validator sets are represented by what can be certified in the name of an instance, and is not joined to the development of the protocol.
 
 The confirmation is a certified step between the locks and the decision. Some such step is necessary.
 

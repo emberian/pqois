@@ -32,9 +32,9 @@ Text: Creative Commons Attribution 4.0, as in the record of the earlier preprint
 
 ## Known limitations of this draft
 
-- Termination needs every arbiter to be safe and live. With two or more arbiters, an unsafe first arbiter can leave a correct participant locked even if every arbiter answers. Any participant can cause a fail by not locking or not confirming, and nothing shows who did.
+- Termination needs an answer of every arbiter. An arbiter that is silent, or that forks at a change of its validator set, can leave a correct participant locked. Any participant can cause a fail by not locking or not confirming, and nothing shows who did.
 - Termination is machine-checked without its time bound, which is proved on paper. Non-triviality is machine-checked from the commit of the first arbiter on.
-- The necessity of a certified step before the decision (Theorem A.15) is machine-checked in a model without validator sets, which no theorem joins to that of the protocol. That its hypotheses are consistent is shown by a trivial protocol only.
+- The necessity of a certified step before the decision (Theorem A.17) and the impossibility for arbiters that fork (Theorem A.16) are machine-checked in a model without validator sets, which no theorem joins to that of the protocol. That the hypotheses of the first are consistent is shown by a trivial protocol only.
 - Joint custody of an object cannot be combined with cooperative termination: this fails even if every instance is safe.
 - Omission leaves no evidence, and a validator set that withholds a boundary state prevents the attribution of a fault.
 - An unsafe participant can use one object in several transactions. The bound on their number is for one validator set and one version.

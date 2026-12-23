@@ -6,7 +6,7 @@ has the table that matches the statements of the paper with the theorems here.
 
 Build:
 
-    isabelle build -d . Atomic_Commit_Rosters Atomic_Commit_Confirmed
+    isabelle build -d . Atomic_Commit_Rosters Atomic_Commit_Confirmed Atomic_Commit_Erased
 
 | Theory | Content |
 |---|---|
@@ -36,10 +36,21 @@ arbiter commits on these confirmations. It builds on `Instances`, `Fence`, `Evid
 | `Confirm_Machine`, `Confirm_Rules` | the state machine with `Confirm`; contradictory pairs; the life of a confirmation; one object, stale records, refusals |
 | `Confirm_Agreement`, `Confirm_Sales` | Theorem 3, Corollary 4, Theorem 6, Lemma 24, Theorem 10(iii), Theorem 13(b) |
 | `Confirm_Exit`, `Confirm_Leave` | Theorem 25; Theorem 10(i); what one participant accepted can be shown to another |
-| `Confirm_Termination` | live instances; termination of a safe participant whatever the other participants do; joint custody; non-triviality |
+| `Confirm_Termination` | live instances; termination of a safe participant whatever the other participants do; joint custody; arbiters that answer without being safe; non-triviality |
 | `Confirm_Needed` | the model of `Tradeoff` with handovers: every protocol with these properties needs such a step |
+| `Fork_Blocks` | the same model: if one safe arbiter suffices for agreement, an arbiter with two branches after a handover can block, whatever the protocol |
 | `Fork_Before_Confirm`, `Fork_After_Confirm`, `Fork_At_Arbiter` | the runs of `Commit_Blocked` and `Exit_Blocked` under these rules |
 | `All_Safe_Commit` | a run in which everybody is safe and both participants commit |
+
+The session `Atomic_Commit_Erased` (directory `erased`) is about instances whose validators erase the keys of an epoch before they sign its handover. `papers/atomic-commit/ERASURE.md` explains it.
+
+| Theory | Content |
+|---|---|
+| `Closed_Epochs` (in `confirmed`) | the erasure hypothesis; the count for which an epoch is closed; covered certificates; convictions |
+| `Sealed` | (S1) and erasure in place of (S2); one face, or a conviction |
+| `Convictions` | unsigned receipts of convicted arbiters: agreement, validity, termination |
+| `Unsafe_First_Arbiter` | a run with a handover, late corruption and a convicted arbiter; the instance of the locales |
+| `Blocked_And_Erasing` | the runs of `Commit_Blocked` and `Exit_Blocked` satisfy the erasure hypothesis |
 
 ## What is modelled
 

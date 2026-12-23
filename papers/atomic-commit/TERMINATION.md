@@ -20,7 +20,7 @@ New statement `Confirmed(T)` and new request `Confirm`. Γ is a set of receipts 
 | I_j | Apply(F, fail, Φ) on a free object | unchanged | unchanged |
 | R_1 | Commit(F, **Γ**) | **Γ** is valid; commit is not recorded for T; the height is below d | unchanged |
 | R_1 | Fail(F) | unchanged | unchanged |
-| R_i, i ≥ 2 | Endorse(F, o, Ψ) | Ψ has a receipt for o from each of R_1, …, R_{i-1}; nothing is recorded for T. **No lock or confirmation is checked** | unchanged |
+| R_i, i ≥ 2 | Endorse(F, o, Ψ, **Θ**) | Ψ has a receipt for o from each of R_1, …, R_{i-1}; nothing is recorded for T; **if o = commit, Θ has a self-contained proof of `Confirmed(T)` for every participant** (added in Section 7; the first version of this rule checked nothing here) | unchanged |
 
 `Confirm` has no height bound. A confirmation is never withdrawn: it ends with the application.
 
@@ -53,8 +53,8 @@ may have crashed, be unsafe, or fork at a handover. The condition on the arbiter
 **Costs.**
 - One more certified step and one more relayer delay before the commit: with one arbiter 4C + 3δ instead of 3C + 2δ. The deadline has to leave room for it.
 - The time bound after the deadline is unchanged, C + m(g+1)(C+δ), where g now counts handovers of arbiters only.
-- Verification: k − 1 foreign lock receipts at `Confirm` and m receipts at `Apply`; k confirmations at R_1; no participant's receipt at the later arbiters.
-- A later arbiter no longer notices that R_1 committed without the locks. If R_1 is unsafe and does this, a later safe arbiter endorses the commit, and a participant that cannot confirm stays locked even if R_1 would also have certified fail. It does not apply a wrong commit.
+- Verification: k − 1 foreign lock receipts at `Confirm` and m receipts at `Apply`; k confirmations at R_1; at the later arbiters k self-contained proofs for a commit (Section 7).
+- *Repaired in Section 7; this item is about the first version of the rule.* A later arbiter no longer notices that R_1 committed without the locks. If R_1 is unsafe and does this, a later safe arbiter endorses the commit, and a participant that cannot confirm stays locked even if R_1 would also have certified fail. It does not apply a wrong commit.
   The model shows the difference without any handover: with two or more arbiters, termination now fails also if the *first* arbiter is unsafe and answers. Under the old rules it failed only for a crashed arbiter, since a later safe arbiter refused a commit without locks. With one arbiter nothing changes: it owes a
   justified answer, and its fail releases the lock. The theorem on termination assumed safe arbiters under both rules. The remark after it, that unsafe arbiters which answer are enough, needs the exception for R_1.
   Letting the later arbiters check the confirmations would bring back the blocking by a fork (run M3).
@@ -102,8 +102,8 @@ handover. Now A's retired validator set may be corrupted, and arbiters and other
 | 6 | Outcome "commit except for the forked participant" | The same as 5: R_1 has already certified commit when the conflict is found. A second statement of R_1 for T is incompatible with the first (run P1) |
 | 7 | The descriptor pins each participant's validator set, and no handover of a participant is followed | Terminates, since all verifiers use one consensus state. But the retired validator set must then stay safe until the last verifier is done and not only until it has recorded the handover, and a participant that hands over before it locks cannot take part. (S2) gets stronger, so safety gets weaker |
 | 8 | The descriptor pins a commitment to later handovers | Not possible: they are not known when F is signed |
-| 9 | Participants confirm, and the later arbiters check the confirmations too | Blocks again: R_2 has recorded the handover of A, R_1 has not (run C18.1). So the later arbiters must *not* check them |
-| 10 | Participants confirm, and only R_1 checks | **Works** |
+| 9 | Participants confirm, and the later arbiters check the confirmations too | Blocks again: R_2 has recorded the handover of A, R_1 has not (run C18.1). So the later arbiters must not check them *against their recorded handovers*. Against F alone they can (Section 7) |
+| 10 | Participants confirm, and only R_1 checks by (V2) | **Works** if the arbiters are safe. Section 7 adds the check of self-contained proofs, for unsafe arbiters that answer |
 
 Candidates 2, 4, 6, 7 and 8 are decided by argument. The others have a run. Runs C18.1 to C18.6 are rows M3 to M8 of the paper.
 
@@ -222,3 +222,61 @@ and non-triviality proved on paper"; theorem `termination_whatever_others_do`. I
 - Implementation: the lock table has a confirmed flag.
 
 **DEPOSIT.md.** The abstract, and the first two known limitations.
+
+## 7. Unsafe arbiters that answer, and arbiters that fork
+
+**Answer: (C).** The confirm rule of Section 1 lost something that is not forced: with it, an unsafe R_1 that answers can block. A small change of the guard of `Endorse` gives it back. What is forced is that every arbiter *answers*: it is live, and it does not fork at a handover. This is sufficient for the
+new rule and necessary for every protocol in which one safe arbiter is enough for agreement. The arbiters need not be safe.
+
+### 7a. The target
+
+Agreement with one safe arbiter forces every arbiter to be live (Theorem 11 with s = 1). About their safety nothing should have to be assumed beyond what an answer needs.
+- An outcome *stands* at R if every correct instance can accept R's statement for it, and, for a commit, self-contained proofs of all confirmations exist.
+- R *answers* if, whenever some outcome stands at all arbiters before it, one such outcome stands at R too. It may certify anything else besides: both outcomes, or a commit without confirmations.
+
+Target: a correct live participant that has locked terminates if every arbiter answers, whatever the other participants do.
+
+### 7b. The rule
+
+`Endorse(F, o, Ψ, Θ)`: as before, and for o = commit Θ has a *self-contained proof* of `Confirmed(T)` for every participant. It is checked from the checkpoint in F, not against the handovers that R_i has recorded. Everything else in Section 1 is unchanged.
+
+Why it does not block as in M3: what R_1 accepted from an unsafe participant by (V2) gives a self-contained proof (`backed_cited`), and such a proof is valid at every verifier. Why it is not a loss of safety: the guards of the arbiters only got stronger, and a participant relies on its own verification of the locks and not on Θ.
+
+### 7c. The candidates
+
+| Candidate | Fate |
+|---|---|
+| Later arbiters check nothing (Section 1) | An unsafe R_1 certifies commit without confirmations, R_2 endorses, a participant that has not confirmed is locked (M12) |
+| Later arbiters check the confirmations against their recorded handovers, always or only after a commit of the previous arbiter | The same thing: the check matters only for a commit. Blocks if a participant forks (M3) |
+| Later arbiters certify before the decision that they have verified the confirmations, and endorse a commit only if they have | Works for two arbiters. For three it moves the problem: unsafe R_1 commits although R_3 has not verified, safe R_2 cannot tell and endorses, safe R_3 refuses. A further round has the same gap |
+| A participant applies fail when R_1 certified commit without its confirmation, which it knows | Breaks agreement for correct participants: a retired validator set of the participant, corrupted late, forges the confirmation, so a safe R_1 is accused. Also, the safe R_2 has already endorsed commit, and another participant may have applied it |
+| Arbiters certify the set of confirmations that they saw, and a commit without it is void | **Works**, if the set consists of self-contained proofs. This is 7b |
+
+### 7d. Machine-checked
+
+Theory `Confirm_Termination`, for the changed guard. All statements of Section 5 still hold with the same hypotheses.
+- `termination_if_arbiters_answer`: every arbiter answers (`answers`, `stands`), I_j is safe for T, live and has locked, and every self-contained proof of a confirmation of I_j is true. Then I_j applies an outcome.
+- `safe_first_answers`, `safe_later_answers`: a safe live arbiter answers. For a later one the earlier ones must have *one face*: what one correct instance accepted from them, every other can accept. This follows from a true anchor and (S2) (`anchored_one_face`), and is what an unsafe arbiter must do besides being live.
+
+Theory `Fork_Blocks`, in the model of `Tradeoff` with handovers and corrupted validator sets:
+- `fork_blocks`: let a protocol with two or more arbiters have NT, V for safe instances, and agreement whenever one arbiter is safe (its retired validator set is corrupted only after every participant has recorded its handover; a participant's at any time after its own). Let a handover contain no statement of another instance. Then for *every* arbiter R termination
+  fails in an execution in which R has two branches, each obeying the rules and live, and every other instance is safe.
+- Idea: Q sees one branch of R and the other arbiters, who followed the other branch. The same inputs arise when R is safe, its other branch is the work of a retired validator set, and all other arbiters are unsafe. In one world a participant has applied fail, in the other commit.
+
+*Without late corruption.* `fork_blocks` and the theorem of Section 3 need a retired validator set that is corrupted. If validators erase their keys at a handover, an arbiter that forks can be convicted and is no longer waited for: `ERASURE.md`.
+
+*Limits.* Liveness has no clock, as before. The two models are not joined. For one arbiter the theorem says nothing. "Answers" is a hypothesis about an unsafe arbiter and cannot be derived from anything.
+
+### 7e. The condition on the participant's own keys
+
+If a retired validator set of I_j forges its confirmation, R_1 is unsafe and another participant forks, I_j can stay locked (M15). (S2) allows this late corruption. This also seems to be forced, by an argument on paper that nobody has checked: a safe R_2 cannot tell this from the case that R_1 is safe and I_j unsafe, where it must endorse. So it endorses. Then I_j would have to apply a commit whose locks it
+cannot verify, against validity, or fail, against agreement. The paper states the condition and does not claim that it is necessary. With keys erased at the handover the condition holds (`own_confirmation_true`).
+
+### 7f. Joint custody with cooperative termination
+
+Run J2 fails because `Out` and `In` of a jointly held object count only with both receipts, and the custodians order the freeze and the application independently.
+- *Counting the custodians one by one* in Ω, as separate participants, removes the failure with every instance safe. This is Theorem 25 for one more participant. But with k ≥ 3 agreement then needs every participant to be safe, so one unsafe custodian can break it, and joint custody exists to tolerate one.
+- *A candidate that would keep both* (paper sketch, not run, not proved): after a freeze the participants themselves, with every custodian counted, act as a second sequence of arbiters. The first certifies the outcome that Ω justifies, each later one endorses it once and only if it has not applied the other outcome, and a frozen participant leaves with the receipts of all. Two safe participants cannot then disagree, since
+  both are in the sequence. It gives up termination in one case that Theorem 25(d) covers: all arbiters are unsafe and two participants have already applied different outcomes. It needs one more step per participant.
+
+The paper keeps the restriction: a descriptor with a jointly held object and cooperative termination is not well formed.
