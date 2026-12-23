@@ -1,0 +1,182 @@
+\section{Secondary material}\label{app:secondary}
+
+\subsection{Preventing double spending}\label{app:double}
+
+Theorem~\ref{thm:double} bounds the damage of an unsafe participant that uses one object in several transactions. This section discusses three countermeasures.
+
+\para{A shared first arbiter} is a partial solution.
+
+\begin{prop}[shared first arbiter]\label{prop:index}
+Let the transactions that name $(I, x, v)$ have the same safe first arbiter, and let it refuse $\st{Commit}$ for a transaction when it has recorded $\com$ for another transaction with the same $(I, x, v)$. Then at most one of these transactions has an outcome certificate for $\com$.
+\end{prop}
+\begin{proof}
+An outcome certificate for $\com$ contains a receipt of $R_1$ for it, and on its one valid chain $R_1$ orders at most one such request.
+\end{proof}
+
+A later arbiter must not have this rule, since by refusing to endorse it would block the transaction. Transactions with different first arbiters are not covered. Neither is the next version: after the first commit an unsafe $I$ certifies a lock of version $v + 1$ for the next buyer (run D8). $R_1$ has to store the committed triples in addition to the transactions.
+
+\para{Co-signed locks} are insufficient. Here the identifier of the object determines a second instance $E$, a lock counts only with $E$'s receipt for it, and $E$ co-signs one lock per version. This prevents double spending of one version. However, $I$ can let the first transaction commit and then certify a lock of version $v+1$, with the seller still the owner. If $b < \kappa$ it uses a second valid chain, on which the
+first transaction never locked and another operation of the seller moved $x$ to $v + 1$. $E$ receives a new version and co-signs. Both transactions commit, and \emph{no two receipts that were ever issued are incompatible} (run D3). The second instance must therefore execute all operations on the object, not only record its locks.
+
+\begin{thm}[joint custody]\label{thm:joint}
+Let the identifier of $x$ commit to two instances $I$ and $E$, let each run the state machine of $x$ and validate every operation against its own copy, and let no instance accept a statement about $x$ without a receipt from each. If $I$ or $E$ is safe, all accepted statements about $x$ lie on one valid history of $x$. If two incompatible statements are accepted,
+their receipts identify at least $f + 1$ validators of $I$ and of $E$ each, when each instance's two receipts are of one validator set.
+\end{thm}
+\begin{proof}
+Every accepted statement has receipts of the same two instances. If $E$ is safe, those of $E$ lie on one valid chain, whose operations on $x$ are a valid history. For incompatible statements each instance has a receipt for both, and Lemma~\ref{lem:convict} applies to each.
+\end{proof}
+
+We call the two instances the \emph{custodians} of $x$. The pair must be determined by the identifier. If the descriptor named the second custodian, an unsafe $I$ would name $E$ to one buyer and $E'$ to the next. The pair acts as a participant that is safe if either custodian is, and it can take part in a commit only if both are live. This is the serial composition of~\cite{tas2024circuit} for a single object. In the model a double spend then requires both custodians to be unsafe, or all arbiters of the first transaction, whose agreement has then
+already failed (runs D4 to D6, D9).
+
+\emph{Termination.} For locks, confirmations and applications the two custodians are two participants of the descriptor. A custodian therefore confirms only when it has verified the locks of both custodians and of every other participant. Let every arbiter be safe and live. Then all custodians that are safe and live and have locked apply the same outcome (\isa{one_outcome_for_all_custodians}). One safe and live custodian that has locked terminates whatever the other does, also if the other has crashed, is unsafe, or certifies conflicting chains at a handover (\isa{termination_whatever_others_do}). The outcome can then be $\fail$, because the pair may not have confirmed. In the model with one arbiter and one other participant, a live safe custodian stays locked exactly when the arbiter has crashed (run J6).
+
+The two custodians order requests independently, which has the following consequences.
+\begin{itemize}
+\item If only one custodian locks $x$ and the transaction fails, the other must move to the next version too, or the copies diverge permanently (run J0). Fail on a free object, the fourth row of Table~\ref{tab:rules}, does this.
+\item The second custodian may learn of the first one's lock after its own last height. So the descriptor has a last height per custodian, and that row admits a height at or above it if the request contains the other custodian's receipt for $\st{Locked}(T, x, v)$ or $\st{Applied}(T, \fail)$. Once both heights have passed and neither custodian has locked or failed $x$ for $T$, neither can if both are safe, and the owner may reuse the version (run J3).
+  Without last heights an old fail certificate submitted to one custodian makes the copies diverge after such a reuse (run J4).
+\item An unsafe custodian can still certify a lock after its last height. With the fail certificate the safe custodian then moves on, and the owner's later operation is lost, though no false statement about $x$ is accepted (run J5). An owner that signs two operations on one version can cause its own copies to diverge.
+\item If one custodian has crashed, the copies diverge, since only the other one applies the outcome (run J6). Confirmations do not change this.
+\item Joint custody cannot be combined with the cooperative termination below, even if every instance is safe and live. One custodian can order the freeze and the other the application, and then neither $\st{Out}(T)$ nor $\st{In}(T, \cdot)$ has both receipts. The custodians can apply different outcomes, and a participant can stay locked (run J2). A descriptor that names a jointly held object and allows cooperative termination is not well formed.
+\end{itemize}
+For fungible assets, a home instance that records how much of the asset is held at each instance bounds what an unsafe one can export by what was deposited in it.
+
+\subsection{Cooperative termination after an arbiter crash}\label{app:exit}
+
+By Theorem~\ref{thm:lower} no rule that ignores the other participants can release a participant when an arbiter has crashed. If the descriptor allows it, the participants can terminate among themselves. This is the cooperative termination of two-phase commit, with certificates and an irrevocable first step.
+\begin{itemize}
+\item $\st{Freeze}(F)$ at $I_j$ is requested by the owner that $F$ names for $x_j$, or by any party that submits $\st{Out}(T)$ of another participant. If $x_j$ is locked for $T$, the lock is marked frozen. If $I_j$ has neither locked nor applied for $T$, it records $T$ as refused, and neither $\st{Lock}(F)$ nor $\st{Apply}(F, \cdot)$ is valid from then on. In both cases it certifies
+  $\st{Out}(T)$. If it has applied an outcome of $T$, the request is invalid.
+\item $\st{Confirm}$ is valid also for a frozen lock. $\st{Apply}$ also requires that the lock is not frozen and $T$ is not refused. Its statement is now called $\st{In}(T, o)$.
+\item $\st{Exit}(F, o, \Omega, \Delta)$ at $I_j$ needs a frozen lock for $T$ on $x_j$ at version $v_j$. $\Omega$ has $\st{Out}(T)$ or $\st{In}(T, \cdot)$ from every other participant. If all are $\st{Out}$, then $o = \fail$. Otherwise $o$ is the outcome of an $\st{In}$ in $\Omega$. In this case $\Delta$ contains, for every arbiter, a self-contained proof (Section~\ref{sec:safefor}) of its statement for $o$. It is verified against $F$ alone and not
+  against the handovers that $I_j$ has recorded. If $o = \com$, the lock must be confirmed. The effect is that of $\st{Apply}$, and the statement is $\st{Exited}(T, o)$.
+\end{itemize}
+A participant that terminates by $\st{Exit}$ certifies both $\st{Out}(T)$ and $\st{Exited}(T, \cdot)$, so the latter needs a name different from $\st{In}$.
+
+\begin{thm}[cooperative termination]\label{thm:exit}
+Let the transaction allow cooperative termination.
+\begin{enumerate}[label=(\alph*),leftmargin=2.1em]
+\item If some arbiter is safe for $T$, and $k = 2$ or every participant is safe for $T$, participants that are safe for $T$ apply one outcome.
+\item If two participants that are safe for $T$ apply different outcomes, then either their chains contain certificates of every arbiter for both outcomes, or they contain receipts for $\st{Out}(T)$ and $\st{In}(T, \com)$ of one third participant. In the first case at least $f+1$ validators of one validator set of every arbiter are identified as faulty, in the second at least $f+1$ of one validator set of the third participant. No assumption is made on the arbiters.
+\item Validity holds as in Theorem~\ref{thm:valid}.
+\item Let every participant be safe for $T$ and live, and let a correct relayer serve the transaction. If one participant freezes, then after stabilization every participant that has locked applies an outcome. No assumption is made on the arbiters: they may have crashed, be unsafe, or certify conflicting chains at a handover.
+\end{enumerate}
+\end{thm}
+\begin{proof}
+Let $p$ apply $\fail$ and $p'$ apply $\com$. Then $p'$ has verified a certificate of every arbiter for $\com$. If $p$ verified one of every arbiter for $\fail$, this is the first case of (b). Otherwise $p$ terminated on $\st{Out}$ statements only, among them one of $p'$. If $p'$ used $\st{Apply}$, it has $\st{In}(T, \com)$ on its chain, and since it is safe for $T$ it never certified $\st{Out}(T)$, and $p$ accepts no other statement of $p'$ by Proposition~\ref{prop:fence}(c). So $p'$ used
+$\st{Exit}$ with an $\st{In}(T, \com)$ of some $p'' \ne p'$. Also $p'' \ne p$: the chain of $p$ has a frozen lock and never certifies $\st{In}$, and $p'$ accepts no other statement of $p$, again by Proposition~\ref{prop:fence}(c). So $p''$ is a third participant, and $\Omega$ of $p$ contains its $\st{Out}(T)$. These are the two cases of (b), and Lemma~\ref{lem:across} identifies the validators in each. (a) follows, since then $k \ge 3$ and $p''$ is not safe. (c) An exit with $\com$ needs a confirmed lock, and the participant verified $\Lambda$ when it confirmed. (d) The relayer submits $\st{Out}(T)$ to every other participant. Each has applied, so that its $\st{In}$ exists, or freezes, or refuses. Then $\Omega$ is complete for every frozen participant.
+If it contains an $\st{In}(T, o)$, the participant that certified it had verified a certificate of every arbiter for $o$ and the handovers that lead to them. These are the self-contained proofs, and they are valid at every verifier, since each starts from the checkpoint in $F$. If $o = \com$, every participant has locked, because the one that applied had verified $\Lambda$. All participants are safe for $T$, so a frozen
+participant that has not confirmed can accept their lock receipts and confirm. That the exit is then valid is machine-checked (\isa{cooperative_termination_enabled}).
+\end{proof}
+
+The self-contained proofs are necessary if an arbiter changes its validator set. Suppose that an unsafe validator set of the only arbiter certifies $\st{Commit}(T)$ and, on a conflicting chain without $\st{Commit}(T)$, a handover to a validator set that never signs. One participant receives the commit and applies it. The other records the handover and freezes. It cannot
+apply $\fail$, because the first participant certified $\st{In}(T, \com)$. By (V2) it cannot accept $\st{Commit}(T)$, which is not on the chain of the boundary digest that it recorded. If the exit verified the arbiter's statement by (V2), this participant would stay locked forever, although both participants are safe and cooperate (\isa{never_leaves}, for the variant without confirmations). With a self-contained proof it applies $\com$
+(theory \isa{Fork_At_Arbiter}: \isa{both_apply_commit}). This does not weaken agreement, because the participant takes the outcome from the $\st{In}$ of a safe participant. In the model, with all participants safe and live and arbiters that fork at a handover, every participant that has locked terminates after a freeze for every choice of unsafe and crashed arbiters (run M11). If the exit verifies the arbiters' statements against the recorded handovers, this fails exactly when an arbiter is unsafe (run M10). The proofs of the arbiters are recorded for the auditor: the two conflicting certificates identify at least $f+1$ validators of the arbiter as faulty.
+
+Cooperative termination has the following costs.
+\begin{itemize}
+\item A freeze is irrevocable. Afterwards the transaction needs every participant, even if the arbiter recovers.
+\item With three or more participants agreement also depends on them. An unsafe participant can certify to one participant that it froze and to another that it committed (run E2).
+\item One unsafe participant can force cooperative termination on all, although every arbiter is safe and live. If a further participant has crashed, the others wait without bound (run E6). Without this option they would terminate (Theorem~\ref{thm:term}). That theorem does not hold for a transaction that allows cooperative termination.
+\item An owner can freeze after the arbiters have committed and before the others have applied, and turn the commit into a fail for all. Theorem~\ref{thm:nontriv} requires that no participant freezes.
+\end{itemize}
+It should not be allowed by parties that consider an arbiter crash less likely than misbehavior of a participant.
+
+Each clause of the rules is needed.
+\begin{itemize}
+\item \emph{A participant that has not locked refuses.} Otherwise a frozen one waits without bound for it, with all instances safe and live (run E0).
+\item \emph{A participant records which transaction consumed each version.} Otherwise it certifies $\st{Out}(T)$ after $\st{In}(T, \com)$, the others terminate with $\fail$, and its honest validators are identified as faulty (run E5).
+\item \emph{A refusal is kept} until the object has passed $v_j$ or the height has reached $a_j$. A descriptor may name a version that the object has not reached. If the refusal is deleted when the version changes, the old descriptor locks later, and the participant commits after the others have terminated with $\fail$ (runs E7, E8).
+\item \emph{A refusal is recorded even if another operation is recorded for the version}, and \emph{an application overwrites that entry}, because an inherited entry may be false. Without either there is an inherited state from which honest validators certify $\st{Out}(T)$ and $\st{In}(T, o)$ (run K4).
+\item \emph{Only the owner that $F$ names may initiate a freeze.} While the object has not reached $v_j$, its present owner may not be a party to the transaction and could otherwise abort it (runs E9, E10).
+\end{itemize}
+
+A variant adds a fallback arbiter that certifies the result of the cooperative termination from the same statements. Nothing is proved about it. In the model with one arbiter its agreement fails exactly when the arbiter is unsafe, or $k = 3$ and both the fallback and a participant are unsafe (run E4).
+
+\subsection{Payloads encrypted to the outcome}\label{app:seal}
+
+A party may deliver a document with the transaction, encrypted to a key that an instance releases when a stated event occurs. An instance $Y$ \emph{releases a key on} a statement of its own if each honest validator publishes its share of the key only after the statement is on the chain it has decided, and erases the share when an incompatible one is. A companion paper treats this for one instance~\cite{arlynx2026when}. Used here is only
+the consequence that a safe $Y$ releases the key only if the statement is certified.
+
+\begin{prop}[encrypted payloads]\label{prop:seal}
+Let the sender of a payload be paid at participant $I_p$ when $T$ commits.
+\begin{enumerate}[label=(\alph*),leftmargin=2.1em]
+\item \emph{Encrypted to the arbiter.} Let a single arbiter $R$ release the key on $\st{Commit}(T)$. If $R$ is safe, the payload can be decrypted only if $R$ certified $\com$. If $R$ is unsafe, it can be decrypted while $I_p$ applies $\fail$.
+\item \emph{Encrypted to every arbiter.} Let all $m$ arbiters be needed for the key, and let each release its part on a statement of its own that it certifies only when it receives an outcome certificate for $\com$. If one arbiter is safe, the payload can be decrypted only if such a certificate exists. If each releases on its own decision instead, the payload can be decrypted with $R_1$ safe while no outcome certificate ever exists.
+\item \emph{Encrypted to the payment.} Let $I_p$ release the key on its own statement that it applied $\com$. If $I_p$ is safe, the payload can be decrypted only if $I_p$ applied $\com$, whatever the arbiters do.
+\end{enumerate}
+\end{prop}
+\begin{proof}
+The positive claims are the release rule at a safe instance. In (a) an unsafe $R$ certifies $\fail$ for $I_p$ and its validators publish the key. In (b) $R_1$ commits and releases, and an unsafe $R_2$ releases and never endorses.
+\end{proof}
+
+The sender needs assurance that it was paid, and the instance that holds the payment provides it. Option (c) keeps the payload confidential even when agreement fails (run S6), costs one more decision before decryption, and is compatible with cooperative termination, which (a) and (b) are not (runs S4, S5). A custodian that stores the ciphertext can be a participant whose lock is its receipt of custody. None of the options shows that the content is what
+was promised.
+
+\subsection{Attacks from the literature}\label{app:attacks}
+
+\para{Replay.} Sonnino et al.\ replay messages of one execution of a cross-shard commit into another, with every shard honest~\cite{sonnino2019replay}. They find two causes: messages are not bound to a session, and a shard that only creates outputs receives only the second phase. Their defense is a sequence number per transaction, which shards cache. Object versions in a hashed descriptor serve the same purpose
+without a cache (Table~\ref{tab:replay}). The model reproduces the first and the last attack when the rule is removed (runs Y1, Y3). The signed bytes of a finality message also contain a domain tag and the identifier of the instance, so a certificate of one instance is not valid for another.
+
+\begin{table}[t]
+\caption{The replay attacks of~\cite{sonnino2019replay} and the rule that prevents each.}\label{tab:replay}
+\centering\small
+\begin{tabularx}{\columnwidth}{@{}>{\RR}p{0.36\columnwidth}>{\RR}X@{}}
+\toprule
+Replayed message & Prevented by \\
+\midrule
+an old pre-accept, in the first phase & a lock receipt names $T$, which fixes the version, and a version is locked once \\
+an old pre-abort, in the first phase & there is no vote to abort; fail is the arbiter's statement about its own chain \\
+an old accept or abort, in the second phase & $\st{Apply}$ needs $x_j$ at the version that $T$ names, which the first application consumed \\
+an accept, to a shard that only creates outputs & every instance involved in the transaction locks an object \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\para{Lock-up.} A party that signs the descriptor and never locks, or never confirms, makes the others wait until the deadline. The party that confirms last holds a free option until then: it can observe the market and confirm or not. Short deadlines limit the option, and no rule of the protocol removes it. Xue and Herlihy hedge such attacks with premiums, under synchrony~\cite{xue2021hedging}. A fail does not show who caused it, since a relayer may have withheld
+a receipt or a leader of the arbiter may have omitted it. So no penalty can be attached to it.
+
+\subsection{Cost}\label{app:cost}
+
+These figures are computed from the protocol and from published sizes. Nothing was measured.
+
+With one arbiter a commit takes a lock, a confirmation, a decision and an application with three relayer delays between them, $4C + 3\delta$. Each further arbiter adds $C + \delta$. The messages are the instances' own traffic, $k$ locks, $k$ confirmations, $m$ outcomes and $k$ applications. A participant verifies $k - 1$ lock receipts of others to confirm, and $m$ receipts to apply an outcome. The first arbiter verifies $k$ confirmations, and
+the $i$-th arbiter $i - 1$ receipts and, for a commit, $k$ self-contained proofs of confirmations. The confirmation costs one certified step and one relayer delay. The deadline must leave room for it.
+
+With ML-DSA-65 signatures of 3,309 bytes~\cite{nist2024fips204} a certificate of 21 signatures for a validator set of 31 is 69\kB, and one of 67 for a validator set of 100 is 222\kB. All receipts under one digest share its certificate, so an instance verifies one certificate per block and not one per transaction. An aggregate signature can replace the list as long as it proves signatures under an \emph{identified} set of keys. Otherwise
+no validator can be held accountable. Dovetail reports about 114\kB{} for 32,768 ML-DSA-44 signatures, growing by about a kilobyte when the batch doubles~\cite{centelles2026dovetail}.
+
+\subsection{Implementation requirements}\label{app:impl}
+
+\begin{itemize}
+\item \emph{The finality message} of Section~\ref{sec:say}, one per validator and height, after the decision. It works over any agreement protocol.
+\item \emph{Durable signing records.} At threshold $q$ with $f$ corrupt validators there is no margin. One honest validator that loses its record can complete a conflicting certificate.
+\item \emph{Statements under the digest.} Each block has a tree of its statements, and these trees are the leaves of one append-only tree in which the height of a block determines its position and whose root commits to the number of blocks. A party with a path under one digest can then extend it to any later one, in particular to a boundary digest. Verifiers and auditors compare the position in a path with that number (run K5).
+\item \emph{Authenticated dictionaries} for permanent records, of which the instance stores only the root. $R_1$ stores the transactions that it committed, by deadline and transaction. A later arbiter stores the outcome it endorsed, by transaction. A participant stores the transaction that consumed each version, by object and version, and with cooperative termination its refusals, by transaction. A verifier stores the next consensus state after each consensus state of a foreign
+  instance, by consensus state and threshold rule. Anyone can create a transaction and so add entries, which is why these dictionaries must not increase the size of the state (run K3). A request contains the Merkle path that shows its entry present or absent, and some party must serve the entries. In each dictionary, and in the tree that holds the objects, the key alone determines the position of the entry, for example by the bits of its hash (runs K1, K2). Under any root, also one inherited from an unsafe validator set, such a dictionary is then a partial function of the key, and an update changes it at one key only. An entry for which no Merkle path exists is not made available by updates elsewhere.
+\item \emph{A lock table}: per object a version, a lock with a confirmed flag and, with cooperative termination, a frozen flag. There are no timers.
+\item \emph{A policy for retired validator sets}: one of the three ways of Section~\ref{sec:safefor} to ensure (S2), published by the instance, so that a relying party knows for how long a checkpoint can be used. A new validator should be given a checkpoint in the epoch before its own. A misled one causes no violation but does not help to certify the canonical chain.
+\item \emph{Blocks that store the receipts of their requests}, so that a relayer finds the receipts on the chains of others and an injured party the evidence on its own.
+\end{itemize}
+
+\subsection{The model and its runs}\label{app:model}
+
+The model is an explicit-state transition system in Python. Each instance is one certifying log. A safe instance emits only what the rules allow in its state, and an unsafe one may emit any statement of its own at any time. Every certificate stays in a pool, and any enabled step may come next. This covers delay, loss, reordering, duplication and replay. There is no clock: the scheduler decides when a deadline passes. A crashed instance may stop at
+any point. Agreement (A1), validity (A2), single application and the evidence are evaluated in every reachable state, and termination (A3) in every state in which no live instance has a step left.
+
+State spaces are finite and enumerated completely, except where a row says that schedules are sampled. There are at most three participants, three arbiters, two transactions and two versions of an object. For the protocol, and for cooperative termination with one arbiter, every assignment of unsafe and crashed instances is run. For cooperative termination with two arbiters, and with the fallback and three participants, every unsafe set is run with no crashes and every crashed set with no unsafe instance. In
+each case the assignments in which a property fails are exactly those that the theorems predict. Rows with a star are runs of a second formulation, written separately from Table~\ref{tab:rules}, with heights at $R_1$, an explicit record of consumed versions at each participant, and receipts of each custodian for a jointly held object. On the basic protocol both reach the same number of states.
+
+\para{Rules used in the runs.} All runs of the commit protocol, of cooperative termination, joint custody, encrypted payloads and handovers are of the rules with confirmations, with the change that the row names. The exceptions are M1, M4 to M6, M8 and M9 in Table~\ref{tab:runsm}. They are of the variant in which
+$\Lambda$ is part of the outcome certificate for $\com$ and every arbiter verifies it, and they show why the participants verify the locks before the decision.
+
+\para{Unsafe instances in the runs.} In the runs of Table~\ref{tab:runsm} an unsafe instance may show each verifier a different handover, whose chain contains any subset of its statements, and it need not certify anything, except where the row says that it answers. So (A3) fails in the other rows whenever an arbiter is unsafe. In the runs of Tables~\ref{tab:runs} and~\ref{tab:runsb} an unsafe arbiter that has not crashed certifies at some point an outcome that the rules allow, in addition to anything else. Without cooperative termination, (A3) then fails exactly when an arbiter has crashed. Runs M12, M13 and M15 combine this with participants that fork at a handover.
+
+\para{Signers.} A script enumerates Lemma~\ref{lem:convict} validator by validator for validator sets of four, six and seven: every choice of corrupt validators, of the chain that each honest one signs, and of two signer sets. An incompatible pair exists exactly when at least $\kappa + \kappa' - n$ validators are corrupt, identifies at least that many, and never an honest one. For five parameter sets from four to ten validators the largest number of pairwise incompatible certificates is
+$\lfloor (n-b)/(\kappa-b) \rfloor$ for $b < \kappa$. With certificates of $f + 1$ signers a pair can have no common signer. An honest validator that signs twice after restoring an old record is in the intersection.
+
+\para{What the model omits.} Time, so the bound of Theorem~\ref{thm:term} is not checked. The internals of an instance. Effects, so Theorem~\ref{thm:contain}(i) and (ii) are not checked. Cooperative termination together with a handover of a participant. In runs H1 to H5 there are two participants and one arbiter, and at most one participant and the arbiter change validator sets. False checkpoints and late corruption are combined for validator sets of one size only (H17 to H20). The validator-by-validator runs combine late corruption with changes of size, without
+a transaction (H16). Runs T4 use the reduction in the proof of Theorem~\ref{thm:tight} that it is enough to consider the first arbiter to leave a view and one that has yet to accept. Runs T7 and T8 do not, and omit which outcome is accepted.
+
+\input{runs}

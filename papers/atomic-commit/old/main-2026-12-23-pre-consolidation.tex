@@ -1,0 +1,830 @@
+\documentclass[10pt,twocolumn,letterpaper]{article}
+\usepackage[top=0.95in,bottom=1.0in,left=0.82in,right=0.82in,columnsep=0.3in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{amsthm}
+\usepackage{newtxtext,newtxmath}
+\usepackage{microtype}
+\usepackage{booktabs,array,tabularx}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{titlesec}
+\usepackage{caption}
+\usepackage[hyphens]{url}
+\definecolor{linkc}{rgb}{0.0,0.36,0.52}
+\usepackage[colorlinks=true,linkcolor=linkc,citecolor=linkc,urlcolor=linkc,
+  pdftitle={Who Must Be Safe for an Atomic Step? Atomic commit across independent Byzantine fault-tolerant instances},
+  pdfauthor={Ember Arlynx}]{hyperref}
+\input{figures/preamble}
+
+\titleformat{\section}{\Large\bfseries}{\thesection}{0.8em}{}
+\titleformat{\subsection}{\large\bfseries}{\thesubsection}{0.7em}{}
+\titlespacing*{\section}{0pt}{2.2ex plus .6ex minus .2ex}{1.1ex}
+\titlespacing*{\subsection}{0pt}{1.7ex plus .5ex minus .2ex}{0.8ex}
+\captionsetup{font=small,labelfont=bf,labelsep=colon}
+\setlist{nosep,leftmargin=1.6em}
+\setlength{\emergencystretch}{2em}
+
+\newtheoremstyle{result}{0.9ex}{0.6ex}{}{}{\bfseries}{.}{0.5em}{}
+\theoremstyle{result}
+\newtheorem{res}{Result}
+\newtheoremstyle{plainish}{0.8ex}{0.6ex}{\itshape}{}{\bfseries}{.}{0.5em}{}
+\theoremstyle{plainish}
+\newtheorem{thm}{Theorem}[section]
+\newtheorem{prop}[thm]{Proposition}
+\newtheorem{lem}[thm]{Lemma}
+\newtheorem{cor}[thm]{Corollary}
+
+\newcommand{\kB}{\,kB}
+\newcommand{\para}[1]{\smallskip\noindent\textbf{#1}\quad}
+\newcommand{\RR}{\raggedright\arraybackslash}
+\newcommand{\sub}{\hangindent=2em\hangafter=0 }
+\newcommand{\rpart}[1]{\par\smallskip\noindent\emph{#1}\ }
+\newcommand{\isa}[1]{{\small\path{#1}}}
+\newcommand{\st}[1]{\textsc{#1}}
+\newcommand{\com}{\mathsf{commit}}
+\newcommand{\fail}{\mathsf{fail}}
+\newcommand{\ch}{\mathrm{chain}}
+
+\begin{document}
+
+\twocolumn[{%
+\begin{center}
+{\LARGE\bfseries Who Must Be Safe for an Atomic Step?\par}
+\vspace{0.6ex}
+{\large Atomic commit across independent Byzantine fault-tolerant instances\par}
+\vspace{1.6ex}
+{\large Ember Arlynx\par}
+\vspace{0.3ex}
+{\small \texttt{ember@ember.software} \quad$\cdot$\quad ORCID 0009-0002-3750-9516\par}
+\vspace{0.2ex}
+{\small Preprint v0.1.0 \quad$\cdot$\quad December 2026 \quad$\cdot$\quad \emph{IACR AI Policy: Predominantly AI-generated work}\par}
+\end{center}
+\vspace{0.6ex}
+{\small\noindent\textbf{Abstract.}\quad
+Atomic commit across independent Byzantine fault-tolerant (BFT) state machines, as in a cross-chain exchange, must
+tolerate the failure of a whole instance: an instance in which more than a third of the validators are corrupt can
+certify conflicting outcomes. We present an atomic commit protocol in which the participants
+designate a chain of $m$ arbiter instances and verify every finality certificate themselves, also across
+validator-set changes. We establish three properties. \emph{Safety:} correct participants
+never apply different outcomes if at least one arbiter is safe, with no assumption on the others. \emph{Accountability:}
+any disagreement yields transferable evidence that identifies, at every arbiter, more than $f$ misbehaving members of
+one validator set, without re-executing any ledger. \emph{Liveness:} a correct participant that has locked its object terminates if all $m$ arbiters are safe and live,
+whatever the other participants do. We prove that a requirement of this kind is inherent: in any protocol whose agreement requires $s$ safe arbiters and whose
+termination requires $l$ live ones, $l > m/2$ and $s \ge 2(m-l)+1$. We show that every such pair $(s, l)$ is
+achievable. Safety, validity, accountability, termination without its time bound, the lower bound and its tightness are
+machine-checked in Isabelle/HOL.\par}
+\vspace{2.5ex}
+}]
+
+\section{Introduction}\label{sec:problem}
+
+Alice holds a deed on an instance with 31 validators. Bo holds a payment on an instance with 100. They want
+to exchange the two atomically, so that both objects change hands or neither does. Each instance is an ordinary
+replicated state machine, safe while fewer than a third of its validators are corrupt. The validators of the two instances do not
+communicate with each other. What crosses between instances is a \emph{certificate}: signatures of identified validators on a
+statement, which anyone can forward and anyone can verify.
+
+The exchange needs a coordinator. Suppose that Alice and Bo designate a third instance $R$, also with 31 validators. Each participant locks its object, verifies the
+lock certificate of the other and confirms that it did. The two confirmations are submitted to $R$. If both arrive before a deadline, $R$ certifies \emph{commit}, otherwise it certifies
+\emph{fail}. Each participant applies the outcome that $R$ certified.
+
+Now let eleven validators of $R$ be corrupt. They sign commit together with ten honest validators, and fail together with the
+other ten. Twenty-one signatures are a quorum of $R$. Alice's instance receives the first certificate and transfers the
+deed to Bo. Bo's instance receives the second and returns the payment to him. Both participants have behaved correctly, and Alice has lost the deed.
+
+This failure has to be considered because the instances are independent. In a sharded ledger the shards are sampled from one population, so that all are
+safe with high probability. Here the instances are founded by different people for different purposes, and the parties to a transaction
+choose among those that exist. The protocol must therefore state whose safety a transaction depends on, and what recourse the injured party
+has if that assumption was wrong. We assume no stake. The only recourse against an instance that misbehaves is evidence that it did, so the evidence must be
+verifiable by third parties and must never implicate an honest validator.
+
+\para{Problem statement.} A transaction involves \emph{participants} $I_1, \dots, I_k$, each holding one object, and \emph{arbiters}
+$R_1, \dots, R_m$, which decide its \emph{outcome}, $\com$ or $\fail$. A participant \emph{applies} the outcome. We require:
+\begin{itemize}
+\item \emph{Agreement.} No two safe participants apply different outcomes, and none applies two.
+\item \emph{Validity.} A safe participant applies $\com$ only if every participant has certified that it locked its
+  object.
+\item \emph{Termination.} Every live safe participant that has locked applies an outcome within a bounded time after the
+  deadline, even if the other participants have crashed or are unsafe.
+\item \emph{Non-triviality.} If all instances are safe and live, all participants lock and confirm, and the confirmations arrive in time, the outcome is $\com$.
+\item \emph{Accountability.} A violation of agreement yields signatures that identify corrupt validators of an unsafe instance, and no
+  others.
+\end{itemize}
+Agreement and validity are stated for safe participants only, because the state of an unsafe instance is not well defined.
+
+\para{Approach and results.} The parties designate several arbiters in a fixed order. Agreement then holds if at least one of them is safe. If Alice
+designates an arbiter that she trusts and Bo designates one that he trusts, agreement holds for both as long as one of the two choices was
+sound. Termination requires all arbiters to be live, and we prove that every protocol with this safety property has this requirement. The rest of the paper gives the
+protocol, extends it to instances whose validators change during a transaction, and shows how a violation is attributed to validators in that case.
+
+\section{Instances and finality certificates}\label{sec:say}
+
+Since only certificates cross between instances, we first fix what a certificate must contain so that two incompatible ones identify
+corrupt validators.
+
+\para{Instances.} An \emph{instance} $X$ orders blocks by some Byzantine fault-tolerant protocol, whose internals we do not
+use. In each \emph{epoch} it has a \emph{validator set}, a list of $n$ validators with signature keys. Two further parameters belong to
+the validator set: its quorum size $q$, and the number $f$ of corrupt validators that it is meant to tolerate. The classical choice is
+$n = 3f + 1$ and $q = 2f+1$. Alice's instance and $R$ have $(n, q, f) = (31, 21, 10)$, and Bo's has $(100, 67, 33)$.
+
+Executing a block yields a new state and \emph{statements}, such as ``object $x$ is locked''. A \emph{digest} $D$ commits to
+a chain of blocks $\ch(D)$ from the first block of $X$ on, with its length, all its statements, and the state at its end.
+$D'$ \emph{extends} $D$ if $\ch(D)$ is a prefix of $\ch(D')$. Two digests \emph{conflict} if neither extends the other. The \emph{height} of a block and of its statements is the position of the block in
+the chain.
+
+\para{Finality messages.} A validator that has decided the block at height $h$ signs one message
+$\langle X, e, h, H, D \rangle$ for its epoch $e$ and the digest $D$ of its chain up to $h$. The digest $H$ is the last one of the previous epoch
+and is used from Section~\ref{sec:roster} on. An honest validator obeys two rules.
+\begin{enumerate}[label=(F\arabic*),leftmargin=2.4em]
+\item It signs $D$ only after it has executed the blocks of the epoch in $\ch(D)$ and found each of them valid, and
+  $D$ commits to the state that results.
+\item It signs $D$ only if $D$ extends the last digest it signed in the epoch, with the same $H$, and it writes both to
+  durable storage before it sends the signature.
+\end{enumerate}
+A set of such messages for the same $e$, $h$, $H$ and $D$ from $\kappa$ distinct validators is a \emph{finality certificate} at \emph{threshold} $\kappa$. A
+\emph{receipt} for a statement consists of the statement, a Merkle path that shows it at its height in $\ch(D)$, and a certificate for $D$.
+
+A signed message after the decision is known as the ratifier of accountable agreement~\cite{civit2025abcpp} and as the
+post-vote of flexible consensus~\cite{kokoriskogias2026orcaella}. The quorum of votes that decided the block cannot replace
+it. In Tendermint an honest validator may precommit different blocks in different rounds of one height~\cite{buchman2018latest}. Two
+conflicting quorums of precommits therefore share validators, but the votes alone do not distinguish a validator that changed its vote according to the protocol
+from one that violated it~\cite{taheri2026sok}.
+
+\para{Safety.} Let $b$ validators of a validator set be corrupt. Two certificates at threshold $\kappa$ share at least $2\kappa - n$
+signers. If $b \le 2\kappa - n - 1$, one of these is honest, and by (F2) one digest extends the other. The instance is then called \emph{safe}
+at $\kappa$, and it follows that \emph{all statements it certifies lie on one valid chain}. The proof of agreement uses only this
+property. For $R$ at its quorum the bound is $42 - 31 - 1 = 10$. A verifier may require more signatures than the quorum. The threshold then
+tolerates more corrupt validators and fewer unresponsive ones.
+
+\para{Accountability.} Two statements are \emph{incompatible} if no sequence of valid blocks, from any initial state,
+contains both. The outcomes commit and fail of one transaction will be such a pair. Suppose one validator set has certified both. The at least $2\kappa - n$
+validators that signed both certificates signed two conflicting digests, or one chain that contains
+both statements. An honest validator does neither, however many of the others are corrupt. In the example, $21 + 21 - 31 = 11$ validators are identified as faulty, from two receipts and the list of
+validators, without inspecting any block in between (Result~\ref{res:one}).
+
+Agreement in the presence of $f$ corrupt validators and the identification of $f + 1$ require the same inequality,
+\begin{equation}\label{eq:sound}
+  2\kappa - n \;\ge\; f + 1 .
+\end{equation}
+A smaller threshold is not sufficient. Receipts with $f + 1$ signers, as in~\cite{herlihy2019deals}, show that some honest validator signed, provided that the instance is
+safe. If it is not, they prove nothing: among $3f+1$ validators, two sets of $f+1$ can be disjoint. The durable record in (F2)
+is necessary as well. An honest validator that restores an old backup and continues to sign can
+complete a second certificate together with $f$ corrupt validators, and is then identified as faulty with them.
+
+\para{Network model.} We assume partial synchrony: messages may be delayed arbitrarily until an unknown time, after which delays are
+bounded~\cite{dwork1988consensus}. An instance is \emph{live} if after that time it certifies every valid request within a bounded time,
+its height keeps growing, and its receipts can be fetched. A \emph{relayer} is any party that fetches a receipt from one instance and submits it to
+another. It can withhold a receipt but cannot forge one. For termination we assume that at least one correct relayer serves the transaction, for example the owner of a
+locked object.
+
+\section{The commit protocol}\label{sec:chain}
+
+With one arbiter, two participants can be shown different outcomes. The protocol therefore uses several arbiters, and a participant applies an outcome only when
+all of them have certified it. The arbiters must then not contradict each other while they are safe. This
+section gives the rules and, for each, an execution that violates a property without it.
+
+\para{Transaction descriptor.} The parties write a \emph{transaction descriptor} $F$, which the owners sign. Its hash $T$ identifies the
+transaction, and every statement about the transaction contains $T$. The descriptor specifies:
+\begin{itemize}
+\item for each participant $I_j$ its object $x_j$, the \emph{version} $v_j$ of the object that the transaction
+  consumes, a last height $a_j$ for locking it, and the effect of $\com$ on it;
+\item the arbiters $R_1, \dots, R_m$ in their order, and a deadline $d$, which is a height of $R_1$;
+\item for each instance, a \emph{trusted checkpoint} and a \emph{threshold rule}, which determine how its certificates are verified. Until Section~\ref{sec:roster}, where they are defined,
+  they can be read as a fixed validator set and a fixed number of signatures.
+\end{itemize}
+Participants are distinct instances, and so are arbiters. An instance may have both roles, with one checkpoint and one rule. The version
+of an object is a counter that every operation on the object increases. The effect of $\fail$ is that ownership does not change.
+
+\para{Protocol rules.} Table~\ref{tab:rules} lists the requests that an instance orders, and Figure~\ref{fig:flow} shows an execution that commits.
+The participants lock. Each verifies the lock receipts of all participants and certifies that it did. $R_1$ receives these confirmations and certifies $\com$ below height $d$, or $\fail$ from height $d$ on. Each later
+arbiter endorses, once, the outcome that all arbiters before it have certified, and $\com$ only with proofs of all confirmations. A participant applies an outcome on receiving an
+\emph{outcome certificate}, which is the receipt of every arbiter for that outcome. It applies $\com$ only if it has confirmed. Anyone may
+submit any request. The block that orders a request stores the receipts submitted with it.
+
+\begin{table*}[t]
+\caption{The requests of a transaction $T$ with descriptor $F$. $\Lambda$ is a set of receipts for $\st{Locked}(T, x_i, v_i)$, one from each
+participant, and $\Gamma$ a set of receipts for $\st{Confirmed}(T)$, one from each participant. An outcome certificate $\Phi$ for $(T, o)$ contains a receipt for $o$ from every arbiter, that is $\st{Commit}(T)$ or
+$\st{Fail}(T)$ from $R_1$ and $\st{Endorsed}(T, o)$ from the others. $\Theta$ contains a self-contained proof of $\st{Confirmed}(T)$ for each participant. Every guard includes that $F$ is
+complete and signed by every owner it names.}\label{tab:rules}
+\centering\small
+\begin{tabularx}{\textwidth}{@{}l>{\RR}p{0.21\textwidth}>{\RR}X>{\RR}p{0.25\textwidth}@{}}
+\toprule
+At & Request & Guard & Effect and statement \\
+\midrule
+$I_j$ & $\st{Lock}(F)$ &
+  the owner of $x_j$ has signed $F$; $x_j$ is free, at version $v_j$; the height is below $a_j$ &
+  $x_j$ is locked for $T$; $\st{Locked}(T, x_j, v_j)$ \\
+$I_j$ & $\st{Confirm}(F, \Lambda)$ &
+  $x_j$ is locked for $T$, at version $v_j$; $\Lambda$ is valid &
+  the lock is marked confirmed; $\st{Confirmed}(T)$ \\
+$I_j$ & $\st{Apply}(F, o, \Phi)$ &
+  $\Phi$ is an outcome certificate for $(T, o)$; $x_j$ is locked for $T$, at version $v_j$; if $o = \com$, the lock is confirmed &
+  effect of $o$; $x_j$ is free at version $v_j + 1$; $\st{Applied}(T, o)$ \\
+$I_j$ & $\st{Apply}(F, \fail, \Phi)$ &
+  $\Phi$ is an outcome certificate for $(T, \fail)$; the owner of $x_j$ has signed $F$; $x_j$ is free, at version $v_j$; the height is below $a_j$ &
+  $x_j$ is free at version $v_j + 1$; $\st{Applied}(T, \fail)$ \\
+$R_1$ & $\st{Commit}(F, \Gamma)$ &
+  $\Gamma$ is valid; $\com$ is not recorded for $T$; the height is below $d$ &
+  $\com$ is recorded for $T$; $\st{Commit}(T)$ \\
+$R_1$ & $\st{Fail}(F)$ &
+  $\com$ is not recorded for $T$; the height is at least $d$ & $\st{Fail}(T)$ \\
+$R_i$, $i \ge 2$ & $\st{Endorse}(F, o, \Psi, \Theta)$ &
+  $\Psi$ has a receipt for $o$ from each of $R_1, \dots, R_{i-1}$; if $o = \com$, $\Theta$ is valid; nothing is recorded for $T$ &
+  $o$ is recorded for $T$; $\st{Endorsed}(T, o)$ \\
+\bottomrule
+\end{tabularx}
+\end{table*}
+
+\begin{figure*}[t]
+\centering
+\input{figures/message-flow}
+\caption{Alice and Bo exchange through two arbiters. A box shows a request that the instance orders, above the statement that it
+certifies. Relayers forward the receipts. Grey bars show how long the objects stay locked. $C$ is the time an instance takes to certify a request, $\delta$ the
+delay of a relayer.}\label{fig:flow}
+\end{figure*}
+
+\para{A single deadline, at the first arbiter.} Suppose that $R_1$ and $R_2$ both decide independently, each from the confirmations and its own deadline.
+The confirmations reach $R_1$ in time and $R_2$ too late. $R_1$ certifies commit and $R_2$ certifies fail. Both are safe, neither changes its
+decision, and no outcome certificate ever exists. Requiring only two of three such arbiters does not help: if the third has crashed the situation is the same, and if the
+third is unsafe it completes both outcomes. A threshold of independent decisions is not a consensus. K\"up\c{c}\"u and Lysyanskaya prove a related impossibility for fair exchange with arbiters
+that do not communicate~\cite{kupcu2009multiple}. In our protocol the later arbiters do not decide. Each attests that all arbiters before it certified the same outcome.
+
+\para{Locks without timeouts.} Suppose that Bo's instance released its lock if no outcome had arrived after a week.
+Let $R$ certify commit, and let the certificate reach Alice's instance immediately and Bo's after eight days. The deed has been
+transferred and the payment has been returned. All instances are safe and live, and no two statements are incompatible, so no
+validator can be held accountable. The end of a lock must therefore be derived from the arbiters' certificates. A participant that wants to avoid long locks can refuse a descriptor with a
+distant deadline.
+
+\para{Verification by every participant.} If the last arbiter's receipt were sufficient, on the ground that this arbiter has verified the others, the last
+arbiter alone could violate agreement. If the participants relied on the arbiters for the locks, one unsafe arbiter could cause
+Alice's instance to transfer the deed although Bo's instance never locked. A participant therefore verifies every lock receipt before it confirms, and the receipt of every arbiter before it applies an outcome.
+An unsafe arbiter can still certify $\fail$ although the confirmations arrived in time, since the absence of a receipt cannot be verified by others.
+
+\para{Verification before the decision.} Suppose that a participant verified the lock receipts of the others only when it applies $\com$, after the arbiters have decided. If it cannot accept one of them then, nothing releases its object: it may not apply
+$\com$, and the arbiters will not certify $\fail$. A corrupt validator set of Alice's instance can cause this. It gives the arbiter a receipt for the lock of the deed and gives Bo's instance a certificate for a conflicting chain without the lock, which ends with a change of the validator set.
+Section~\ref{sec:safefor} shows that Bo's instance can then no longer accept the lock. For this reason a participant verifies the locks before the arbiters decide, and $R_1$ commits only when all have confirmed. From then on a participant needs statements of the arbiters only.
+The later arbiters verify the confirmations as well. Otherwise an unsafe $R_1$ could certify $\com$ although Bo's instance has not confirmed, $R_2$ would endorse it, and Bo's instance could apply neither outcome. They verify each confirmation as a \emph{self-contained proof}, from the checkpoint in $F$ alone and not against the handovers that they have recorded. A proof that one instance has verified is then valid at every other one. If a later arbiter verified the confirmations against its own record, it could find one unacceptable that $R_1$ had accepted, and the transaction would block again.
+
+\para{Object versions and replay protection.} Without versions, an object that has become
+free could be locked again for the same $T$, and the old outcome certificate could be applied a second time. If an instance that only
+receives a new object did not lock, it could be made to create the object twice. Such an instance locks a counter reserved for this purpose, which corresponds to the dummy object of
+Byzcuit~\cite{sonnino2019replay}.
+
+\para{Permanent outcome records.} Let $R_1$ discard its record of a committed transaction after the deadline. Then the
+guard of $\st{Fail}$ holds, honest validators certify fail, and they have signed both outcomes. Two safe participants disagree, and the
+evidence identifies honest validators as faulty. Suppose instead that $R_1$ stops answering requests for old transactions. A signed descriptor may be submitted at a participant long after the transaction
+was abandoned. The object is then locked, and no outcome will ever release it. $R_1$ therefore keeps the set of committed transactions
+permanently, and answers for every past deadline.
+
+\para{Expiry of descriptors.} A signed descriptor authorizes a lock until it expires. From height $a_j$ on it has no effect on a
+free $x_j$, and the owner can use the version for another transaction. Before that height an outcome certificate for $\fail$ cancels it. This is the fourth row
+of Table~\ref{tab:rules}, and both of its additional guards are necessary. Without the owner's signature a third party could create a transaction that names
+Alice's deed, let it fail, and thereby cancel any operation she had signed for that version. Without the height bound the counterparty of an abandoned transaction
+could do the same.
+
+\smallskip Table~\ref{tab:lane} summarizes these executions. Exhaustive enumeration of a small model reproduces each of them
+(Appendix~\ref{app:model}).
+
+\begin{table}[t]
+\caption{The protocol rules, and the violation that occurs without each. Unless an instance is named as unsafe or crashed, all are safe and live. The last column gives the
+row of the model runs in Appendix~\ref{app:model}.}\label{tab:lane}
+\centering\small
+\begin{tabularx}{\columnwidth}{@{}>{\RR}X>{\RR}Xl@{}}
+\toprule
+Rule omitted & Violation & Run \\
+\midrule
+only $R_1$ has a deadline & no outcome certificate ever exists & I1 \\
+\sub two of three suffice, one crashed & no outcome certificate ever exists & I2 \\
+\sub two of three suffice, one unsafe & participants disagree & I3 \\
+locks have no timeout & participants disagree, no evidence & L1 \\
+every arbiter's receipt is verified & the last arbiter alone violates agreement & C1 \\
+the lock receipts are verified & one unsafe arbiter commits without a lock & V1, M4 \\
+\sub before the decision, not at the application & an unsafe participant blocks a commit forever & M1 \\
+later arbiters verify the confirmations & an unsafe $R_1$ that answers blocks a participant forever & M12 \\
+\sub from the checkpoint, not against recorded handovers & an unsafe participant blocks a commit forever & M3 \\
+the descriptor names versions & one certificate is applied twice & Y1 \\
+every instance locks & an object is created twice & Y3 \\
+$R_1$ keeps its record & participants disagree, honest validators are identified as faulty & P1, P2 \\
+$R_1$ always answers & an object stays locked forever & Q1, Q2 \\
+fail on a free object needs its owner's signature & a third party cancels an operation & F1 \\
+\sub and a height below $a_j$ & an old descriptor cancels an operation & F2 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Safety}\label{sec:enough}
+
+This section assumes that validator sets do not change. Section~\ref{sec:roster} removes the assumption.
+
+\para{Agreement.} Let $R_i$ be safe. All statements about $T$ that it certifies lie on one valid chain. On a valid chain a later arbiter endorses
+one outcome. The first arbiter commits only below height $d$ and fails only from $d$ on, and not after a commit. So there are receipts of $R_i$ for at most one outcome.
+Every participant that applies an outcome has verified a receipt of $R_i$ for it. Hence all apply the same
+one. No participant applies two outcomes, because an application moves the object past version $v_j$ (Result~\ref{res:agree}).
+
+If all arbiters are unsafe, agreement can be violated, as Section~\ref{sec:problem} showed for $m = 1$. With two arbiters like $R$ the attack requires eleven
+corrupt validators in each.
+
+\para{Participants as arbiters.} Let every participant also be an arbiter. If two participants are safe, each
+is a safe arbiter, and agreement holds with no assumption on other instances. It is sufficient that at most one participant is not an
+arbiter. This includes the exchange between two instances with one of them as the only arbiter, which is two-phase commit with a participant as
+coordinator. Both roles must use the same threshold, since an instance that is safe at its threshold as a participant need not be safe at a lower one as an arbiter.
+
+\para{Validity.} A participant that applies $\com$ has verified every lock receipt before it confirmed. A safe participant that has issued its lock receipt keeps the object
+locked until it applies an outcome, since no other request releases a lock. The argument makes no assumption on the arbiters (Result~\ref{res:valid}).
+
+\para{Containment of losses.} Alice's instance changes only the object that the descriptor names, and transfers it only on an outcome certificate for $\com$. In this
+transaction she can therefore lose the deed and nothing else. She loses it without receiving the payment only if the instance that was to transfer the payment to her is unsafe, or if
+every arbiter is. All of these instances are named in the descriptor that she signed (Result~\ref{res:loss}).
+
+\para{Evidence.} Suppose that two participants disagree. The block that applied $\com$ stores a receipt of every arbiter for $\com$, and the
+block that applied $\fail$ stores one of every arbiter for $\fail$. Half of the evidence is on the injured party's own chain, and the other
+half is public on a safe one. If the two receipts of an arbiter were issued by one validator set, they identify faulty validators as in Section~\ref{sec:say}. Section~\ref{sec:across}
+treats the other case (Result~\ref{res:evidence}).
+
+\section{A lower bound on liveness}\label{sec:price}
+
+If every arbiter is safe and live, a locked participant is released soon after the deadline. A relayer requests a fail from $R_1$. Either $R_1$
+has already committed or it now certifies the fail. The other arbiters endorse the outcome in order, and the outcome certificate reaches the participant, whether or
+not the other participants are still running (Result~\ref{res:live}). If one arbiter has crashed, no outcome certificate exists and every locked participant waits.
+Adding an arbiter therefore weakens the safety assumption and strengthens the liveness assumption. This section shows that the trade-off is inherent.
+
+The arbiters need not be safe for this. We say that an arbiter \emph{answers} if it certifies an outcome that the rules allow and that every correct instance can accept. A safe and live arbiter answers. If an unsafe one does, nothing else that it certifies can block a participant (Theorem~\ref{thm:answer}). It does not answer if it is silent, or if it shows two instances conflicting chains at a change of its validator set (Section~\ref{sec:safefor}).
+
+\para{Two arbiters, one of which may crash.} Suppose that a protocol lets a locked participant terminate as soon as one of two arbiters is live. Partition the
+instances into two groups, Alice's instance with $R_1$ and Bo's with $R_2$. Take an execution without faults in which both participants commit, and consider its prefix
+after each event. For each prefix and each group, consider the execution in which the other group crashes at that point, and ask whether the participant of the surviving group eventually applies commit.
+
+After every prefix the answer is the same for both groups. A group cannot distinguish a crashed group from a slow network, so let the network separate the groups
+at that point. If one group commits on its own, the other participant must have locked already, so the other group terminates on its own as well. All instances are safe, so the two groups must not disagree. After the empty prefix the answer is
+no, because the other participant has not locked. After the full execution it is yes. So there is one event at which it changes from no to yes for both groups.
+But an event occurs at one instance, and the state of the group that does not contain this instance is unchanged, so the answer for that group cannot change. This contradiction shows that no such
+protocol exists, even though every arbiter in the argument was safe.
+
+\para{General case.} Let $m$ arbiters be given, let agreement hold whenever $s$ of them are safe, and let a participant terminate whenever $l$ are
+live. If $l \le m/2$, there are two disjoint groups with $l$ arbiters each, and the argument applies unchanged. If $l > m/2$, the groups
+overlap in $2l - m$ arbiters, and the critical event may occur in the overlap. An \emph{unsafe} arbiter can show one group a state in which the event has
+occurred and the other a state in which it has not. If all arbiters in the overlap are unsafe, the two groups are again independent, while the
+$2(m-l)$ arbiters outside the overlap are safe. So $s$ must be larger than that:
+\begin{equation}\label{eq:price}
+  l > \frac{m}{2}, \qquad s \;\ge\; 2(m-l) + 1 .
+\end{equation}
+Each additional arbiter that may be unresponsive requires two more to be safe. For $s = 1$ this gives $l = m$: \emph{if one safe arbiter is
+sufficient for agreement, termination cannot be guaranteed while any arbiter is down.} The protocol of Section~\ref{sec:chain} is this extreme point (Figure~\ref{fig:tradeoff}). The
+other points are attained as well. If the arbiters run the agreement protocol of Castro and Liskov~\cite{castro1999practical} among themselves,
+with quorums of $l$ and the lock receipts as the justification of a commit, every pair allowed by~\eqref{eq:price} is attained
+(Result~\ref{res:price}).
+
+\begin{figure}[t]
+\centering
+\input{figures/trade-off}
+\caption{The pairs allowed by~\eqref{eq:price} for five arbiters. Filled points are attained, the large ones on the line $s = 2(m-l)+1$. Open
+points are impossible.}\label{fig:tradeoff}
+\end{figure}
+
+The inequality is Lamport's for consensus~\cite{lamport2002lower}, and Tas, Tse and Wang prove it for ledgers composed of ledgers~\cite{tas2024circuit}. We extend it to atomic commit, where the participants take part: they lock, $\com$ requires
+an action of each, and the termination property is that one participant's lock ends without the help of the others. The last condition is essential. If the participants agree to depend on
+each other, they can also terminate together after an arbiter has crashed. Appendix~\ref{app:exit} gives a cooperative termination protocol, its conditions and its costs.
+
+\para{Choosing arbiters.} Table~\ref{tab:arbiters} compares the choices. An external arbiter protects Alice against an outage of
+Bo's instance: if that instance crashes before locking, the transaction fails at the deadline and the deed is released. Using the participants as arbiters does not give this protection, but it adds
+no instance that she has to trust.
+
+\begin{table}[t]
+\caption{Choices of arbiters for $k$ participants. A transaction blocks if a locked object stays locked without bound. A crashed arbiter does not answer, and an unsafe one need not.}\label{tab:arbiters}
+\centering\small
+\begin{tabularx}{\columnwidth}{@{}>{\RR}p{0.27\columnwidth}>{\RR}X>{\RR}X@{}}
+\toprule
+Arbiters & Safe participants can disagree only if & The transaction can block if \\
+\midrule
+one external instance & it is unsafe & it does not answer \\
+several external instances & every arbiter is unsafe & any arbiter does not answer \\
+one participant & it is unsafe and $k \ge 3$ & it does not answer \\
+all participants & never & any participant does not answer \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Validator-set changes}\label{sec:roster}
+
+The proof of agreement uses one property: all statements that a safe instance certifies lie on one valid chain. Section~\ref{sec:say} showed it for a fixed validator set.
+Validator sets change, however, and a transaction can span such a change, since it waits for a deadline and for the slowest arbiter. At the end of an epoch the validator set
+certifies a \emph{handover}, a statement that names the next epoch and its validator set. This section determines how Alice's instance must verify a
+certificate that claims to be from $R$ so that the property is preserved.
+
+There are three questions: which validators' signatures count, how many are required, and how long a retired validator set is accepted. For each we give a simple
+rule and an execution in which it fails. Most of these executions need no validator set with more than $f$ corrupt validators.
+
+\subsection{Trusted checkpoints and consensus states}
+
+A verifier learns the validator set of epoch $e+1$ from the handover certified in epoch $e$. As in sequential light-client verification~\cite{braithwaite2020light}, it verifies one handover after another, starting from a state that it
+trusts. The parties to a transaction agree on this state and write it into the descriptor $F$ as the \emph{trusted checkpoint}.
+
+A verifier might instead start from a later state. Alice's instance may have verified several handovers of $R$ for another transaction, and could
+begin at the latest validator set it has recorded. This is unsafe. A third party creates a transaction with an object of its own at Alice's instance. The descriptor names $R$
+as the arbiter, with a validator set that the third party controls. This false validator set certifies handovers, and Alice's instance records
+them. The attack costs nothing and harms nobody in that transaction. But the latest validator set of $R$ recorded at Alice's instance is now controlled by the third party. In Alice's transaction $R$
+commits and Bo's instance applies commit. The false validator set certifies fail, and Alice's instance applies fail. Selecting among the recorded validator sets
+by the epoch number of $F$'s checkpoint does not help, since the third party can use the same number. \emph{Verification for a transaction therefore starts at the
+checkpoint in its own descriptor.}
+
+Verified handovers can still be shared between transactions, but then the checkpoint must contain everything against which a
+certificate is checked. Suppose that it omits the quorum parameters. The third party's descriptor names $R$ with its correct
+epoch and validators, and states a quorum of one. One corrupt validator of $R$ signs a handover to the third party's
+validator set. In the third party's transaction this handover is valid, and Alice's instance records it as following \emph{the same} checkpoint as in Alice's descriptor.
+One corrupt validator at each arbiter then suffices to violate agreement. \emph{A \emph{consensus state} therefore consists of an epoch, the
+validators of its validator set, the parameters $n$, $q$ and $f$, and the last digest $H$ of the previous epoch, and two consensus states are equal only if all of these are.} A
+checkpoint is a consensus state. We call the last digest of an epoch its \emph{boundary digest}. Section~\ref{sec:retired} explains why it is included.
+
+\subsection{Signature thresholds}
+
+Let $F$ require 21 signatures of $R$, and let $R$ grow from 31 validators to 100 during the transaction. With its own quorum of 67 the new validator set tolerates 33 corrupt
+validators. Any 21 of them can now produce a certificate that this transaction accepts. Conversely, an arbiter that shrinks from 100 validators to 31 can never
+meet a threshold of 67 again, and a participant that has locked waits forever, although every instance is safe and live. \emph{$F$ therefore specifies a threshold rule and not a number.} The rule determines a
+threshold $\kappa(e)$ from the size and quorum of each validator set, with $q(e) \le \kappa(e) \le n(e)$. Examples are the quorum itself, the quorum plus five (capped at $n$), and
+all validators. The trust level of an IBC client, which is a fraction of a validator set's voting power and not a number of signers, is a rule of the same kind~\cite{ibc2026ics}.
+
+The parameters of a new validator set are stated by the previous one, which may be unsafe. It could name four validators with a quorum of two. Two of them then
+certify commit and the other two fail, and no validator has signed both. \emph{A handover is therefore valid only if its quorum parameters are
+valid:} the listed validators are distinct, $n$ is their number, $q \le n$, and \eqref{eq:sound} holds for $\kappa = q$. The verifier counts the listed validators itself and does not rely on a stated size. A list of
+seven validators with the stated parameters $n = 4$, $q = 3$ and $f = 1$ satisfies both inequalities, and two quorums of three among seven can be disjoint.
+
+\subsection{Retired validator sets}\label{sec:retired}
+
+The members of a retired validator set still hold their keys. If enough of them are corrupted later, they can certify arbitrary statements for their
+epoch. Suppose that $R$ commits Alice's transaction and then hands over, and that Bo's instance applies commit. The
+retired validator set is then corrupted and signs a digest that extends its chain from a point before the commit and contains a fail. Alice's instance has not
+received the handover. The epoch number and the signatures are valid, and it applies fail. A corrupted retired validator set of Bo's instance can similarly
+certify a lock that was never made. Rejecting epochs older than the latest handover that the verifier has seen does not prevent this, because the
+adversary need not deliver that handover.
+
+A retired validator set must therefore remain safe as long as some verifier may still accept its certificates. A verifier can shorten this period. Once it has recorded a
+handover, the only statements it needs from the old epoch are those made before the handover, and the chain that ends with the handover contains all of them. \emph{After a handover, a
+statement of the old epoch is therefore accepted only with a Merkle path to the boundary digest.} Accepting such paths is necessary. Otherwise every old statement would have to be certified again by the next
+validator set, and an arbiter that crashed after a handover would block all transactions that it had already decided.
+
+One attack remains, and it targets the validators of a later epoch, which must also verify the history of their own instance. Suppose that all verifiers
+and all validators of epoch 2 have recorded the end of epoch 1, and that the validator set of epoch 1 is corrupted only then. An honest validator of epoch 3 has been offline. It starts from a
+checkpoint in epoch 1 and receives a false handover from epoch 1 to a false validator set, which hands over to the correct validators of epoch 3 with a false boundary
+digest. The validator signs extensions of a false history, in good faith, with a key that every verifier accepts. If enough validators are misled in this way, verifiers
+accept a second chain. Preventing this by corruption bounds alone would require the validator set of epoch 1 to remain safe until the validators of all later epochs have verified the handover, and those are not yet known.
+\emph{Every finality message therefore contains the boundary digest $H$ on which it builds}, and a verifier compares it with its own. The signatures of a misled validator
+then refer to a history that no verifier accepts.
+
+\subsection{Signing and verification rules}
+
+An honest validator obeys two further rules.
+\begin{enumerate}[label=(F\arabic*),leftmargin=2.4em,start=3]
+\item The handover is in the last block of its epoch, and a chain that continues the epoch after it is invalid. It names the epoch $e + 1$ and a validator set
+  with valid quorum parameters.
+\item A validator of epoch $e+1$ starts from the boundary digest $H_e$, whose last block contains the handover, and from the state it commits to. It includes $H_e$ in every
+  finality message, and signs only digests that extend $H_e$ by at least one block.
+\end{enumerate}
+A verifier of $X$, which is another instance or a later validator of $X$, obeys the following two.
+\begin{enumerate}[label=(V\arabic*),leftmargin=2.4em]
+\item A certificate is \emph{valid under} a consensus state and a threshold rule if it is for the epoch $e$ of that state, is signed by at least $\kappa(e)$ distinct validators of its validator set, contains its
+  boundary digest, and is for a digest that adds a block to that one. On a handover receipt that is valid under a consensus state, and that names the next epoch and a validator set with valid
+  quorum parameters, the verifier records the \emph{next consensus state} under that rule: the epoch $e+1$, the validator set, its parameters, and $H_e$. The first
+  one recorded is kept.
+\item For a transaction with descriptor $F$ a verifier starts from $F$'s checkpoint and follows the next consensus states recorded under $F$'s rule as far as they go. We call the result the \emph{verified sequence}. It accepts
+  a statement in two cases: on a certificate that is valid under the last consensus state of the sequence, if the statement was made after the boundary digest in
+  that state; or on a Merkle path to the boundary digest $H_e$ of an earlier epoch $e$ of the sequence, if the statement was made in that epoch.
+\end{enumerate}
+
+\begin{figure*}[t]
+\centering
+\input{figures/validator-set-changes}
+\caption{Verification of $X$ across two handovers, starting from the checkpoint in $F$. Grey blocks are the last of their epochs and contain the
+handovers. Once a handover is recorded, signatures of the retired validator set on anything beyond its boundary digest are rejected.}\label{fig:walk}
+\end{figure*}
+
+Figure~\ref{fig:walk} shows a verified sequence. The height of a statement determines the epoch in which it was made, because the boundary digests fix the lengths of their
+chains. Table~\ref{tab:follow} lists the clauses with an execution that shows each to be necessary. One clause has not been discussed: a signed digest must add a block
+to $H$. If a validator could sign $H$ itself, an unsafe previous validator set could include in the last block of $H$ a second handover that names the epoch
+after next. The validator would then have signed two digests that each end with a handover, this one and later its own, and would be identified as faulty.
+
+\begin{table*}[t]
+\caption{The rules for verifying an instance, and the violation that occurs without each. No validator set has more than $f$ corrupt validators, except where a retired or an unsafe
+one is named. Runs as in Table~\ref{tab:lane}.}\label{tab:follow}
+\centering\small
+\begin{tabularx}{\textwidth}{@{}>{\RR}X>{\RR}Xl@{}}
+\toprule
+Clause omitted & Violation & Run \\
+\midrule
+verification starts at $F$'s checkpoint & a third party's transaction causes disagreement, or forges a lock & H10 \\
+\sub and not at a recorded state with its epoch number & the same & H11 \\
+a consensus state contains the quorum parameters & one corrupt validator per arbiter causes disagreement & H18 \\
+$F$ specifies a rule, not a number & $f$ corrupt validators of a larger validator set cause disagreement & H13 \\
+ & a smaller validator set cannot certify & H14 \\
+the quorum parameters are valid & validators named by an unsafe validator set certify incompatible statements, no evidence & G8 \\
+the listed validators are counted & the same & G9 \\
+a retired validator set stays safe while it may be accepted & it causes disagreement, or forges a lock & H1, H19 \\
+\sub rejecting only epochs older than the latest one seen & the same & H2 \\
+old statements are accepted with a Merkle path & a crashed arbiter blocks its transactions, also those that it has decided & H5 \\
+finality messages contain $H$ & misled later validators sign a second chain & H6, H7 \\
+a digest adds a block to $H$ & honest validators are identified as faulty & G6 \\
+no block of the epoch follows a handover & honest validators are identified as faulty & G6 \\
+the active validator set is safe even if no verifier uses it & a participant applies either outcome & H20 \\
+\bottomrule
+\end{tabularx}
+\end{table*}
+
+\subsection{Safety across validator-set changes}\label{sec:safefor}
+
+With a fixed validator set, safety is a bound on the number of corrupt validators. With changing validator sets the bound has to be stated for particular times.
+
+The consensus state of the first epoch of $X$ is \emph{canonical}. A certificate is \emph{timely} at a moment if it is valid under a canonical consensus state, exists at that moment, and the validator set of
+that state is safe then. It is timely if it is so at some moment. The next consensus state that (V1) derives from a timely handover receipt is canonical as well. The validator set of a canonical consensus state is \emph{active} until a handover receipt that
+is valid under the state exists. $X$ is \emph{correct} under a rule if the validator set of every canonical consensus state is safe as long as it is active, up to and including that moment. A correct instance need not be live. $X$ is \emph{safe for} the transaction $T$ of $F$ if, under $F$'s rule for $X$:
+\begin{enumerate}[label=(S\arabic*),leftmargin=2.4em]
+\item $X$ is correct, and $F$'s checkpoint for $X$ is canonical;
+\item whenever a correct instance of the transaction records a next consensus state under a canonical one of $X$, or accepts a statement on a certificate that is valid under
+  one, the validator set of that consensus state is safe at that moment.
+\end{enumerate}
+The moment in (S2) needs a definition, because the validators of the verifying instance execute a block at different times. It is the first moment at which a certificate of the verifying instance itself, timely at that moment under $F$'s rule for that instance, covers the block in which it uses the foreign
+certificate. By then an honest signer has checked the foreign certificate. (S2) is required from the epoch of $F$'s checkpoint on, and for
+the actions of the instance in any transaction with the same rule. For an instance that keeps its first validator set, both conditions state that this validator set is safe, and correct and safe coincide.
+
+(S1) does not follow from (S2). After $R_1$ has accepted the confirmation of Bo's instance, no other instance of the transaction verifies certificates of Bo's instance any more. If its next validator set is corrupt while
+active, (S2) still holds, and that validator set can apply either outcome. (S1) and (S2) together restore the property we need: \emph{all statements that $X$
+certifies while the respective validator sets are active, and all that a correct instance of the transaction accepts from it, lie on one valid chain}
+(Result~\ref{res:follow}). The proofs of Section~\ref{sec:enough} then apply without change. For an arbiter they need only a canonical checkpoint and (S2).
+
+\para{Termination.} A receipt that one correct instance accepted can be accepted by every other one if the issuing instance has a canonical checkpoint and satisfies (S2). The other instance first records the handovers it lacks, and then accepts the statement on the certificate or on a Merkle path. Without this condition a receipt may be acceptable to one
+instance and not to another. Suppose that Alice's instance certifies the lock of the deed on one chain and a handover on a conflicting chain without it. If Bo's instance receives the handover first, it cannot accept the lock and does not confirm, and the arbiter certifies fail at the deadline.
+If it has confirmed before, it needs no further receipt of Alice's instance. In both cases the payment is released. If participants verified the locks only when they apply an outcome, the arbiter could commit and the payment would stay locked forever.
+
+The confirmations are shown to the later arbiters in a form that does not depend on their records. A \emph{self-contained proof} of a statement consists of the handover receipts from the checkpoint in $F$ on, each valid under the consensus state before it, and a certificate under the last consensus state that covers the statement. It is verified against $F$ alone. (S2) says nothing about such proofs, and no property of safety rests on them.
+
+The termination of a correct participant thus rests on the arbiters alone (Result~\ref{res:live}). Every protocol with this property, agreement and validity needs a certified step between the locks and the decision, such as the confirmation. This holds for two participants as well as for more: before a participant applies $\com$, every other participant must have certified a statement after it learned of the locks (Theorem~\ref{prop:confirm}).
+
+\para{Arbiters that fork at a handover.} An unsafe arbiter $R_1$ can certify two conflicting chains and end one of them with a handover. $R_2$ follows one branch and endorses its outcome. Bo's instance has recorded the handover of the other branch, whose next validator set may be honest and certify the other outcome. It holds no outcome certificate, and stays locked. No rule can avoid this. To Bo's instance the situation looks the same as one in which $R_1$ is safe, a retired validator set of $R_1$ was corrupted late and certified the first branch, and $R_2$ is unsafe. In one case it would have to follow $R_2$, in the other $R_1$. If one safe arbiter is to suffice for agreement, no protocol therefore guarantees termination when one of several arbiters forks in this way, even if every other instance is safe and live (Theorem~\ref{thm:fork}). The two branches identify at least $f+1$ validators of the arbiter as faulty.
+
+\para{Implementing (S2).} There are three ways. First, a retired validator set can remain responsible until every verifier with an open transaction has recorded the handover. A crashed
+verifier extends this period without bound. Second, verifiers accept a checkpoint only for a fixed period, validator sets stay safe for that period after retiring, and a verifier whose
+checkpoint has expired obtains a new one outside the protocol. This requires clocks with bounded drift. It is the rule of the Tendermint light client~\cite{braithwaite2020light} and of its IBC version, where the trusting
+period must be shorter than the unbonding period, during which stake remains slashable~\cite{ibc2026ics}. Here there is no stake, and retired validators are required to protect their
+keys. Third, validators erase their keys on retiring, as with the forward-secure signatures of Kuznetsov and Tonkikh~\cite{kuznetsov2020asynchronous}. If each erases the keys of its epoch before it signs the handover, (S2) can be replaced by (S1): every certificate of the epoch, whenever it is made, is then for a digest on the chain that the handover closed. The members that did not sign the handover still hold their keys, and this is taken into account. For a threshold $\kappa$ and a handover with $q$ of $n$ signers, at most $\kappa + q - n - 1$ members may be corrupt until the handover (\isa{closed_epoch}, \isa{erasing_safe}). Two conflicting branches then prove that the instance was unsafe while active. An arbiter that has forked need not be waited for, and does not block (\isa{termination_with_convictions}). Erasure cannot be audited, and our protocol does not assume it.
+
+\para{Thresholds above the quorum.} The handover receipt that ends the active period needs $\kappa(e)$ signatures, while an instance hands over with its own quorum. With a rule above the quorum, both the end of the active period and
+the progress of the transaction wait for a receipt at $F$'s threshold. If the additional validators never sign the handover, the old validator set remains active forever in this sense, a correct instance must keep it safe forever, and the transaction accepts
+no statement of later epochs. Such an instance is not live at $F$'s threshold.
+
+\section{Accountability across validator-set changes}\label{sec:across}
+
+Suppose that two participants disagree and that the two receipts of $R$ were issued by different validator sets. The receipts may then have no signer in common, and Section~\ref{sec:say} identifies
+nobody. Blaming the later validator set would be wrong. Let an unsafe validator set of epoch 1 of $R$ commit Alice's transaction and end its epoch with a
+state that does not record the commit. The validators of epoch 2 are honest, start from that state as (F4) requires, find that $\com$ is not recorded, and
+certify fail after the deadline. They have followed every rule. An \emph{auditor} has to determine which validator set is at fault, preferably without
+executing the history of $R$.
+
+\para{Locating the faulty validator set.} The rules of Table~\ref{tab:rules} write an outcome into the state and never remove it: the set of committed transactions at $R_1$,
+the endorsed outcome at a later arbiter. The auditor therefore inspects, under each boundary digest between the two statements, the entry for
+$T$ in the state, and finds the first digest at which the record is missing. The cases are the following.
+\begin{itemize}
+\item The two participants verified different validator sets for one epoch. Then one validator set signed two handovers, and their receipts identify its
+  faulty validators. This holds also if both name the same next validator set and only the digests differ.
+\item The earlier statement was accepted on a chain that the recorded boundary digest does not extend. Then one validator set has signed two conflicting chains, or a chain that continues after its
+  own handover.
+\item The earlier statement is on the chain of its epoch's boundary digest, but the state under that digest does not contain the record. Then every signer of the boundary
+  digest signed a state that does not result from its blocks. This is the validator set of epoch 1 in the example.
+\item The record is present under one boundary digest and missing under the next. Then every signer of the later one is corrupt.
+\item The record is present under the last boundary digest. Then every signer of the later statement certified a transition that is invalid from its initial state.
+\end{itemize}
+A fail of $R_1$ leaves no record, and none is needed. A fail is valid only at height $d$ or above and a commit only below, so one of the two was certified at a height at which no valid
+block can contain it. In each case at least $2\kappa - n \ge f + 1$ validators of one validator set are identified, and never an honest one (Result~\ref{res:evidence}).
+
+The same procedure applies to incompatible statements of a participant, for example two locks of one version for different transactions, provided that the two descriptors give the instance the same checkpoint and rule (Appendix~\ref{app:evidence}).
+
+\para{State inherited from an unsafe validator set.} The auditor relies on the fact that two statements treated as incompatible cannot both be certified by honest
+validators \emph{from any initial state}. Since an unsafe validator set chooses the state that the next one starts from, the data structures that hold the state matter.
+
+Consider the set of committed transactions, stored as a sorted list of leaves in which each leaf names the next key, so that a leaf from 10 to 50 proves that 30 is absent. An unsafe validator set hands over two
+overlapping leaves, 10 to 50 and 20 to 60. The honest validators of the next epoch commit the transaction with key 30 and split the first leaf. The second leaf still
+proves that 30 is absent. After the deadline a third party submits it with a request for fail, the honest validators certify fail as well, and they are
+identified as faulty. In a tree in which the key alone determines the position of its entry this cannot happen. After the insertion the root commits to the new entry at the only
+position where the key can occur, whatever the rest of the tree contains.
+
+The tree that holds the blocks is inherited as well. An unsafe validator set can end its epoch with a digest that states a length of five blocks but contains a fail of $T$
+at position ten. The honest validators of the next epoch commit $T$ in the sixth block. A path to position ten then shows a fail that appears to have been made in their epoch. A
+path to a position beyond the length stated in the digest must therefore be rejected.
+
+Finally, an inherited state may be inconsistent, for instance with an object locked for $T$ at a version other than the one $T$ names. For this reason $\st{Apply}$ in Table~\ref{tab:rules}
+checks the version even of a locked object. With these precautions every pair that the auditor uses is incompatible from every initial state (Lemma~\ref{lem:pairs}).
+
+\para{Unavailable state.} An unsafe validator set can sign a boundary digest over a root for which no Merkle path to the entry of $T$ exists, or withhold the state. If the
+entry of $T$ is unavailable where it is needed, the auditor learns that one of the validator sets is at fault, but not which. The precautions also do not guarantee
+liveness: if the position of a transaction in the tree was filled with an unknown hash, no path can be presented, and the transaction blocks although the current validator set is honest and live.
+
+\section{Double spending by an unsafe participant}\label{sec:double}
+
+The results so far concern a single transaction. An unsafe participant can cause further damage by using one object in several transactions. Bridges are the main example, since their users accept claims on objects held at another instance.
+
+Let Alice's instance be unsafe, with eleven corrupt validators out of 31. It certifies the lock of the deed for Bo's transaction with ten honest validators, and for
+a second buyer's transaction with the other ten. Both transactions have safe arbiters and both commit. Each is atomic, and two payments have been transferred for one deed (Figure~\ref{fig:double}).
+
+\begin{figure}[t]
+\centering
+\input{figures/double-spending}
+\caption{Double spending of one object in two transactions, with $n = 31$, $\kappa = 21$ and $b = 11$. Time runs to the right. Every other instance is safe, and each transaction is atomic. The two receipts share eleven signers and
+identify them as faulty, but no rule of the protocol brings the two receipts together.}\label{fig:double}
+\end{figure}
+
+\para{Number of victims.} Consider one version of an object and one validator set with $b$ corrupt validators, where $2\kappa - n \le b < \kappa$. Each lock receipt has at least $\kappa - b$ honest signers, and no honest validator signs two locks of one version. The sets of honest signers are therefore
+disjoint, and at most $\lfloor (n-b)/(\kappa-b) \rfloor$ transactions commit at a safe participant. The bound can be reached: it is two for eleven corrupt validators out of 31 and three for sixteen. From $b = \kappa$ on the number is unbounded, for every protocol in which the other instances process transactions independently
+(Result~\ref{res:double}). The count itself is known. Zeno bounds the number of divergent histories of a replicated service in this way~\cite{singh2009zeno}, and ZLB reads it as a bound on double spending~\cite{ranchal2020zlb}.
+
+A buyer who requires more signatures from the instance that holds the object thus gains twice: more corrupt validators are needed for the first double spend, and fewer victims are possible after it.
+
+\para{Evidence and prevention.} The two lock receipts identify at least $2\kappa - n$ faulty validators, but they belong to different transactions, and no party has a reason to compare
+them. A second instance that co-signs every lock and only checks that each version is locked once does not prevent double spending over successive versions. A second instance that holds the object jointly and executes every operation on it does, as long as one of the two instances is safe. Appendix~\ref{app:double} gives these constructions and their limits.
+
+\section{Formal results}\label{sec:proved}
+
+Table~\ref{tab:status} gives the status of nine results. \emph{Machine-checked} means proved in an Isabelle/HOL development, and \emph{proved on paper} means that the proof is in
+Appendix~\ref{app:full}, which contains the exact statements of all results. The development has two sessions, \isa{Atomic_Commit_Confirmed} for the protocol and \isa{Atomic_Commit_Rosters} for what does not depend on its state machine and for a variant without confirmations. A name that occurs in both is cited for the first.
+
+\begin{table*}[t]
+\caption{Status of the results. The third column gives the full statement and the main theorem of the development.}\label{tab:status}
+\centering\small
+\begin{tabularx}{\textwidth}{@{}r>{\RR}p{0.27\textwidth}>{\RR}p{0.17\textwidth}>{\RR}X@{}}
+\toprule
+ & Result & Status & Full statement, theorem \\
+\midrule
+\ref{res:one} & Accountability of one validator set & machine-checked & \ref{lem:convict}, \ref{lem:closings}, \ref{lem:thresholds}:
+  \isa{lemma_2_contradiction_convicts}, \isa{lemma_20_forks_and_closings_convict}, \isa{proper_rule_meets_both} \\
+\ref{res:follow} & One chain across validator-set changes & machine-checked & \ref{prop:fence}: \isa{proposition_22a}, \isa{proposition_22b_accepted},
+  \isa{proposition_22b_own} \\
+\ref{res:agree} & Agreement & machine-checked & \ref{thm:agree}, \ref{cor:own}: \isa{theorem_3_one_outcome}, \isa{theorem_3_agreement}, \isa{corollary_4} \\
+\ref{res:valid} & Validity & machine-checked & \ref{thm:valid}: \isa{theorem_6_validity} \\
+\ref{res:evidence} & Evidence for every disagreement & machine-checked & \ref{lem:across}, \ref{thm:contain}: \isa{theorem_10_iii}, \isa{lemma_24} \\
+\ref{res:loss} & Containment of losses & machine-checked & \ref{thm:contain}: \isa{theorem_10_i}, \isa{theorem_10_ii_one_object}, \isa{theorem_10_ii_given_up} \\
+\ref{res:live} & Termination, non-triviality, necessity of a step before the decision & machine-checked; the time bounds proved on paper & \ref{thm:term}, \ref{thm:answer}, \ref{thm:fork}, \ref{thm:nontriv}, \ref{prop:confirm}: \isa{termination_whatever_others_do}, \isa{termination_if_arbiters_answer}, \isa{fork_blocks}, \isa{non_triviality}, \isa{unaware_no_commit} \\
+\ref{res:price} & Lower bound on liveness, and its tightness & machine-checked & \ref{thm:lower}, \ref{thm:tight}: \isa{theorem_11_tradeoff}, \isa{theorem_12_every_point} \\
+\ref{res:double} & Double spending & the bound machine-checked; its attainment and the unbounded case proved on paper & \ref{thm:double}: \isa{theorem_13b_lanes} \\
+\bottomrule
+\end{tabularx}
+\end{table*}
+
+\begin{res}[accountability of one validator set]\label{res:one}
+Let two certificates of one validator set in one epoch, each at threshold $\kappa$, be for incompatible statements made in that epoch, or for two conflicting digests,
+or for a digest that ends with the handover and a proper extension of it. Then at least $2\kappa - n$ validators signed both, and none that did is honest. If the quorum parameters are
+valid and $\kappa \ge q$, these are at least $f+1$ validators.
+\rpart{Assumes.} Signatures cannot be forged, digests do not collide, and honest validators obey (F1) to (F4). Any number of validators may be corrupt.
+\rpart{Does not cover.} An honest validator that has lost its record of the last digest it signed. It counts as corrupt.
+\end{res}
+
+\begin{res}[one chain across validator-set changes]\label{res:follow}
+Let $X$ be safe for $T$. Then all statements that correct instances of the transaction accept from $X$ by (V1) and (V2), and all that $X$ certifies while the respective validator sets are active,
+are statements of one valid chain.
+\rpart{Assumes.} (S1) and (S2). Third parties may create transactions with any checkpoint, parameters and rule, retired validator sets may be corrupted as soon as (S2) allows it, and later validators may
+be misled by old checkpoints. Neither (S1) nor (S2) can be dropped (Proposition~\ref{prop:needed}).
+\rpart{Does not cover.} How (S2) is ensured.
+\end{res}
+
+\begin{res}[agreement]\label{res:agree}
+No correct participant applies two outcomes of a transaction. If one arbiter has a canonical checkpoint in $F$ and satisfies (S2), in particular if it is safe for $T$, no two correct participants apply different outcomes. If at most one participant
+is not an arbiter, no two participants that are safe for $T$ apply different outcomes, whichever other instances are unsafe.
+\rpart{Assumes.} The rules of Table~\ref{tab:rules}, with certificates verified by (V1) and (V2) from the checkpoints and rules of $F$.
+\rpart{Does not cover.} Transactions that allow the cooperative termination of Appendix~\ref{app:exit}, for which Theorem~\ref{thm:exit} gives the corresponding statement. Several transactions on one object (Result~\ref{res:double}).
+\end{res}
+
+\begin{res}[validity]\label{res:valid}
+If a correct participant applies $\com$, there is a lock receipt from every participant, and every participant that is safe for $T$ has the lock on its chain and keeps
+the object locked until it applies an outcome.
+\rpart{Assumes.} Nothing about the arbiters.
+\rpart{Does not cover.} An unsafe participant, whose lock receipt need not correspond to a lock.
+\end{res}
+
+\begin{res}[evidence for every disagreement]\label{res:evidence}
+If two correct participants apply different outcomes, then for every arbiter $R$ there is a validator set in one of the two sequences verified from $R$'s checkpoint of which at least $2\kappa - n \ge f + 1$
+validators signed messages that no honest validator signs. An auditor identifies them from the receipts and Merkle paths on the two chains and the entry of $T$ under the boundary digests between the two
+statements, and does not execute any block.
+\rpart{Assumes.} Nothing about the validator sets of $R$. For the auditor, that the entry of $T$ in those states is available.
+\rpart{Does not cover.} Validator sets that withhold the state of their boundary digest. Transactions with cooperative termination, for which Theorem~\ref{thm:exit} has the corresponding statement.
+\end{res}
+
+\begin{res}[containment of losses]\label{res:loss}
+A safe participant changes only the object that $F$ names, and transfers it only by applying $\com$. If it does, and a participant that was to transfer an object in return is safe and
+applied $\fail$, then every arbiter is unsafe.
+\rpart{Assumes.} An effect changes only the object that it names.
+\rpart{Does not cover.} Losses in other transactions. The last claim is for transactions without the cooperative termination of Appendix~\ref{app:exit}.
+\end{res}
+
+\begin{res}[termination and non-triviality]\label{res:live}
+Let every arbiter be safe and live, and let a correct relayer serve the transaction. A live safe participant that has locked applies an outcome at most $C + m(g+1)(C+\delta)$ after the network has stabilized,
+$R_1$ has reached height $d$ and the lock is certified, whatever the other participants do. It also applies an outcome, without this time bound, if the arbiters are unsafe but all answer, provided that no confirmation of its own is forged. If one safe arbiter suffices for agreement, no protocol guarantees termination when one of several arbiters shows two instances conflicting chains at a handover. If all instances are safe and live, all participants lock and confirm, and the confirmations reach $R_1$ in time, every participant applies $\com$. In every protocol in which a participant terminates under these conditions, and which has agreement and validity, a participant applies $\com$ only after every other one has certified a statement with knowledge of the locks.
+\rpart{Assumes.} Instances are live at $F$'s threshold in every epoch that the transaction spans. $C$ bounds the time to certify a request, $\delta$ the delay of the relayer, and $g$ the number of handovers of arbiters that an instance records while one request waits. Without handovers the bound is $(m+1)C + m\delta$.
+\rpart{Machine-checked.} Termination, and non-triviality from the commit of $R_1$ on, for liveness without a clock: an instance eventually certifies a statement about $T$ that remains possible for it. The necessity of the step and the impossibility for arbiters that fork, in the model of the lower bound extended by handovers.
+\rpart{Does not cover.} Transactions that allow the cooperative termination of Appendix~\ref{app:exit}. Leaders of $R_1$ that omit a commit until the deadline, which leads to a valid fail.
+\end{res}
+
+\begin{res}[lower bound on liveness]\label{res:price}
+Consider protocols of deterministic instances that interact only by certified statements. If such a protocol can commit, commits only when all participants have voted, guarantees agreement whenever all participants and $s$
+of the $m$ arbiters are safe, and lets a live participant that has voted terminate whenever $l$ arbiters are live, whatever the other participants do, then~\eqref{eq:price} holds. For every number $m$ of arbiters, every number $k \ge 2$ of participants, and all $s, l \le m$ that satisfy~\eqref{eq:price} there is a protocol
+with these properties.
+\rpart{Assumes.} Partial synchrony. Arbiters that are not participants. The model has no validator sets: an instance is safe or unsafe as a whole.
+\rpart{Does not cover.} Randomized instances, and participants that agree to depend on each other. Evidence, latency and validator-set changes of the protocol that attains the other points.
+\end{res}
+
+\begin{res}[double spending]\label{res:double}
+Let several transactions name one object of an instance $I$ at one version, with all locks made by one validator set of $I$, of which $b$ validators are corrupt. If $2\kappa - n \le b < \kappa$, at most $\lfloor (n-b)/(\kappa-b) \rfloor$ of the transactions are committed
+at a safe participant, and the bound is reached if the agreement protocol inside $I$ lets a validator decide on the votes of $q \le \kappa$ validators. If $b \ge \kappa$, the number is unbounded, although every other instance is safe.
+\rpart{Assumes.} For the bound, nothing about the arbiters. For the unbounded case, that no other instance takes part in two of the transactions, and that each processes a transaction independently of the others.
+\rpart{Does not cover.} Locks made by several validator sets of $I$, and successive versions of the object.
+\end{res}
+
+\para{Scope of the machine-checked statements.}
+The hypotheses of the machine-checked results are satisfied together in an execution of the development in which every instance is safe and both participants apply $\com$ (theory \isa{All_Safe_Commit}: \isa{everybody_safe}, \isa{both_apply_commit}). Those of the theorem on termination are satisfied also in two executions in which the other participant certifies conflicting chains at a handover,
+before the first has confirmed and after it. It applies $\fail$ in one and $\com$ in the other (\isa{Q_applies_fail}, \isa{Q_applies_commit}). The hypotheses of the lower bound are satisfied for every admissible size.
+Two points of this paper go beyond the theorems.
+\begin{itemize}
+\item That the auditor needs only the boundary digests between the two statements is a property of the machine-checked proof and not part of the statement of the theorem.
+\item The necessity of the individual rules in Tables~\ref{tab:lane} and~\ref{tab:follow} is machine-checked where Appendix~\ref{app:full} says so, and is otherwise proved on paper or shown by an execution of the model.
+\end{itemize}
+
+\para{Models and code.} There is no implementation. The gap between the results and an implementation consists of the following.
+\begin{itemize}
+\item In the Isabelle development signatures and hashes are perfect. The dictionaries of an instance are functions of the key, and a Merkle path is represented by the fact that it proves. That the trees of
+  Section~\ref{sec:across} have these properties, also under a root inherited from an unsafe validator set, is machine-checked separately, and no theorem joins the two parts.
+\item An honest validator checks the foreign certificates in a request before it signs the block. This is the only link between instances.
+\item Relayers and time bounds of the protocol of Section~\ref{sec:chain} are not in the development. The lower bound, the protocol that attains it, the necessity of a step before the decision and the impossibility for arbiters that fork are proved there in a separate model, whose instances have no validator sets (Appendix~\ref{app:price}). No theorem joins the two models.
+\item An explicit-state model in Python enumerates the commit protocol, cooperative termination, handovers, the dictionaries and the view protocol of Theorem~\ref{thm:tight} for small configurations. It
+  reproduces every failing execution of Tables~\ref{tab:lane} and~\ref{tab:follow}. Appendix~\ref{app:model} says what the model omits.
+\end{itemize}
+Appendix~\ref{app:impl} lists what the protocol requires of the instances that run it.
+
+\section{Related work}\label{sec:related}
+
+\para{Atomic commit.} Two-phase commit blocks when its coordinator fails, and Skeen characterized the protocols that do not block under crashes~\cite{skeen1981nonblocking}. Gray and Lamport
+replicate the coordinator~\cite{gray2006consensus}. Their list of properties is close to ours, and our non-triviality is the weak form that Guerraoui needs to reduce commit to
+consensus~\cite{guerraoui1995revisiting}. Later work on the cost of commit and on sharded stores~\cite{guerraoui2017fast,chockler2018multishot} assumes crash faults. Zhao replicates the
+coordinator against $f$ Byzantine replicas, which justify a commit by the signed votes of the participants~\cite{zhao2007byzantine}. The lock receipts and confirmations play the same role here, but our participants and
+arbiters are replicated groups that may be unsafe as a whole. In optimistic fair exchange, K\"up\c{c}\"u and Lysyanskaya show that several arbiters that do not communicate with each other cannot replace a trusted one~\cite{kupcu2009multiple}. Our later
+arbiters verify the certificates of the earlier ones, so the result does not apply to them.
+
+\para{Sharding.} OmniLedger, Chainspace, RapidChain and Byzcuit commit across shards of one system~\cite{kokoriskogias2017omniledger,albassam2017chainspace,zamani2018rapidchain,sonnino2019replay}. Their
+atomicity assumes that every shard is safe. Chainspace also asks what evidence a dishonest shard leaves, and answers with an audit that executes the full history again. SpiralShard finalizes a block only after a group of
+shards has endorsed it in sequence, and needs one honest shard per group~\cite{lin2024spiralshard}. Our sequence of arbiters applies that mechanism to a single decision, with a group that the parties designate instead of a random sample.
+
+\para{Cross-chain transactions.} Hashed timelock contracts need synchrony~\cite{herlihy2018swaps}. Herlihy, Liskov and Shrira replace atomicity by the requirement that no compliant party ends up worse off, and give a protocol in which a certified blockchain orders the parties'
+votes~\cite{herlihy2019deals}. Zakhary et al.\ use a witness network for this purpose and assume that it does not fork~\cite{zakhary2019atomic}. Both correspond to our single arbiter. We add the case in which it is unsafe. Zamyatin et al.\ conclude that such
+communication needs a trusted third party or synchrony~\cite{zamyatin2019sok}. In IBC the destination chain is the coordinator~\cite{ibc2026ics}. XCLAIM backs tokens on another chain by collateral~\cite{zamyatin2018xclaim}, which we do not use. Charlotte commits one block to two chains with a quorum that is
+the union of a quorum of each~\cite{sheff2019charlotte}, and Heterogeneous Paxos generalizes this to participants with different trust assumptions~\cite{sheff2020heterogeneous}. This corresponds to our case in which all participants are arbiters, with the validators of both chains in one consensus instance. Containment of losses is the firewall property that
+Ga\v{z}i, Kiayias and Zindros define for sidechains~\cite{gazi2018sidechains}.
+
+\para{Safety and liveness trade-offs.} Lamport stated $N > 2F + M$ for consensus that stays safe with $M$ malicious acceptors and progresses with $F$ failed ones, and that it is tight~\cite{lamport2002lower}. With $F = m - l$ and $M = m - s$ this
+is~\eqref{eq:price}. UpRight and Flexible BFT build on the distinction~\cite{clement2009upright,malkhi2019flexible}. Tas, Tse and Wang prove the inequality and its tightness for ledgers built on ledgers~\cite{tas2024circuit}. A serial composition is safe if either part is, and interchain timestamping
+attains the point $s = 1$, $l = m$ for ledgers in this way~\cite{tas2023interchain}. Their overlay ledger, used as the single arbiter of our protocol, also yields every pair allowed by~\eqref{eq:price} for commit.
+TrustBoost and Alpos et al.\ compose instances and quorum systems in other ways~\cite{sheng2023trustboost,alpos2021trust}.
+
+\para{Light clients.} An IBC client starts from a consensus state chosen by its creator, applies a trust level, which is a fraction of the validator set, and accepts updates within a trusting period that is shorter than the unbonding period~\cite{ibc2026ics}. The Tendermint light client underlying it is specified and
+model-checked by Braithwaite et al.~\cite{braithwaite2020light}. The checkpoint, the threshold rule and the second implementation of (S2) correspond to these three parameters. Agrawal et al.\ verify a sequence of committee handovers in a logarithmic number of steps by locating the first disagreement of two provers~\cite{agrawal2022proofs}.
+These works treat one client. Our rules cover several transactions that share one verifier's record of an instance.
+
+\para{Accountability.} Casper and the work on forensics identify the signers of two conflicting certificates~\cite{buterin2017casper,sheng2021forensics}. Evidence across validator-set changes is known in three forms. IA-CCF identifies at least $f+1$ replicas also when receipts of two configurations conflict, and its auditor obtains the ledger and
+executes it again~\cite{shamis2022iaccf}. Casper requires a supermajority of the old and of the new validator set where they meet, and Gasper bounds the slashable weight by the stake that entered and left between them~\cite{buterin2017casper,buterin2020gasper}, which gives nothing for disjoint sets. The accountable light client of Ciobotaru et al.\ identifies misbehaving
+validators from incompatible messages of one epoch~\cite{ciobotaru2022accountable}. Our auditor covers disjoint validator sets that certified incompatible statements. It inspects a single record and executes nothing, which is possible because no rule removes this record. Certificates
+for two outcomes of a commit need not be for conflicting digests, since an unsafe arbiter can certify both on one chain, so we count signers of incompatible statements. Tas et al.\ show that slashing cannot be guaranteed without further trust assumptions, because validators can withdraw their stake before the violation is
+detected~\cite{tas2022bitcoin}, and Chung and Liu-Zhang show how validators equivocate without risk when the chain itself is to slash them~\cite{chung2026too}. Our evidence is addressed to third parties and does not rely on stake.
+
+\para{Verification.} Gray and Lamport and Al-Bataineh model-check commit protocols~\cite{gray2006consensus,albataineh2017epistemic}. Shapiro, and Lewis-Pye and Shapiro, specify atomic transactions among people's personal
+machines~\cite{shapiro2026grassroots,lewispye2026volition}, where each participant is a single agent.
+
+\para{Novelty.} The following are known: the signature after the decision; accountability by counting common signers; verification from a trusted state, a threshold given as a fraction, and the trusting period; evidence across validator-set changes in the three forms above; serial endorsement;
+inequality~\eqref{eq:price} and its attainment for consensus and for ledgers; and the bound on the number of victims of a double spend~\cite{singh2009zeno,ranchal2020zlb}. The following are new in this setting: the sequence of arbiters with participants that verify every certificate, and the lower
+bound~\eqref{eq:price} for atomic commit. We have not found the following elsewhere: evidence against one of several disjoint validator sets that certified incompatible statements, obtained from one record without re-execution; and the rules of Section~\ref{sec:roster} for transactions that share a verifier's record, with the executions that show them
+necessary and a machine-checked proof that they are sufficient.
+
+\section{Limitations}\label{sec:limits}
+
+\para{Omission faults leave no evidence.} An arbiter that stops, or that omits a commit until the deadline, signs no incompatible statements. Neither does an instance that certifies a lock and never transfers the object.
+
+\para{One arbiter can block.} Agreement needs one safe arbiter, but termination needs an answer of every arbiter. One that is silent, or that forks at a handover, can leave a correct participant locked. Both are unavoidable if one safe arbiter is to suffice (Theorems~\ref{thm:lower} and~\ref{thm:fork}), the second as long as retired validator sets can be corrupted (Section~\ref{sec:safefor}).
+
+\para{Any participant can cause a fail.} A participant that does not lock or does not confirm makes the transaction fail at the deadline. The objects of the others are then released, and nothing shows who caused the failure (Appendix~\ref{app:attacks}).
+
+\para{Joint custody excludes cooperative termination.} An object can be held by two instances to prevent double spending (Appendix~\ref{app:double}), and a transaction can allow its participants to terminate without the arbiters (Appendix~\ref{app:exit}). With both, the two custodians can apply different outcomes and a participant can stay locked, although every instance is safe and live.
+
+\para{No compensation.} Evidence supports the exclusion of validators or instances. There is no stake from which a loss could be compensated.
+
+\para{Tokens that represent remote objects.} If a commit creates at a safe instance a token that represents an object at an unsafe one, every later holder of the token depends on an instance that it did not choose. Effects that change only the instance's own
+object exclude this.
+
+\para{Exposure to a shared arbiter.} An unsafe arbiter affects every open transaction that designates it. A participant can limit the total value that it keeps locked under one arbiter.
+
+\para{Reproducibility and disclosure.} The companion archive contains the Isabelle theories with their session file, the explicit-state model with its saved
+output, the scripts that compute the tables of runs and the figures in the text, and the internal review reports. Under the IACR Policy on the Use of Artificial Intelligence Tools, this article is designated \textbf{Predominantly AI-generated work}: AI systems (Anthropic Claude, Google Gemini and OpenAI Codex) performed the bulk of the technical derivations, mechanized Isabelle/HOL theories, explicit-state software, internal audits and drafting under Ember Arlynx's problem formulation, architectural direction and critique. Ember Arlynx takes full responsibility for the work's content and integrity. This preprint has not undergone
+external peer review or a production security audit, and the software must not be used to protect anything of
+value.
+
+{\footnotesize
+\bibliographystyle{abbrvunsrt}
+\bibliography{refs}
+}
+
+\appendix
+\input{appendix-a}
+\input{appendix-b}
+
+\end{document}
