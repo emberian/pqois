@@ -1,22 +1,24 @@
 # Deposit description
 
 **Title.** Who Must Be Safe for an Atomic Step?
-**Subtitle.** Atomic commit across independent Byzantine fault-tolerant instances
+**Subtitle.** Positives and negatives under proof-checked ledgers, closed-epoch handovers, and cross-authority atomic commit
 **Author.** Ember Arlynx
 **Series and version.** Preprint v0.1.0, December 2026
 **Type.** Preprint, with a companion archive
 
 ## Abstract
 
-Atomic commit across independent Byzantine fault-tolerant (BFT) state machines, as in a cross-chain exchange, must tolerate the failure of a whole instance: an instance in which more than a third of the validators are corrupt can certify conflicting outcomes. We present an atomic commit protocol in which the participants designate a chain of m arbiter instances and verify every finality certificate themselves, also across validator-set changes. We establish three properties. Safety: correct participants never apply different outcomes if at least one arbiter is safe, with no assumption on the others. Accountability: any disagreement yields transferable evidence that identifies, at every arbiter, more than f misbehaving members of one validator set, without re-executing any ledger. Liveness: a correct participant that has locked its object terminates if all m arbiters are safe and live, whatever the other participants do. We prove that a requirement of this kind is inherent: in any protocol whose agreement requires s safe arbiters and whose termination requires l live ones, l > m/2 and s >= 2(m-l)+1. We show that every such pair (s, l) is achievable. Safety, validity, accountability, termination without its time bound, the lower bound and its tightness are machine-checked in Isabelle/HOL.
+When state transitions, user signatures, conservation laws, circuit upgrades, and foreign-chain finality receipts are checked by recursive zero-knowledge proofs, a ledger ceases to require validators for execution validity. What no mathematical proof over a local witness can establish is a negative about the world---that no conflicting history was certified elsewhere, that nothing arrived before a deadline, or that a retired roster signed nothing after handing over---or a promise to hold data or release threshold keys. Subtracting existential proofs leaves a four-operation witness authority (seal, cut and custody, lane, release) whose common hot path is single-writer consistent broadcast. We implement its signing layer with position-bound one-time hash votes in a puncturable tree written to durable storage before transmission (Rule P), converting lost vote records from Byzantine equivocation into crash faults (n >= 3f + 2c + 1), cutting steady-state inbound slot traffic to 44.4 kB at n = 31 (42% of MAC-core + ML-DSA), and pairing with sparse per-epoch ML-DSA-65 cut keys aggregated across 100 instances into one 111.6 kB transparent lattice proof. Across independent authorities whose validator sets change, we present an arbiter-chain atomic commit protocol with 1-safe-arbiter agreement, a 9-case non-re-executing cross-epoch auditor, and tight (m, l, s) safety-liveness bounds (l > m/2, s >= 2(m-l)+1). Finally, we prove that erasing epoch keys before signing a handover closes the epoch whenever b <= kappa + q - n - 1, discharging retired-set safety assumptions and allowing self-convicted arbiters to count for both outcomes (Rule W) so handover forks never block termination. Single- and multi-epoch accountability, closed epochs, arbiter-chain atomic commit, confirmation necessity, handover-fork blocking without erasure, convicted-arbiter termination, key-addressed dictionaries, and the (m, l, s) trade-off are machine-checked in Isabelle/HOL across three sessions (Atomic_Commit_Rosters, Atomic_Commit_Confirmed, Atomic_Commit_Erased); real-time latency formulas and cryptographic hash/lattice reductions are unmechanized arguments.
 
 ## Keywords
 
-atomic commit; Byzantine fault tolerance; cross-chain transactions; accountability; validator-set changes; light clients; lower bound; safety and liveness; Isabelle/HOL; machine-checked proof; model checking
+atomic commit; Byzantine fault tolerance; proof-checked ledgers; accountability; validator-set changes; closed epochs; one-time signatures; puncturable trees; light clients; safety and liveness lower bounds; Isabelle/HOL; model checking
 
 ## Companion papers cited
 
-- When May a Validator Release Its Share? (the release rule used for payloads encrypted to an outcome)
+- When May a Validator Release Its Share? Threshold key release on the outcome of BFT consensus (doi:10.5281/zenodo.25568603)
+- Threshold Release Without a Ceremony: Committed ML-KEM key schedules, and their secrecy when corruption follows the ciphertext (doi:10.5281/zenodo.25568605)
+- Shuffling Shamir Shares with Public Matchings: A switching network with a proved mixing bound and optimistic reconstruction (doi:10.5281/zenodo.25568669)
 
 ## Licence
 
@@ -24,22 +26,18 @@ Text: Creative Commons Attribution 4.0, as in the record of the earlier preprint
 
 ## Contents of the archive
 
-- `paper/`: the source and the PDF
-- `isabelle/`: the theories of the sessions `Atomic_Commit_Rosters` and `Atomic_Commit_Confirmed`, the session file and the build record
-- `pqois/`: the explicit-state model with its saved output, the script that fills the tables of runs from it, and the script for the figures in the text
-- `reports/`: what is machine-checked and what the proofs found, and the internal review reports
+- `paper/`: the LaTeX source, TikZ figures, bibliography, and compiled `main.pdf`
+- `isabelle/`: the Isabelle2026 theories of `Atomic_Commit_Rosters`, `Atomic_Commit_Confirmed`, and `Atomic_Commit_Erased` (`Sealed.thy`, `Convictions.thy`, `Unsafe_First_Arbiter.thy`, `Blocked_And_Erasing.thy`), the session `ROOT` file, and build records
+- `pqois/`: the explicit-state Python transition-system checker, handover-erasure and `Rule W` convicted-arbiter scripts (`erasure.py`, `03-layer-budget.py`, `03-layer-rulew.py`), saved outputs, and table/figure generators
+- `pqtr-sched/`: the GGM puncturable vote tree, WOTS+C position-bound one-time voter, epoch erasure, and durable crash-point test suite (`tests/votes.rs`, `tests/erasure.rs`)
+- `reports/`: mechanized theorem concordance and internal review reports
 - `reproduce.sh`: every rerun by name; `SHA256SUMS`
 
 ## Known limitations of this draft
 
-- Termination needs an answer of every arbiter. An arbiter that is silent, or that forks at a change of its validator set, can leave a correct participant locked. Any participant can cause a fail by not locking or not confirming, and nothing shows who did.
-- Termination is machine-checked without its time bound, which is proved on paper. Non-triviality is machine-checked from the commit of the first arbiter on.
-- The necessity of a certified step before the decision (Theorem A.17) and the impossibility for arbiters that fork (Theorem A.16) are machine-checked in a model without validator sets, which no theorem joins to that of the protocol. That the hypotheses of the first are consistent is shown by a trivial protocol only.
-- Joint custody of an object cannot be combined with cooperative termination: this fails even if every instance is safe.
-- Omission leaves no evidence, and a validator set that withholds a boundary state prevents the attribution of a fault.
-- An unsafe participant can use one object in several transactions. The bound on their number is for one validator set and one version.
-- The safety of a retired validator set for as long as it may be accepted is an assumption that the instances have to ensure.
-- In the Isabelle development signatures and hashes are perfect, and the dictionaries of an instance are functions of the key.
-- There is no implementation.
-- The novelty statements rest on a literature search with the gaps listed in the paper's notes.
-- No external review has taken place.
+- Real-time latency formulas, Rule W agreement at interior (m, l, s) PBFT-view points, optional confirmation-step removal under closed epochs, convictions from unverified signatures inside syntactically well-formed blocks, and cryptographic reductions for GGM puncturing, WOTS+C, and Dovetail Module-SIS/LWE aggregation are unmechanized arguments (symbolic signatures and hashes are used in Isabelle).
+- By the (m, l, s) lower bound at s = 1 (l = m), a completely silent crashed arbiter blocks unilateral termination unless cooperative termination is enabled. An unsafe validator set that withholds the blocks or state dictionary under a recorded boundary digest prevents cross-epoch fault attribution and counts as silent for Rule W catch-up. Any participant can cause fail before confirming without attribution.
+- The mechanized Rule W simulation assumes `sound_excuses` (satisfied whenever descriptors agree on canonical checkpoints) and does not join the abstract handover lower-bound model (`Confirm_Needed`, `Fork_Blocks`) to the validator-set protocol model by a formal bridge theorem.
+- Joint custody of an object cannot be combined with cooperative termination even when every instance is safe and live. Single-version double-spending bounds apply within one validator set and one object version.
+- Closed epochs rest on honest validators physically erasing punctured keys before releasing handover signatures, with zero pre-puncture disk snapshots or key rollbacks.
+- No external peer review or production security audit has taken place.
