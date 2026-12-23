@@ -28,6 +28,7 @@ session Atomic_Commit_Confirmed in confirmed = Atomic_Commit_Rosters +
   description "Atomic commit with confirmations: termination whatever the other participants do"
   options [document = false]
   theories
+    Closed_Epochs
     Confirm_Machine
     Confirm_Rules
     Confirm_Agreement
@@ -40,3 +41,13 @@ session Atomic_Commit_Confirmed in confirmed = Atomic_Commit_Rosters +
     Fork_At_Arbiter
     All_Safe_Commit
     Confirm_Needed
+    Fork_Blocks
+
+session Atomic_Commit_Erased in erased = Atomic_Commit_Confirmed +
+  description "Atomic commit across instances that erase their keys at a handover, and arbiters that can be convicted"
+  options [document = false]
+  theories
+    Sealed
+    Convictions
+    Unsafe_First_Arbiter
+    Blocked_And_Erasing

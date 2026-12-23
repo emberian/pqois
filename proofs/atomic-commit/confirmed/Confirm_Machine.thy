@@ -1,5 +1,5 @@
 (* The state machine of a transaction with confirmations. A participant that has locked verifies the lock receipts of all participants and certifies
-   that it did (Confirm). The first arbiter commits on the confirmations. To apply a commit a participant needs its own confirmation and the arbiters'
+   that it did (Confirm). The first arbiter commits on the confirmations. A later one endorses a commit only with self-contained proofs of them. To apply a commit a participant needs its own confirmation and the arbiters'
    receipts, and no statement of another participant. In a cooperative termination it takes an outcome from another participant together with the
    arbiters' certificates and the handovers that lead to them. *)
 theory Confirm_Machine
@@ -48,7 +48,7 @@ datatype (dead 'x, dead 'm, dead 'd, dead 'o, dead 'w) request =
   | Apply "('x, 'm, 'd, 'o, 'w) founding" outcome "'x \<Rightarrow> ('m, 'd) receipt"
   | Commit "('x, 'm, 'd, 'o, 'w) founding" "'x \<Rightarrow> ('m, 'd) receipt"
   | Decide_Fail "('x, 'm, 'd, 'o, 'w) founding"
-  | Endorse "('x, 'm, 'd, 'o, 'w) founding" outcome "'x \<Rightarrow> ('m, 'd) receipt"
+  | Endorse "('x, 'm, 'd, 'o, 'w) founding" outcome "'x \<Rightarrow> ('m, 'd) receipt" "'x \<Rightarrow> ('m, 'd) dossier"
   | Freeze "('x, 'm, 'd, 'o, 'w) founding"
   | Exit "('x, 'm, 'd, 'o, 'w) founding" outcome "'x \<Rightarrow> outcome option \<times> ('m, 'd) receipt"
       "'x \<Rightarrow> ('m, 'd) dossier"
@@ -84,7 +84,7 @@ fun emits :: "('x, 'm, 'd, 'o, 'w) request \<Rightarrow> ('x, 'm, 'd, 'o, 'w) st
 | "emits (Apply F oc \<Phi>) = Some (In F oc)"
 | "emits (Commit F \<Gamma>) = Some (Decided F Com)"
 | "emits (Decide_Fail F) = Some (Decided F Fail)"
-| "emits (Endorse F oc \<Psi>) = Some (Endorsed F oc)"
+| "emits (Endorse F oc \<Psi> \<Theta>) = Some (Endorsed F oc)"
 | "emits (Freeze F) = Some (Out F)"
 | "emits (Exit F oc \<Omega> \<Delta>) = Some (Exited F oc)"
 | "emits _ = None"
@@ -185,9 +185,10 @@ fun exec :: "'x \<Rightarrow> nat \<Rightarrow> ('x, 'm, 'd, 'o, 'w) lane_state 
       then Some (s\<lparr>committed := insert F (committed s)\<rparr>) else None)"
 | "exec I h s (Decide_Fail F) =
      (if wf_founding F \<and> I = hd (arbs F) \<and> deadline F \<le> h \<and> F \<notin> committed s then Some s else None)"
-| "exec I h s (Endorse F oc \<Psi>) =
+| "exec I h s (Endorse F oc \<Psi> \<Theta>) =
      (if wf_founding F \<and> I \<in> set (tl (arbs F)) \<and> endorsed s F = None
         \<and> (\<forall>R \<in> set (takeWhile (\<lambda>R. R \<noteq> I) (arbs F)). shown s F R (says F R oc) (\<Psi> R))
+        \<and> (oc = Com \<longrightarrow> (\<forall>J \<in> set (parts F). cited F J (Confirmed F) (\<Theta> J)))
       then Some (s\<lparr>endorsed := (endorsed s)(F := Some oc)\<rparr>) else None)"
 | "exec I h s (Freeze F) =
      (let x = objects s (obj F I) in

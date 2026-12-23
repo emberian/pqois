@@ -170,7 +170,8 @@ def successors(c, S):
         for i, r in enumerate(arbs):
             for o in (C, F):
                 if i:
-                    enabled = prefix(c, certs, T, o, i)
+                    enabled = prefix(c, certs, T, o, i) and (
+                        o == F or confirmed(c, certs, T))
                 elif o == C:
                     enabled = G[r] < c.deadline and confirmed(c, certs, T)
                 else:
@@ -178,7 +179,7 @@ def successors(c, S):
                 if r in c.unsafe:
                     said = any((r, "dec", T, x) in certs
                                and prefix(c, certs, T, x, i)
-                               and (i or x == F or confirmed(c, certs, T))
+                               and (x == F or confirmed(c, certs, T))
                                for x in (C, F))
                     emit([(r, "dec", T, o)],
                          enabled and not said and r not in c.dead)
@@ -306,8 +307,7 @@ def report():
                     want = set()
                     if len(P - u) > 1 and (R <= u or exit and k > 2 and P & u):
                         want.add("A1")
-                    if not exit and P - u - d and (
-                            R & d or m > 1 and "R1" in u):
+                    if not exit and P - u - d and R & d:
                         want.add("A3")
                     if exit and not u and d and P - d:
                         want.add("A3")
@@ -321,8 +321,7 @@ def report():
                   f"A1 without evidence {bare}")
     print("   Prediction. Chain: A1 fails iff every arbiter is unsafe and two "
           "participants are safe,\n"
-          "     A3 iff an arbiter is dead, or the first of several is unsafe. "
-          "Exit: A1 fails iff two "
+          "     A3 iff an arbiter is dead. Exit: A1 fails iff two "
           "participants are safe and every arbiter\n"
           "     is unsafe, or k = 3 and a participant is; with all safe and "
           "nobody obliged to begin the\n"
@@ -367,7 +366,7 @@ def report():
             for d in subsets(P | R):
                 bad, _, size = run(Cfg(L, u, d, last=True))
                 want = {"A1"} if not P & u and R <= u else set()
-                if P - u - d and (R & d or m > 1 and "R1" in u):
+                if P - u - d and R & d:
                     want.add("A3")
                 n, states, miss = n + 1, states + size, miss + (bad != want)
     good &= not miss

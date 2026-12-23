@@ -42,9 +42,10 @@ proof -
     case False then show ?thesis using b recorded_relied[OF V(3)] unfolding backed_def by blast
   qed
   then obtain t where "relies F V t X E c" by blast
-  from relied_timely[OF _ V(1,2) this E] X b obtain t0 where "inst.timely X (rule F X) t0 E c"
-    unfolding anchored_for_def backed_def by blast
-  then show ?thesis using E b unfolding evident_def backed_def by blast
+  from relied_covered[OF _ V(1,2) this E] X b have "inst.covered X (rule F X) E c" unfolding anchored_for_def backed_def by blast
+  then obtain t0 c0 where c0: "inst.timely X (rule F X) t0 E c0" "prefix (chain (cdig c)) (chain (cdig c0))" unfolding inst.covered_def by blast
+  then have "mach.holds_at (cdig c0) h (carries st)" using b unfolding backed_def mach.holds_at_def by (auto simp: prefix_def nth_append)
+  then show ?thesis using E b c0(1) unfolding evident_def backed_def by blast
 qed
 
 text \<open>The successors that a verifier has recorded for true entries are true.\<close>
@@ -63,28 +64,36 @@ proof (intro allI impI, elim conjE)
     by (rule prestate_succs[where l' = "[]", OF _ on_chain_seq[OF V(3)] s]) simp
   then obtain c where c: "recorded_on D X (rule F X) E c E'" by blast
   obtain t where "relies F V t X E c" using recorded_relied[OF V(3) c] by blast
-  from relied_timely[OF _ V(1,2) this E] X c show "\<exists>t c. inst.timely X (rule F X) t E c \<and> closes' c E'"
-    unfolding anchored_for_def recorded_on_def by blast
+  from relied_covered[OF _ V(1,2) this E] X c have "inst.covered X (rule F X) E c" unfolding anchored_for_def recorded_on_def by blast
+  then show "\<exists>t c. inst.timely X (rule F X) t E c \<and> closes' c E'" using inst.covered_closes c unfolding recorded_on_def by blast
 qed
 
-text \<open>\<open>catches_up F I s s'\<close>: \<open>I\<close> goes from \<open>s\<close> to \<open>s'\<close> by recording successors on certificates that exist, at any heights.\<close>
+text \<open>\<open>catches_up F I s s'\<close>: \<open>I\<close> goes from \<open>s\<close> to \<open>s'\<close> by recording successors on certificates that exist, at any heights. For an instance that can be followed these are
+  certificates that are covered; a certificate that is not is one that nobody relies on, by \<open>followed_for\<close>.\<close>
+
+definition fair :: "('x, 'm, 'd, 'o, 'w) founding \<Rightarrow> 'x \<Rightarrow> nat \<Rightarrow> ('m, 'd) entry \<Rightarrow> ('m, 'd) cert \<Rightarrow> bool" where
+  "fair F Y t E c \<longleftrightarrow> inst.exists_at Y t c \<and> counts' (rule F Y) E c
+     \<and> (anchored_for F Y \<and> true_of Y (rule F Y) E \<and> epoch (anchor F Y) \<le> epoch E \<longrightarrow> inst.covered Y (rule F Y) E c)"
+
+lemma timely_fair: "inst.timely Y (rule F Y) t E c \<Longrightarrow> fair F Y t E c"
+  unfolding fair_def using inst.timely_covered unfolding inst.timely_def by blast
 
 definition catches_up :: "('x, 'm, 'd, 'o, 'w) founding \<Rightarrow> 'x \<Rightarrow> ('x, 'm, 'd, 'o, 'w) lane_state \<Rightarrow> ('x, 'm, 'd, 'o, 'w) lane_state \<Rightarrow> bool" where
-  "catches_up F I = (\<lambda>s s'. \<exists>Y E c E' t. inst.timely Y (rule F Y) t E c \<and> (\<forall>h. exec I h s (Record Y (rule F Y) E c E') = Some s'))\<^sup>*\<^sup>*"
+  "catches_up F I = (\<lambda>s s'. \<exists>Y E c E' t. fair F Y t E c \<and> (\<forall>h. exec I h s (Record Y (rule F Y) E c E') = Some s'))\<^sup>*\<^sup>*"
 
 lemma record_effect:
-  assumes "inst.timely Y (rule F Y) t E c" "\<forall>h. exec I h s (Record Y (rule F Y) E c E') = Some s'"
+  assumes "fair F Y t E c" "\<forall>h. exec I h s (Record Y (rule F Y) E c E') = Some s'"
   shows "objects s' = objects s" "refused s' = refused s" "\<And>X \<kappa> E0 E1. succs s X \<kappa> E0 = Some E1 \<Longrightarrow> succs s' X \<kappa> E0 = Some E1"
-    "knows_true F X s \<Longrightarrow> knows_true F X s'"
+    "\<lbrakk>anchored_for F X; knows_true F X s\<rbrakk> \<Longrightarrow> knows_true F X s'"
 proof -
   have e: "succs s Y (rule F Y) E = None" "closes' c E'"
     "s' = s\<lparr>succs := (succs s)(Y := (succs s Y)(rule F Y := (succs s Y (rule F Y))(E := Some E')))\<rparr>"
     using assms(2) by (auto split: if_split_asm)
   show "objects s' = objects s" "refused s' = refused s" using e(3) by simp_all
   show "succs s X \<kappa> E0 = Some E1 \<Longrightarrow> succs s' X \<kappa> E0 = Some E1" for X \<kappa> E0 E1 using e(1) unfolding e(3) by auto
-  show "knows_true F X s \<Longrightarrow> knows_true F X s'"
+  show "\<lbrakk>anchored_for F X; knows_true F X s\<rbrakk> \<Longrightarrow> knows_true F X s'"
   proof -
-    assume k: "knows_true F X s"
+    assume an: "anchored_for F X" and k: "knows_true F X s"
     show ?thesis unfolding knows_true_def
     proof (intro allI impI, elim conjE)
       fix E0 E1 assume a: "true_of X (rule F X) E0" "epoch (anchor F X) \<le> epoch E0" "succs s' X (rule F X) E0 = Some E1"
@@ -92,7 +101,8 @@ proof -
       proof (cases "succs s X (rule F X) E0")
         case None
         then have "X = Y" "E0 = E" "E1 = E'" using a(3) unfolding e(3) by (auto split: if_split_asm)
-        then show ?thesis using assms(1) e(2) by blast
+        then have "inst.covered X (rule F X) E c" "counts' (rule F X) E c" using an a(1,2) assms(1) unfolding fair_def by blast+
+        from inst.covered_closes[OF this e(2)] show ?thesis using \<open>E0 = E\<close> \<open>E1 = E'\<close> by blast
       next
         case (Some E2)
         then have "succs s' X (rule F X) E0 = Some E2" using e(1) unfolding e(3) by auto
@@ -105,11 +115,11 @@ qed
 
 lemma catches_up_effect:
   "catches_up F I s s' \<Longrightarrow> objects s' = objects s \<and> refused s' = refused s \<and> (\<forall>X \<kappa> E0 E1. succs s X \<kappa> E0 = Some E1 \<longrightarrow> succs s' X \<kappa> E0 = Some E1)
-     \<and> (\<forall>X. knows_true F X s \<longrightarrow> knows_true F X s')"
+     \<and> (\<forall>X. anchored_for F X \<and> knows_true F X s \<longrightarrow> knows_true F X s')"
   unfolding catches_up_def
 proof (induction rule: rtranclp_induct)
   case (step s1 s2)
-  then obtain Y E c E' t where r: "inst.timely Y (rule F Y) t E c" "\<forall>h. exec I h s1 (Record Y (rule F Y) E c E') = Some s2" by blast
+  then obtain Y E c E' t where r: "fair F Y t E c" "\<forall>h. exec I h s1 (Record Y (rule F Y) E c E') = Some s2" by blast
   show ?case using step.IH record_effect[OF r] by simp
 qed simp
 
@@ -149,7 +159,7 @@ qed
 text \<open>A verifier can be led to any true entry from the anchor on.\<close>
 
 lemma climb:
-  assumes E: "true_of X (rule F X) E"
+  assumes E: "true_of X (rule F X) E" and an: "anchored_for F X"
   shows "\<lbrakk>epoch E = epoch E0 + n; true_of X (rule F X) E0; epoch (anchor F X) \<le> epoch E0; walks s X (rule F X) (anchor F X) E0; knows_true F X s\<rbrakk>
     \<Longrightarrow> \<exists>s'. catches_up F I s s' \<and> walks s' X (rule F X) (anchor F X) E"
 proof (induction n arbitrary: E0 s)
@@ -170,10 +180,10 @@ next
     obtain t c E1 where c: "inst.timely X ?\<kappa> t E0 c" "closes' c E1" using next_true[OF E Suc.prems(2)] Suc.prems(1) by auto
     define s1 where "s1 = s\<lparr>succs := (succs s)(X := (succs s X)(?\<kappa> := (succs s X ?\<kappa>)(E0 := Some E1)))\<rparr>"
     have r: "\<forall>h. exec I h s (Record X ?\<kappa> E0 c E1) = Some s1" using None c unfolding inst.timely_def s1_def by simp
-    then have u: "catches_up F I s s1" unfolding catches_up_def using c(1) by (intro r_into_rtranclp) blast
+    then have u: "catches_up F I s s1" unfolding catches_up_def using timely_fair[OF c(1)] by (intro r_into_rtranclp) blast
     have "succs s1 X ?\<kappa> E0 = Some E1" by (simp add: s1_def)
-    moreover have "walks s1 X ?\<kappa> (anchor F X) E0" by (rule walks_mono[OF Suc.prems(4)]) (rule record_effect(3)[OF c(1) r])
-    ultimately show ?thesis using u closes_true[OF Suc.prems(2) c] record_effect(4)[OF c(1) r Suc.prems(5)] by blast
+    moreover have "walks s1 X ?\<kappa> (anchor F X) E0" by (rule walks_mono[OF Suc.prems(4)]) (rule record_effect(3)[OF timely_fair[OF c(1)] r])
+    ultimately show ?thesis using u closes_true[OF Suc.prems(2) c] record_effect(4)[OF timely_fair[OF c(1)] r an Suc.prems(5)] by blast
   qed
   then obtain s1 E1 where s1: "s1 = s \<or> catches_up F I s s1" "succs s1 X ?\<kappa> E0 = Some E1" "true_of X ?\<kappa> E1" "epoch E1 = Suc (epoch E0)"
     "knows_true F X s1" "walks s1 X ?\<kappa> (anchor F X) E0" by blast
@@ -213,7 +223,7 @@ qed
 text \<open>The two together, for finitely many statements of any instances with true anchors and (S2).\<close>
 
 theorem all_can_be_shown:
-  assumes "finite S" "\<forall>(X, st) \<in> S. evident F X st" "\<forall>(X, st) \<in> S. true_of X (rule F X) (anchor F X) \<and> knows_true F X s"
+  assumes "finite S" "\<forall>(X, st) \<in> S. evident F X st" "\<forall>(X, st) \<in> S. anchored_for F X \<and> knows_true F X s"
   shows "\<exists>s'. catches_up F I s s' \<and> (\<forall>(X, st) \<in> S. \<exists>\<rho>. shown s' F X st \<rho> \<and> (\<forall>E c h. \<rho> = By_Cert E c h \<longrightarrow> (\<exists>t. inst.exists_at X t c)))"
 proof -
   have "\<forall>x \<in> S. \<exists>E t c h. true_of (fst x) (rule F (fst x)) E \<and> epoch (anchor F (fst x)) \<le> epoch E \<and> inst.timely (fst x) (rule F (fst x)) t E c
@@ -229,13 +239,14 @@ proof -
   next
     case (insert x T)
     then obtain s1 where s1: "catches_up F I s s1" "\<forall>x \<in> T. walks s1 (fst x) (rule F (fst x)) (anchor F (fst x)) (E x)" by auto
-    have a: "true_of (fst x) (rule F (fst x)) (anchor F (fst x))" "knows_true F (fst x) s" using assms(3) insert.prems by (auto simp: case_prod_beta)
+    have a: "true_of (fst x) (rule F (fst x)) (anchor F (fst x))" "knows_true F (fst x) s" and an: "anchored_for F (fst x)"
+      using assms(3) insert.prems unfolding anchored_for_def by (auto simp: case_prod_beta)
     have xe: "true_of (fst x) (rule F (fst x)) (E x)" "epoch (anchor F (fst x)) \<le> epoch (E x)" using e[of x] insert.prems by simp_all
     have w0: "walks s1 (fst x) (rule F (fst x)) (anchor F (fst x)) (anchor F (fst x))" unfolding walks_def by simp
     have ep: "epoch (E x) = epoch (anchor F (fst x)) + (epoch (E x) - epoch (anchor F (fst x)))" using xe(2) by simp
-    have k1: "knows_true F (fst x) s1" using catches_up_effect[OF s1(1)] a(2) by blast
+    have k1: "knows_true F (fst x) s1" using catches_up_effect[OF s1(1)] a(2) an by blast
     obtain s2 where s2: "catches_up F I s1 s2" "walks s2 (fst x) (rule F (fst x)) (anchor F (fst x)) (E x)"
-      using climb[OF xe(1) ep a(1) order_refl w0 k1] by blast
+      using climb[OF xe(1) an ep a(1) order_refl w0 k1] by blast
     have "walks s2 (fst y) (rule F (fst y)) (anchor F (fst y)) (E y)" if "y \<in> T" for y
       by (rule walks_mono[OF bspec[OF s1(2) that]]) (use catches_up_effect[OF s2(1)] in blast)
     moreover have "catches_up F I s s2" using s1(1) s2(1) unfolding catches_up_def by (rule rtranclp_trans)
@@ -354,8 +365,8 @@ theorem cooperative_termination_enabled:
 proof -
   note ver = locked_version(1)[OF I(2) lk(1)] and Ip = locked_version(2)[OF I(2) lk(1)] and wf = locked_version(3)[OF I(2) lk(1)]
   have IL: "I \<in> in_lane F" using Ip unfolding in_lane_def by simp
-  have kn: "true_of X (rule F X) (anchor F X) \<and> knows_true F X (state D)" if "X \<in> set (parts F)" for X
-    using on_chain_knows[OF _ IL I] anch that unfolding anchored_for_def by blast
+  have kn: "anchored_for F X \<and> knows_true F X (state D)" if "X \<in> set (parts F)" for X
+    using on_chain_knows[OF _ IL I] anch that by blast
   define ok where "ok = (\<lambda>s' X st \<rho>. shown s' F X st \<rho> \<and> (\<forall>E c h. \<rho> = By_Cert E c h \<longrightarrow> (\<exists>t. inst.exists_at X t c)))"
   have uo: "\<exists>t. inst.exists_at Y t c" if "\<And>J. J \<in> set (parts F) - {I} \<Longrightarrow> ok s' J (st J) (\<omega> J)" "(Y, \<kappa>, E, c) \<in> uses I (Exit F oc (\<lambda>J. (v J, \<omega> J)) \<Delta>)"
     for s' and st :: "'x \<Rightarrow> ('x, 'm, 'd, 'o, 'w) stmt" and \<omega> Y \<kappa> E c oc v \<Delta>

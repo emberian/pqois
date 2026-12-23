@@ -184,66 +184,220 @@ proof (rule ccontr)
   then show False using liveD[OF R(3) D(1) says_step] n by blast
 qed
 
-text \<open>Each later arbiter endorses what the earlier ones certified. It needs their receipts only.\<close>
+text \<open>\<open>lasting F V X st\<close>: from every state on its chain \<open>V\<close> can record handovers after which it accepts \<open>st\<close> of \<open>X\<close>, and still does so however many more it records. Nothing is
+  assumed about \<open>X\<close>.\<close>
 
-lemma next_endorses:
+definition ok :: "('x, 'm, 'd, 'o, 'w) founding \<Rightarrow> ('x, 'm, 'd, 'o, 'w) lane_state \<Rightarrow> 'x \<Rightarrow> ('x, 'm, 'd, 'o, 'w) stmt \<Rightarrow> ('m, 'd) receipt \<Rightarrow> bool" where
+  "ok F s X st \<rho> \<longleftrightarrow> shown s F X st \<rho> \<and> (\<forall>E c h. \<rho> = By_Cert E c h \<longrightarrow> (\<exists>t. inst.exists_at X t c))"
+
+definition lasting :: "('x, 'm, 'd, 'o, 'w) founding \<Rightarrow> 'x \<Rightarrow> 'x \<Rightarrow> ('x, 'm, 'd, 'o, 'w) stmt \<Rightarrow> bool" where
+  "lasting F V X st \<longleftrightarrow> (\<forall>D s. on_chain V (rule F V) D \<and> catches_up F V (state D) s
+     \<longrightarrow> (\<exists>s'. catches_up F V s s' \<and> (\<forall>s''. catches_up F V s' s'' \<longrightarrow> (\<exists>\<rho>. ok F s'' X st \<rho>))))"
+
+lemma catches_up_trans: "catches_up F I s s' \<Longrightarrow> catches_up F I s' s'' \<Longrightarrow> catches_up F I s s''"
+  unfolding catches_up_def by (rule rtranclp_trans)
+
+lemma evident_lasting:
+  assumes X: "anchored_for F X" "evident F X st" and V: "V \<in> in_lane F" "steady_in F V"
+  shows "lasting F V X st"
+  unfolding lasting_def
+proof (intro allI impI, elim conjE)
+  fix D s assume D: "on_chain V (rule F V) D" "catches_up F V (state D) s"
+  have tr: "true_of X (rule F X) (anchor F X)" using X(1) unfolding anchored_for_def by blast
+  have kn: "knows_true F X s'" if "catches_up F V (state D) s'" for s'
+    using on_chain_knows[OF X(1) V D(1)] catches_up_effect[OF that] X(1) by blast
+  obtain E t c h where e: "true_of X (rule F X) E" "epoch (anchor F X) \<le> epoch E" "inst.timely X (rule F X) t E c"
+    "length (chain (start E)) \<le> h" "mach.holds_at (cdig c) h (carries st)" using X(2) unfolding evident_def by blast
+  have ep: "epoch E = epoch (anchor F X) + (epoch E - epoch (anchor F X))" using e(2) by simp
+  have w0: "walks s X (rule F X) (anchor F X) (anchor F X)" unfolding walks_def by simp
+  obtain s' where s': "catches_up F V s s'" "walks s' X (rule F X) (anchor F X) E"
+    using climb[OF e(1) X(1) ep tr order_refl w0 kn[OF D(2)]] by blast
+  have "\<exists>\<rho>. ok F s'' X st \<rho>" if u: "catches_up F V s' s''" for s''
+  proof -
+    have "walks s'' X (rule F X) (anchor F X) E" by (rule walks_mono[OF s'(2)]) (use catches_up_effect[OF u] in blast)
+    from accepts_now[OF e this kn] show ?thesis using D(2) s'(1) u catches_up_trans unfolding ok_def by metis
+  qed
+  then show "\<exists>s'. catches_up F V s s' \<and> (\<forall>s''. catches_up F V s' s'' \<longrightarrow> (\<exists>\<rho>. ok F s'' X st \<rho>))" using s'(1) by blast
+qed
+
+lemma lasting_together:
+  assumes "finite B" and D: "on_chain V (rule F V) D"
+  shows "\<forall>X \<in> B. lasting F V X (f X) \<Longrightarrow> \<exists>s'. catches_up F V (state D) s' \<and> (\<forall>s''. catches_up F V s' s'' \<longrightarrow> (\<forall>X \<in> B. \<exists>\<rho>. ok F s'' X (f X) \<rho>))"
+  using assms(1)
+proof (induction rule: finite_induct)
+  case empty then show ?case using catches_up_refl by blast
+next
+  case (insert X B)
+  then obtain s1 where s1: "catches_up F V (state D) s1" "\<forall>s''. catches_up F V s1 s'' \<longrightarrow> (\<forall>X \<in> B. \<exists>\<rho>. ok F s'' X (f X) \<rho>)" by auto
+  have "lasting F V X (f X)" using insert.prems by simp
+  then obtain s2 where s2: "catches_up F V s1 s2" "\<forall>s''. catches_up F V s2 s'' \<longrightarrow> (\<exists>\<rho>. ok F s'' X (f X) \<rho>)" using D s1(1) unfolding lasting_def by blast
+  have "\<forall>Y \<in> insert X B. \<exists>\<rho>. ok F s'' Y (f Y) \<rho>" if "catches_up F V s2 s''" for s''
+    using s2(2) that s1(2) catches_up_trans[OF s2(1) that] by blast
+  then show ?case using catches_up_trans[OF s1(1) s2(1)] by blast
+qed
+
+lemma lasting_receipts:
+  assumes "finite B" "on_chain V (rule F V) D" "\<forall>X \<in> B. lasting F V X (f X)"
+  obtains s' \<Phi> where "catches_up F V (state D) s'" "\<And>X. X \<in> B \<Longrightarrow> ok F s' X (f X) (\<Phi> X)"
+proof -
+  obtain s' where s': "catches_up F V (state D) s'" "\<forall>X \<in> B. \<exists>\<rho>. ok F s' X (f X) \<rho>" using lasting_together[OF assms] catches_up_refl by blast
+  from bchoice[OF s'(2)] obtain \<Phi> where "\<forall>X \<in> B. ok F s' X (f X) (\<Phi> X)" by (rule exE)
+  then show thesis using that[OF s'(1)] by blast
+qed
+
+lemma ok_certs: "\<lbrakk>\<And>X. X \<in> B \<Longrightarrow> ok F s X (f X) (\<Phi> X); (Y, \<kappa>, E, c) \<in> certs F B \<Phi>\<rbrakk> \<Longrightarrow> \<exists>t. inst.exists_at Y t c"
+  using certs_exist[of B \<Phi>] unfolding ok_def by blast
+
+text \<open>Self-contained proofs of the confirmations of all participants, on certificates that exist. They can be shown to everybody, whatever he has recorded.\<close>
+
+definition provable :: "('x, 'm, 'd, 'o, 'w) founding \<Rightarrow> 'x \<Rightarrow> ('m, 'd) dossier \<Rightarrow> bool" where
+  "provable F J \<delta> \<longleftrightarrow> cited F J (Confirmed F) \<delta> \<and> (\<forall>(Y, \<kappa>, E, c) \<in> dossier_certs F J \<delta>. \<exists>t. inst.exists_at Y t c)"
+
+definition all_provable :: "('x, 'm, 'd, 'o, 'w) founding \<Rightarrow> bool" where
+  "all_provable F \<longleftrightarrow> (\<forall>J \<in> set (parts F). \<exists>\<delta>. provable F J \<delta>)"
+
+text \<open>What the first arbiter accepted when it committed. It may have accepted confirmations of unsafe participants. The proofs exist for these too.\<close>
+
+lemma commit_backed:
+  assumes R: "R = hd (arbs F)" and c: "evident F R (says F R Com)" and I: "I \<in> set (parts F)"
+  shows "\<exists>D i r E c k. on_chain R (rule F R) D \<and> i < length (chain D) \<and> r \<in> set (requests (chain D ! i)) \<and> backed D R r F I E c k (Confirmed F)"
+proof -
+  obtain D h where D: "on_chain R (rule F R) D" "mach.holds_at D h (carries (Decided F Com))"
+    using evident_chain[OF c] R unfolding says_def by auto
+  obtain r where r: "h < length (chain D)" "r \<in> set (requests (chain D ! h))" "emits r = Some (Decided F Com)"
+    using D(2) unfolding mach.holds_at_def carries_def by blast
+  obtain l s s' l' where e: "trace 0 (chain D) = l @ (h, r) # l'" "rseq R (genesis R) l s" "exec R h s r = Some s'"
+    using on_chain_exec[OF D(1) r(1,2)] .
+  obtain \<Gamma> where rr: "r = Commit F \<Gamma>" using r(3) by (cases r) auto
+  have "shown s F I (Confirmed F) (\<Gamma> I)" using e(3) I unfolding rr all_confirmed_def by (auto simp: all_confirmed_def split: if_split_asm)
+  moreover have "(I, rule F I, E, c) \<in> uses R r" if "\<Gamma> I = By_Cert E c h" for E c h
+    using certsI[where \<Phi> = \<Gamma> and F = F, OF I that] unfolding rr by simp
+  ultimately obtain E c k where "backed D R r F I E c k (Confirmed F)" using shown_backed[OF e(1,2)] by blast
+  then show ?thesis using D(1) r(1,2) by blast
+qed
+
+lemma commit_provable:
+  assumes "R = hd (arbs F)" "evident F R (says F R Com)"
+  shows "all_provable F"
+  unfolding all_provable_def
+proof
+  fix J assume "J \<in> set (parts F)"
+  from commit_backed[OF assms this] obtain D i r E c k where b: "on_chain R (rule F R) D" "i < length (chain D)" "r \<in> set (requests (chain D ! i))"
+    "backed D R r F J E c k (Confirmed F)" by (elim exE conjE)
+  from backed_cited[OF b] show "\<exists>\<delta>. provable F J \<delta>" unfolding provable_def .
+qed
+
+text \<open>The outcome \<open>oc\<close> stands at \<open>R\<close>: every correct instance of the transaction can accept it from \<open>R\<close>, and for a commit the confirmations can be proved. \<open>R\<close> need not be safe,
+  and both outcomes may stand at it.\<close>
+
+definition stands :: "('x, 'm, 'd, 'o, 'w) founding \<Rightarrow> 'x \<Rightarrow> outcome \<Rightarrow> bool" where
+  "stands F R oc \<longleftrightarrow> (oc = Com \<longrightarrow> all_provable F) \<and> (\<forall>V \<in> in_lane F. steady_in F V \<longrightarrow> lasting F V R (says F R oc))"
+
+abbreviation before :: "('x, 'm, 'd, 'o, 'w) founding \<Rightarrow> 'x \<Rightarrow> 'x set" where
+  "before F R \<equiv> set (takeWhile (\<lambda>Q. Q \<noteq> R) (arbs F))"
+
+text \<open>\<open>Q\<close> shows every correct instance the same outcomes: one that a correct instance has accepted from it, every other can accept. This follows from a true anchor and (S2). It also holds for an unsafe instance
+  that does not fork at a handover.\<close>
+
+definition one_face :: "('x, 'm, 'd, 'o, 'w) founding \<Rightarrow> 'x \<Rightarrow> bool" where
+  "one_face F Q \<longleftrightarrow> (\<forall>V D i r E c h oc. V \<in> in_lane F \<and> steady_in F V \<and> on_chain V (rule F V) D \<and> i < length (chain D) \<and> r \<in> set (requests (chain D ! i))
+     \<and> backed D V r F Q E c h (says F Q oc) \<longrightarrow> (\<forall>V' \<in> in_lane F. steady_in F V' \<longrightarrow> lasting F V' Q (says F Q oc)))"
+
+lemma anchored_one_face: "anchored_for F Q \<Longrightarrow> one_face F Q"
+  unfolding one_face_def using backed_evident evident_lasting by blast
+
+text \<open>A later arbiter that is safe and live certifies an outcome that stands at all earlier ones, if there is one. The earlier ones may be unsafe.\<close>
+
+lemma endorses:
   assumes wf: "wf_founding F" and fr: "fresh F" and R: "R \<in> set (tl (arbs F))" "safe_for F R" "live_for F R"
-    and before: "\<forall>Q \<in> set (takeWhile (\<lambda>Q. Q \<noteq> R) (arbs F)). safe_for F Q \<and> evident F Q (says F Q oc)"
-  shows "evident F R (says F R oc)"
+    and st0: "\<forall>Q \<in> before F R. stands F Q oc0"
+  shows "\<exists>oc. evident F R (says F R oc) \<and> (oc = Com \<longrightarrow> all_provable F) \<and> (oc = oc0 \<or> (\<forall>Q \<in> before F R. \<exists>D i r E c h. on_chain R (rule F R) D
+     \<and> i < length (chain D) \<and> r \<in> set (requests (chain D ! i)) \<and> backed D R r F Q E c h (says F Q oc)))"
 proof (rule ccontr)
-  assume n: "\<not> evident F R (says F R oc)"
+  assume n: "\<not> ?thesis"
   have Ra: "R \<in> set (arbs F)" using R(1) by (cases "arbs F") auto
   have RL: "R \<in> in_lane F" using Ra unfolding in_lane_def by simp
   have st: "steady_in F R" and tr: "true_of R (rule F R) (anchor F R)" using R(2) unfolding safe_for_iff anchored_for_def by blast+
   have nh: "R \<noteq> hd (arbs F)" using wf R(1) unfolding wf_founding_def by (cases "arbs F") auto
-  have h1: "hd (arbs F) \<in> set (takeWhile (\<lambda>Q. Q \<noteq> R) (arbs F))" using nh wf unfolding wf_founding_def by (cases "arbs F") auto
-  have sub: "set (takeWhile (\<lambda>Q. Q \<noteq> R) (arbs F)) \<subseteq> set (arbs F)" using set_takeWhileD by fast
+  have h1: "hd (arbs F) \<in> before F R" using nh wf unfolding wf_founding_def by (cases "arbs F") auto
+  have pr: "oc0 = Com \<Longrightarrow> all_provable F" using st0 h1 unfolding stands_def by blast
+  then have n0: "\<not> evident F R (says F R oc0)" using n by blast
   obtain D where D: "on_chain R (rule F R) D" using R(3) unfolding live_for_def by blast
-  have "enabled F R D' (says F R oc)" if D': "on_chain R (rule F R) D'" "prefix (chain D) (chain D')" for D'
+  have "enabled F R D' (says F R oc0)" if D': "on_chain R (rule F R) D'" "prefix (chain D) (chain D')" for D'
   proof -
     let ?s = "state D'"
     have none: "endorsed ?s F = None"
     proof (rule ccontr)
       assume "endorsed ?s F \<noteq> None"
-      then obtain oc' where "endorsed ?s F = Some oc'" by blast
-      then obtain k r where kr: "(k, r) \<in> set (trace 0 (chain D'))" "emits r = Some (Endorsed F oc')"
+      then obtain oc where "endorsed ?s F = Some oc" by blast
+      then obtain k r where kr: "(k, r) \<in> set (trace 0 (chain D'))" "emits r = Some (Endorsed F oc)"
         using endorsed_origin[OF on_chain_seq[OF D'(1)]] first_undecided(2) by fastforce
-      have "mach.holds_at D' k (carries (says F R oc'))" using trace_holds[OF kr] nh unfolding says_def by simp
-      from chain_evident[OF fr RL tr D'(1) this says_step] have ev: "evident F R (says F R oc')" .
+      have "mach.holds_at D' k (carries (says F R oc))" using trace_holds[OF kr] nh unfolding says_def by simp
+      from chain_evident[OF fr RL tr D'(1) this says_step] have ev: "evident F R (says F R oc)" .
       have in_D: "k < length (chain D')" "r \<in> set (requests (chain D' ! k))" using kr(1) in_trace[of k r 0 "chain D'"] by auto
       obtain l s s' l' where e: "trace 0 (chain D') = l @ (k, r) # l'" "rseq R (genesis R) l s" "exec R k s r = Some s'"
         using on_chain_exec[OF D'(1) in_D] .
-      obtain \<Psi> where rr: "r = Endorse F oc' \<Psi>" using kr(2) by (cases r) auto
-      let ?H = "hd (arbs F)"
-      have "shown s F ?H (says F ?H oc') (\<Psi> ?H)" using e(3) h1 unfolding rr by (auto split: if_split_asm)
-      moreover have "(?H, rule F ?H, E, c) \<in> uses R r" if "\<Psi> ?H = By_Cert E c h" for E c h
-        using certsI[where \<Phi> = \<Psi> and F = F, OF h1 that] unfolding rr by simp
-      ultimately obtain E c h where "backed D' R r F ?H E c h (says F ?H oc')" using shown_backed[OF e(1,2)] by blast
-      moreover have "anchored_for F ?H" using before h1 unfolding safe_for_iff by blast
-      ultimately have "evident F ?H (says F ?H oc')" using backed_evident[OF _ RL st D'(1) in_D] by blast
-      then have "oc' = oc" using one_outcome before h1 by blast
-      then show False using ev n by simp
+      obtain \<Psi> \<Theta> where rr: "r = Endorse F oc \<Psi> \<Theta>" using kr(2) by (cases r) auto
+      have x: "\<forall>Q \<in> before F R. shown s F Q (says F Q oc) (\<Psi> Q)" "oc = Com \<longrightarrow> (\<forall>J \<in> set (parts F). cited F J (Confirmed F) (\<Theta> J))"
+        using e(3) unfolding rr by (auto split: if_split_asm)
+      have b: "\<exists>E c h. backed D' R r F Q E c h (says F Q oc)" if Q: "Q \<in> before F R" for Q
+      proof (rule shown_backed[OF e(1,2)])
+        show "shown s F Q (says F Q oc) (\<Psi> Q)" using x(1) Q by blast
+        show "(Q, rule F Q, E, c) \<in> uses R r" if "\<Psi> Q = By_Cert E c h" for E c h using certsI[where \<Phi> = \<Psi> and F = F, OF Q that] unfolding rr by simp
+      qed
+      have "all_provable F" if c: "oc = Com"
+      proof -
+        obtain t where t: "\<forall>(Y, \<kappa>, E, c) \<in> uses R r \<union> cites R r. inst.exists_at Y t c" using chain_certs_exist[OF D'(1)] in_D by blast
+        have "provable F J (\<Theta> J)" if J: "J \<in> set (parts F)" for J
+        proof -
+          have "dossier_certs F J (\<Theta> J) \<subseteq> cites R r" using c J unfolding rr by auto
+          then show ?thesis using x(2) c J t unfolding provable_def by blast
+        qed
+        then show ?thesis unfolding all_provable_def by blast
+      qed
+      then show False using n ev b D'(1) in_D by blast
     qed
-    let ?B = "set (takeWhile (\<lambda>Q. Q \<noteq> R) (arbs F))"
-    let ?S = "(\<lambda>Q. (Q, says F Q oc)) ` ?B"
-    have kn: "true_of Q (rule F Q) (anchor F Q) \<and> knows_true F Q ?s" if "Q \<in> ?B" for Q
-    proof -
-      have "anchored_for F Q" using before that unfolding safe_for_iff by blast
-      then show ?thesis using on_chain_knows[OF _ RL st D'(1)] unfolding anchored_for_def by blast
-    qed
-    have "\<exists>s'. catches_up F R ?s s' \<and> (\<forall>(X, st) \<in> ?S. \<exists>\<rho>. shown s' F X st \<rho> \<and> (\<forall>E c h. \<rho> = By_Cert E c h \<longrightarrow> (\<exists>t. inst.exists_at X t c)))"
-      by (rule all_can_be_shown) (use before kn in auto)
-    then obtain s' where s': "catches_up F R ?s s'" "\<forall>Q \<in> ?B. \<exists>\<rho>. shown s' F Q (says F Q oc) \<rho> \<and> (\<forall>E c h. \<rho> = By_Cert E c h \<longrightarrow> (\<exists>t. inst.exists_at Q t c))"
-      by auto
-    then obtain \<Psi> where P: "\<And>Q. Q \<in> ?B \<Longrightarrow> shown s' F Q (says F Q oc) (\<Psi> Q) \<and> (\<forall>E c h. \<Psi> Q = By_Cert E c h \<longrightarrow> (\<exists>t. inst.exists_at Q t c))" by metis
-    have "endorsed s' F = None" using catches_up_records[OF s'(1)] none by simp
-    then have "\<forall>m. exec R m s' (Endorse F oc \<Psi>) \<noteq> None" using wf R(1) P by simp
-    moreover have "\<forall>(Y, \<kappa>, E, c) \<in> uses R (Endorse F oc \<Psi>) \<union> cites R (Endorse F oc \<Psi>). \<exists>t. inst.exists_at Y t c"
-      using certs_exist[of ?B \<Psi>] P by (simp; blast)
-    ultimately show ?thesis unfolding enabled_def using s'(1) nh
-      by (intro exI[of _ s'] exI[of _ "Endorse F oc \<Psi>"]) (simp add: says_def)
+    have "\<forall>Q \<in> before F R. lasting F R Q (says F Q oc0)" using st0 RL st unfolding stands_def by blast
+    from lasting_receipts[OF finite_set D'(1) this] obtain s' \<Psi> where s': "catches_up F R ?s s'"
+      and P: "\<And>Q. Q \<in> before F R \<Longrightarrow> ok F s' Q (says F Q oc0) (\<Psi> Q)" by blast
+    have "\<exists>\<Theta>. oc0 = Com \<longrightarrow> (\<forall>J \<in> set (parts F). provable F J (\<Theta> J))"
+      using pr bchoice[of "set (parts F)" "provable F"] unfolding all_provable_def by blast
+    then obtain \<Theta> where T: "oc0 = Com \<longrightarrow> (\<forall>J \<in> set (parts F). provable F J (\<Theta> J))" by blast
+    have "endorsed s' F = None" using catches_up_records[OF s'] none by simp
+    then have "\<forall>m. exec R m s' (Endorse F oc0 \<Psi> \<Theta>) \<noteq> None" using wf R(1) P T unfolding ok_def provable_def by simp
+    moreover have "\<forall>(Y, \<kappa>, E, c) \<in> uses R (Endorse F oc0 \<Psi> \<Theta>). \<exists>t. inst.exists_at Y t c"
+      using ok_certs[of "before F R" F s' "\<lambda>Q. says F Q oc0" \<Psi>, OF P] by (simp; blast)
+    moreover have "\<forall>(Y, \<kappa>, E, c) \<in> cites R (Endorse F oc0 \<Psi> \<Theta>). \<exists>t. inst.exists_at Y t c"
+      using T unfolding provable_def by (cases oc0) auto
+    ultimately show ?thesis unfolding enabled_def using s' nh
+      by (intro exI[of _ s'] exI[of _ "Endorse F oc0 \<Psi> \<Theta>"]) (simp add: says_def ball_Un)
   qed
-  then show False using liveD[OF R(3) D says_step] n by blast
+  then show False using liveD[OF R(3) D says_step] n0 by blast
+qed
+
+lemma evident_stands:
+  assumes "anchored_for F R" "evident F R (says F R oc)" "oc = Com \<Longrightarrow> all_provable F"
+  shows "stands F R oc"
+  using assms evident_lasting unfolding stands_def by blast
+
+lemma next_endorses:
+  assumes wf: "wf_founding F" and fr: "fresh F" and R: "R \<in> set (tl (arbs F))" "safe_for F R" "live_for F R"
+    and b: "\<forall>Q \<in> before F R. safe_for F Q \<and> evident F Q (says F Q oc)"
+  shows "evident F R (says F R oc)"
+proof -
+  let ?H = "hd (arbs F)"
+  have Ra: "R \<in> set (arbs F)" using R(1) by (cases "arbs F") auto
+  have RL: "R \<in> in_lane F" using Ra unfolding in_lane_def by simp
+  have nh: "R \<noteq> ?H" using wf R(1) unfolding wf_founding_def by (cases "arbs F") auto
+  have h1: "?H \<in> before F R" using nh wf unfolding wf_founding_def by (cases "arbs F") auto
+  have a: "anchored_for F Q" if "Q \<in> before F R" for Q using b that unfolding safe_for_iff by blast
+  have "stands F Q oc" if "Q \<in> before F R" for Q
+    by (rule evident_stands[OF a[OF that]]) (use b that commit_provable[OF refl] h1 in auto)
+  then obtain oc' where o: "evident F R (says F R oc')" "oc' = oc \<or> (\<forall>Q \<in> before F R. \<exists>D i r E c h. on_chain R (rule F R) D
+     \<and> i < length (chain D) \<and> r \<in> set (requests (chain D ! i)) \<and> backed D R r F Q E c h (says F Q oc'))" using endorses[OF wf fr R, of oc] by blast
+  have "steady_in F R" using R(2) unfolding safe_for_iff by blast
+  then have "oc' = oc \<or> evident F ?H (says F ?H oc')" using o(2) h1 backed_evident[OF a[OF h1] RL] by blast
+  then show ?thesis using o(1) b h1 one_outcome by blast
 qed
 
 lemma all_arbiters:
@@ -330,19 +484,10 @@ lemma commit_shows_confirmations:
   assumes R: "R = hd (arbs F)" "arbs F \<noteq> []" "steady_in F R" and c: "evident F R (says F R Com)" and I: "I \<in> set (parts F)" "anchored_for F I"
   shows "\<exists>D k. on_chain I (rule F I) D \<and> mach.holds_at D k (carries (Confirmed F))"
 proof -
-  obtain D h where D: "on_chain R (rule F R) D" "mach.holds_at D h (carries (Decided F Com))"
-    using evident_chain[OF c] R(1) unfolding says_def by auto
-  obtain r where r: "h < length (chain D)" "r \<in> set (requests (chain D ! h))" "emits r = Some (Decided F Com)"
-    using D(2) unfolding mach.holds_at_def carries_def by blast
-  obtain l s s' l' where e: "trace 0 (chain D) = l @ (h, r) # l'" "rseq R (genesis R) l s" "exec R h s r = Some s'"
-    using on_chain_exec[OF D(1) r(1,2)] .
-  obtain \<Gamma> where rr: "r = Commit F \<Gamma>" using r(3) by (cases r) auto
-  have "shown s F I (Confirmed F) (\<Gamma> I)" using e(3) I(1) unfolding rr all_confirmed_def by (auto simp: all_confirmed_def split: if_split_asm)
-  moreover have "(I, rule F I, E, c) \<in> uses R r" if "\<Gamma> I = By_Cert E c h" for E c h
-    using certsI[where \<Phi> = \<Gamma> and F = F, OF I(1) that] unfolding rr by simp
-  ultimately obtain E c k where b: "backed D R r F I E c k (Confirmed F)" using shown_backed[OF e(1,2)] by blast
+  obtain D i r E c k where b: "on_chain R (rule F R) D" "i < length (chain D)" "r \<in> set (requests (chain D ! i))" "backed D R r F I E c k (Confirmed F)"
+    using commit_backed[OF R(1) c I(1)] by blast
   have "R \<in> in_lane F" using R(1,2) unfolding in_lane_def by simp
-  from proposition_22b_accepted[OF I(2) this R(3) D(1) r(1,2) b] b show ?thesis unfolding backed_def by blast
+  from proposition_22b_accepted[OF I(2) this R(3) b] show ?thesis by blast
 qed
 
 text \<open>\<open>I\<close> can apply the outcome that all arbiters certified. For a commit it needs its own confirmation, which is on its chain, and nothing of another participant.\<close>
@@ -350,30 +495,74 @@ text \<open>\<open>I\<close> can apply the outcome that all arbiters certified. 
 lemma apply_enabled:
   assumes ne: "\<not> may_exit F" and I: "steady_in F I" "I \<in> set (parts F)" "on_chain I (rule F I) D"
     and lk: "lock (objects (state D) (obj F I)) = Some F" and cf: "oc = Com \<Longrightarrow> confirmed_for I F (state D)"
-    and R: "\<forall>R \<in> set (arbs F). anchored_for F R \<and> evident F R (says F R oc)"
+    and R: "\<forall>R \<in> set (arbs F). lasting F I R (says F R oc)"
   shows "enabled F I D (In F oc)"
 proof -
   note ver = locked_version(1)[OF I(3) lk] and wf = locked_version(3)[OF I(3) lk]
   have IL: "I \<in> in_lane F" using I(2) unfolding in_lane_def by simp
   have "unfrozen I F (genesis I)" using first_free unfolding unfrozen_def by simp
   then have u: "unfrozen I F (state D)" using unfrozen_rseq[OF on_chain_seq[OF I(3)] ne] by blast
-  have kn: "true_of X (rule F X) (anchor F X) \<and> knows_true F X (state D)" if "X \<in> set (arbs F)" for X
-    using on_chain_knows[OF _ IL I(1,3)] R that unfolding anchored_for_def by blast
-  let ?S = "(\<lambda>R. (R, says F R oc)) ` set (arbs F)"
-  have "\<exists>s'. catches_up F I (state D) s' \<and> (\<forall>(X, st) \<in> ?S. \<exists>\<rho>. shown s' F X st \<rho> \<and> (\<forall>E c h. \<rho> = By_Cert E c h \<longrightarrow> (\<exists>t. inst.exists_at X t c)))"
-    by (rule all_can_be_shown) (use R kn in auto)
-  then obtain s' where s': "catches_up F I (state D) s'"
-    "\<forall>R \<in> set (arbs F). \<exists>\<rho>. shown s' F R (says F R oc) \<rho> \<and> (\<forall>E c h. \<rho> = By_Cert E c h \<longrightarrow> (\<exists>t. inst.exists_at R t c))" by auto
-  then obtain \<Phi> where P: "\<And>R. R \<in> set (arbs F) \<Longrightarrow> shown s' F R (says F R oc) (\<Phi> R) \<and> (\<forall>E c h. \<Phi> R = By_Cert E c h \<longrightarrow> (\<exists>t. inst.exists_at R t c))" by metis
-  have o: "objects s' = objects (state D)" "refused s' = refused (state D)" using catches_up_effect[OF s'(1)] by blast+
-  have "final s' F oc \<Phi>" using P unfolding final_def by blast
+  from lasting_receipts[OF finite_set I(3) R] obtain s' \<Phi> where s': "catches_up F I (state D) s'"
+    and P: "\<And>R. R \<in> set (arbs F) \<Longrightarrow> ok F s' R (says F R oc) (\<Phi> R)" by blast
+  have o: "objects s' = objects (state D)" "refused s' = refused (state D)" using catches_up_effect[OF s'] by blast+
+  have "final s' F oc \<Phi>" using P unfolding final_def ok_def by blast
   then have "\<forall>m. exec I m s' (Apply F oc \<Phi>) \<noteq> None" using wf I(2) lk ver cf o u unfolding unfrozen_def by (simp add: Let_def)
   moreover have "\<forall>(Y, \<kappa>, E, c) \<in> uses I (Apply F oc \<Phi>) \<union> cites I (Apply F oc \<Phi>). \<exists>t. inst.exists_at Y t c"
-    using certs_exist[of "set (arbs F)" \<Phi>] P by (simp; blast)
-  ultimately show ?thesis unfolding enabled_def using s'(1) by (intro exI[of _ s'] exI[of _ "Apply F oc \<Phi>"]) simp
+    using ok_certs[of "set (arbs F)" F s' "\<lambda>R. says F R oc" \<Phi>, OF P] by (simp; blast)
+  ultimately show ?thesis unfolding enabled_def using s' by (intro exI[of _ s'] exI[of _ "Apply F oc \<Phi>"]) simp
 qed
 
 section \<open>Termination\<close>
+
+text \<open>If an outcome of all arbiters lasts and, for a commit, \<open>I\<close> has confirmed, then \<open>I\<close> applies it unless it applies the other one. The arbiters may be unsafe.\<close>
+
+lemma applies_lasting:
+  assumes ne: "\<not> may_exit F" and fr: "fresh F" and L: "\<forall>R \<in> set (arbs F). lasting F I R (says F R oc)"
+    and cf: "oc = Com \<Longrightarrow> \<exists>D k. on_chain I (rule F I) D \<and> mach.holds_at D k (carries (Confirmed F))"
+    and I: "I \<in> set (parts F)" "safe_for F I" "live_for F I" "on_chain I (rule F I) D1" "mach.holds_at D1 k (carries (Locked F))"
+  shows "evident F I (In F oc) \<or> (\<exists>D h oc'. on_chain I (rule F I) D \<and> mach.holds_at D h (carries (In F oc')))"
+proof (rule ccontr)
+  assume "\<not> ?thesis"
+  then have n: "\<not> evident F I (In F oc)" and no1: "\<And>D h oc'. on_chain I (rule F I) D \<Longrightarrow> \<not> mach.holds_at D h (carries (In F oc'))" by blast+
+  have si: "steady_in F I" using I(2) unfolding safe_for_iff by blast
+  have "\<exists>D. on_chain I (rule F I) D \<and> prefix (chain D1) (chain D) \<and> (oc = Com \<longrightarrow> (\<exists>j. mach.holds_at D j (carries (Confirmed F))))"
+  proof (cases oc)
+    case Fail then show ?thesis using I(4) by (intro exI[of _ D1]) simp
+  next
+    case Com
+    from cf[OF this] obtain Dc j where c: "on_chain I (rule F I) Dc" "mach.holds_at Dc j (carries (Confirmed F))" by blast
+    from proposition_22a(3)[OF I(4) c(1)] show ?thesis
+    proof
+      assume "prefix (chain D1) (chain Dc)" then show ?thesis using c by blast
+    next
+      assume "prefix (chain Dc) (chain D1)" then show ?thesis using holds_prefix[OF c(2)] I(4) by blast
+    qed
+  qed
+  then obtain D where D: "on_chain I (rule F I) D" "prefix (chain D1) (chain D)" "oc = Com \<longrightarrow> (\<exists>j. mach.holds_at D j (carries (Confirmed F)))" by blast
+  have "enabled F I D' (In F oc)" if D': "on_chain I (rule F I) D'" "prefix (chain D) (chain D')" for D'
+  proof -
+    have no: "\<not> (mach.holds_at D' h (carries (In F oc')) \<or> mach.holds_at D' h (carries (Exited F oc')))" for h oc'
+    proof
+      assume a: "mach.holds_at D' h (carries (In F oc')) \<or> mach.holds_at D' h (carries (Exited F oc'))"
+      moreover have "\<not> mach.holds_at D' h (carries (Exited F oc'))"
+      proof
+        assume "mach.holds_at D' h (carries (Exited F oc'))"
+        then obtain r where r: "r \<in> set (requests (chain D' ! h))" "h < length (chain D')" "emits r = Some (Exited F oc')"
+          unfolding mach.holds_at_def carries_def by blast
+        from on_chain_exec[OF D'(1) r(2,1)] obtain s s' where "exec I h s r = Some s'" by blast
+        then have "exec I h s r = Some s'" "emits r = Some (Exited F oc')" using r(3) by blast+
+        then show False using ne by (cases r) (auto simp: Let_def split: if_split_asm)
+      qed
+      ultimately show False using no1[OF D'(1)] by blast
+    qed
+    have "prefix (chain D1) (chain D')" using D(2) D'(2) by (rule prefix_order.trans)
+    from lock_persists[OF D'(1) holds_prefix[OF I(5) this]] no have lk: "lock (objects (state D') (obj F I)) = Some F" by blast
+    have cf': "confirmed_for I F (state D')" if "oc = Com"
+      using D(3) that confirmation_persists[OF D'(1)] holds_prefix[OF _ D'(2)] no by blast
+    show ?thesis by (rule apply_enabled[OF ne si I(1) D'(1) lk cf' L])
+  qed
+  then show False using liveD[OF I(3) D(1) steps_of.intros(3)] n by blast
+qed
 
 lemma applies_the_decision:
   assumes ne: "\<not> may_exit F" and wf: "wf_founding F" and fr: "fresh F"
@@ -388,53 +577,19 @@ proof -
   let ?H = "hd (arbs F)"
   have A: "arbs F \<noteq> []" "?H \<in> set (arbs F)" using wf unfolding wf_founding_def by auto
   have sh: "steady_in F ?H" "anchored_for F ?H" using R A(2) unfolding safe_for_iff by blast+
-  have "\<exists>D. on_chain I (rule F I) D \<and> prefix (chain D1) (chain D) \<and> (oc = Com \<longrightarrow> (\<exists>j. mach.holds_at D j (carries (Confirmed F))))"
-  proof (cases oc)
-    case Fail then show ?thesis using I(4) by (intro exI[of _ D1]) simp
-  next
-    case Com
-    then have "evident F ?H (says F ?H Com)" using oc A(2) by blast
-    from commit_shows_confirmations[OF refl A(1) sh(1) this I(1) si(2)]
-    obtain Dc j where c: "on_chain I (rule F I) Dc" "mach.holds_at Dc j (carries (Confirmed F))" by blast
-    from proposition_22a(3)[OF I(4) c(1)] show ?thesis
-    proof
-      assume "prefix (chain D1) (chain Dc)" then show ?thesis using c by blast
-    next
-      assume "prefix (chain Dc) (chain D1)" then show ?thesis using holds_prefix[OF c(2)] I(4) by blast
-    qed
-  qed
-  then obtain D where D: "on_chain I (rule F I) D" "prefix (chain D1) (chain D)" "oc = Com \<longrightarrow> (\<exists>j. mach.holds_at D j (carries (Confirmed F)))" by blast
-  have "evident F I (In F oc)"
-  proof (rule ccontr)
-    assume n: "\<not> evident F I (In F oc)"
-    have "enabled F I D' (In F oc)" if D': "on_chain I (rule F I) D'" "prefix (chain D) (chain D')" for D'
-    proof -
-      have no: "\<not> (mach.holds_at D' h (carries (In F oc')) \<or> mach.holds_at D' h (carries (Exited F oc')))" for h oc'
-      proof
-        assume a: "mach.holds_at D' h (carries (In F oc')) \<or> mach.holds_at D' h (carries (Exited F oc'))"
-        obtain r where r: "r \<in> set (requests (chain D' ! h))" "h < length (chain D')" "rests_on_final D' I r F oc'"
-          using application_rests_final[OF ne D'(1) a] by blast
-        then obtain E c j where "backed D' I r F ?H E c j (says F ?H oc')" using A(2) unfolding rests_on_final_def by blast
-        from backed_evident[OF sh(2) IL si(1) D'(1) r(2,1) this] have "oc' = oc" using one_outcome oc A(2) by blast
-        moreover have "\<not> mach.holds_at D' h (carries (Exited F oc'))"
-        proof
-          assume "mach.holds_at D' h (carries (Exited F oc'))"
-          then obtain r where r: "r \<in> set (requests (chain D' ! h))" "h < length (chain D')" "emits r = Some (Exited F oc')"
-            unfolding mach.holds_at_def carries_def by blast
-          from on_chain_exec[OF D'(1) r(2,1)] obtain s s' where "exec I h s r = Some s'" by blast
-          then have "exec I h s r = Some s'" "emits r = Some (Exited F oc')" using r(3) by blast+
-          then show False using ne by (cases r) (auto simp: Let_def split: if_split_asm)
-        qed
-        ultimately have "mach.holds_at D' h (carries (In F oc))" using a by blast
-        then show False using chain_evident[OF fr IL si(3) D'(1) _ steps_of.intros(3)] n by blast
-      qed
-      have "prefix (chain D1) (chain D')" using D(2) D'(2) by (rule prefix_order.trans)
-      from lock_persists[OF D'(1) holds_prefix[OF I(5) this]] no have lk: "lock (objects (state D') (obj F I)) = Some F" by blast
-      have cf: "confirmed_for I F (state D')" if "oc = Com"
-        using D(3) that confirmation_persists[OF D'(1)] holds_prefix[OF _ D'(2)] no by blast
-      show ?thesis by (rule apply_enabled[OF ne si(1) I(1) D'(1) lk cf]) (use R oc in \<open>auto simp: safe_for_iff\<close>)
-    qed
-    then show False using liveD[OF I(3) D(1) steps_of.intros(3)] n by blast
+  have L: "\<forall>R \<in> set (arbs F). lasting F I R (says F R oc)" using R oc evident_lasting[OF _ _ IL si(1)] unfolding safe_for_iff by blast
+  have cf: "\<exists>D k. on_chain I (rule F I) D \<and> mach.holds_at D k (carries (Confirmed F))" if "oc = Com"
+    using commit_shows_confirmations[OF refl A(1) sh(1) _ I(1) si(2)] first that by blast
+  have "evident F I (In F oc) \<or> (\<exists>D h oc'. on_chain I (rule F I) D \<and> mach.holds_at D h (carries (In F oc')))"
+    by (rule applies_lasting[OF ne fr L _ I]) (rule cf)
+  then have "evident F I (In F oc)"
+  proof (elim disjE exE conjE)
+    fix D' h oc' assume a: "on_chain I (rule F I) D'" "mach.holds_at D' h (carries (In F oc'))"
+    obtain r where r: "r \<in> set (requests (chain D' ! h))" "h < length (chain D')" "rests_on_final D' I r F oc'"
+      using application_rests_final[OF ne a(1) disjI1[OF a(2)]] by blast
+    then obtain E c j where "backed D' I r F ?H E c j (says F ?H oc')" using A(2) unfolding rests_on_final_def by blast
+    from backed_evident[OF sh(2) IL si(1) a(1) r(2,1) this] have "oc' = oc" using one_outcome first by blast
+    then show ?thesis using chain_evident[OF fr IL si(3) a(1) _ steps_of.intros(3)] a(2) by blast
   qed
   then show ?thesis using oc by blast
 qed
@@ -467,6 +622,103 @@ proof -
   then show ?thesis using applies_the_decision[OF assms(1-4)] by blast
 qed
 
+section \<open>Arbiters that need not be safe\<close>
+
+text \<open>\<open>R\<close> answers: if some outcome stands at every arbiter before it, one that does so stands at \<open>R\<close> too. An unsafe arbiter may in addition certify anything, also a commit without
+  confirmations or both outcomes. What \<open>stands\<close> excludes is that it shows two correct instances different chains at a handover, and stays silent.\<close>
+
+definition answers :: "('x, 'm, 'd, 'o, 'w) founding \<Rightarrow> 'x \<Rightarrow> bool" where
+  "answers F R \<longleftrightarrow> (\<exists>oc. \<forall>Q \<in> before F R. stands F Q oc) \<longrightarrow> (\<exists>oc. (\<forall>Q \<in> before F R. stands F Q oc) \<and> stands F R oc)"
+
+text \<open>A safe and live arbiter answers.\<close>
+
+theorem safe_first_answers:
+  assumes "wf_founding F" "fresh F" and R: "R = hd (arbs F)" "safe_for F R" "live_for F R"
+    and D: "on_chain R (rule F R) D" "deadline F \<le> length (chain D)"
+  shows "answers F R"
+proof -
+  obtain oc where oc: "evident F R (says F R oc)" using first_decides[OF assms] by blast
+  have "anchored_for F R" using R(2) unfolding safe_for_iff by blast
+  from evident_stands[OF this oc] have "stands F R oc" using commit_provable[OF R(1)] oc by blast
+  moreover have e: "before F R = {}" using R(1) by (cases "arbs F") auto
+  ultimately show ?thesis unfolding answers_def e by auto
+qed
+
+theorem safe_later_answers:
+  assumes "wf_founding F" "fresh F" and R: "R \<in> set (tl (arbs F))" "safe_for F R" "live_for F R" and face: "\<forall>Q \<in> before F R. one_face F Q"
+  shows "answers F R"
+  unfolding answers_def
+proof
+  assume "\<exists>oc. \<forall>Q \<in> before F R. stands F Q oc"
+  then obtain oc0 where 0: "\<forall>Q \<in> before F R. stands F Q oc0" by blast
+  obtain oc where oc: "evident F R (says F R oc)" "oc = Com \<longrightarrow> all_provable F" "oc = oc0 \<or> (\<forall>Q \<in> before F R. \<exists>D i r E c h. on_chain R (rule F R) D
+     \<and> i < length (chain D) \<and> r \<in> set (requests (chain D ! i)) \<and> backed D R r F Q E c h (says F Q oc))" using endorses[OF assms(1-5) 0] by blast
+  have RL: "R \<in> in_lane F" using R(1) unfolding in_lane_def by (cases "arbs F") auto
+  have s: "steady_in F R" "anchored_for F R" using R(2) unfolding safe_for_iff by blast+
+  have "stands F Q oc" if Q: "Q \<in> before F R" for Q
+    using oc(3)
+  proof
+    assume "oc = oc0" then show ?thesis using 0 Q by blast
+  next
+    assume "\<forall>Q \<in> before F R. \<exists>D i r E c h. on_chain R (rule F R) D \<and> i < length (chain D) \<and> r \<in> set (requests (chain D ! i)) \<and> backed D R r F Q E c h (says F Q oc)"
+    then obtain D i r E c h where "on_chain R (rule F R) D" "i < length (chain D)" "r \<in> set (requests (chain D ! i))" "backed D R r F Q E c h (says F Q oc)"
+      using Q by blast
+    then have "\<forall>V' \<in> in_lane F. steady_in F V' \<longrightarrow> lasting F V' Q (says F Q oc)" using face Q RL s(1) unfolding one_face_def by blast
+    then show ?thesis using oc(2) unfolding stands_def by blast
+  qed
+  moreover have "stands F R oc" using evident_stands[OF s(2) oc(1)] oc(2) by blast
+  ultimately show "\<exists>oc. (\<forall>Q \<in> before F R. stands F Q oc) \<and> stands F R oc" by blast
+qed
+
+lemma one_stands:
+  assumes wf: "wf_founding F" and A: "\<forall>R \<in> set (arbs F). answers F R"
+  shows "\<exists>oc. \<forall>R \<in> set (arbs F). stands F R oc"
+proof -
+  have ds: "distinct (arbs F)" using wf unfolding wf_founding_def by simp
+  have "\<exists>oc. \<forall>R \<in> set (take n (arbs F)). stands F R oc" for n
+  proof (induction n)
+    case (Suc n)
+    show ?case
+    proof (cases "n < length (arbs F)")
+      case False then show ?thesis using Suc by simp
+    next
+      case True
+      let ?R = "arbs F ! n"
+      have "\<forall>i < n. arbs F ! i \<noteq> ?R" using ds True by (metis less_trans nth_eq_iff_index_eq order_less_irrefl)
+      then have t: "takeWhile (\<lambda>Q. Q \<noteq> ?R) (arbs F) = take n (arbs F)" using True by (intro takeWhile_eq_take_P_nth) auto
+      have "answers F ?R" using A True by simp
+      then obtain oc where "\<forall>Q \<in> set (take n (arbs F)). stands F Q oc" "stands F ?R oc" using Suc.IH unfolding answers_def t by blast
+      then show ?thesis unfolding take_Suc_conv_app_nth[OF True] by auto
+    qed
+  qed simp
+  from this[of "length (arbs F)"] show ?thesis by simp
+qed
+
+text \<open>All arbiters answer, safe or not. \<open>I\<close> is safe and live and has locked, and nobody has forged a confirmation of \<open>I\<close> itself. Then \<open>I\<close> applies an outcome. Nothing is said about
+  another participant.\<close>
+
+theorem termination_if_arbiters_answer:
+  assumes ne: "\<not> may_exit F" and wf: "wf_founding F" and fr: "fresh F" and A: "\<forall>R \<in> set (arbs F). answers F R"
+    and I: "I \<in> set (parts F)" "safe_for F I" "live_for F I" "on_chain I (rule F I) D1" "mach.holds_at D1 k (carries (Locked F))"
+    and own: "\<And>\<delta>. provable F I \<delta> \<Longrightarrow> \<exists>D k. on_chain I (rule F I) D \<and> mach.holds_at D k (carries (Confirmed F))"
+  shows "\<exists>oc. evident F I (In F oc)"
+proof -
+  obtain oc where oc: "\<forall>R \<in> set (arbs F). stands F R oc" using one_stands[OF wf A] by blast
+  have IL: "I \<in> in_lane F" using I(1) unfolding in_lane_def by simp
+  have si: "steady_in F I" "true_of I (rule F I) (anchor F I)" using I(2) unfolding safe_for_iff anchored_for_def by blast+
+  have L: "\<forall>R \<in> set (arbs F). lasting F I R (says F R oc)" using oc IL si(1) unfolding stands_def by blast
+  have "hd (arbs F) \<in> set (arbs F)" using wf unfolding wf_founding_def by simp
+  then have cf: "\<exists>D k. on_chain I (rule F I) D \<and> mach.holds_at D k (carries (Confirmed F))" if "oc = Com"
+    using oc that I(1) own unfolding stands_def all_provable_def by blast
+  have "evident F I (In F oc) \<or> (\<exists>D h oc'. on_chain I (rule F I) D \<and> mach.holds_at D h (carries (In F oc')))"
+    by (rule applies_lasting[OF ne fr L _ I]) (rule cf)
+  then show ?thesis
+  proof (elim disjE exE conjE)
+    fix D h oc' assume a: "on_chain I (rule F I) D" "mach.holds_at D h (carries (In F oc'))"
+    show ?thesis using chain_evident[OF fr IL si(2) a(1) a(2) steps_of.intros(3)] by blast
+  qed blast
+qed
+
 section \<open>Non-triviality\<close>
 
 text \<open>Once the lock receipts exist, a participant that holds its lock can confirm. Once the confirmations exist, the first arbiter can commit below the deadline.\<close>
@@ -475,8 +727,8 @@ lemma receipts_together:
   assumes V: "V \<in> in_lane F" "steady_in F V" "on_chain V (rule F V) D" and J: "\<forall>J \<in> set (parts F). anchored_for F J \<and> evident F J st"
   shows "\<exists>s' \<Lambda>. catches_up F V (state D) s' \<and> (\<forall>J \<in> set (parts F). shown s' F J st (\<Lambda> J)) \<and> (\<forall>(Y, \<kappa>, E, c) \<in> certs F (set (parts F)) \<Lambda>. \<exists>t. inst.exists_at Y t c)"
 proof -
-  have kn: "true_of X (rule F X) (anchor F X) \<and> knows_true F X (state D)" if "X \<in> set (parts F)" for X
-    using on_chain_knows[OF _ V] J that unfolding anchored_for_def by blast
+  have kn: "anchored_for F X \<and> knows_true F X (state D)" if "X \<in> set (parts F)" for X
+    using on_chain_knows[OF _ V] J that by blast
   let ?S = "(\<lambda>J. (J, st)) ` set (parts F)"
   have "\<exists>s'. catches_up F V (state D) s' \<and> (\<forall>(X, st) \<in> ?S. \<exists>\<rho>. shown s' F X st \<rho> \<and> (\<forall>E c h. \<rho> = By_Cert E c h \<longrightarrow> (\<exists>t. inst.exists_at X t c)))"
     by (rule all_can_be_shown) (use J kn in auto)

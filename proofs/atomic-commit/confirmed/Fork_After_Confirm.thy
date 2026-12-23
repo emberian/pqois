@@ -194,7 +194,8 @@ proof -
   assume X: "X \<noteq> P"
   have sa: "m.inst.safe X quorum A0 t" for t using X by (simp add: m.inst.safe_def ccorrupt_def)
   have e: "m.true_of X quorum E \<Longrightarrow> m.inst.safe X quorum E t" for E t using only_first[of X E] X sa by simp
-  then show ?thesis unfolding m.safe_for_def m.S1_def m.S2_def m.inst.steady_def F0 using m.inst.entries_base by blast
+  then have "m.S1 F0 X" "m.S2 F0 X" unfolding m.S1_def m.S2_def m.inst.steady_def F0 using m.inst.entries_base by blast+
+  then show ?thesis by (rule m.S1_S2_safe)
 qed
 
 lemma chain_here: "\<lbrakk>X \<noteq> P; D \<noteq> G0; (G0, D) \<in> set (csent X 0 1 ())\<rbrakk> \<Longrightarrow> m.on_chain X quorum D"

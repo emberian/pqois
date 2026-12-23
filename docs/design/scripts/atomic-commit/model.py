@@ -13,7 +13,8 @@ completely, with no depth bound. The bounds are the configuration's: number of
 instances, lanes and object versions.
 
 A participant that has locked verifies the lock receipts of all participants
-and certifies "conf". The first arbiter commits on the confirmations. An
+and certifies "conf". The first arbiter commits on the confirmations, and a
+later one endorses a commit only with proofs of them. An
 outcome certificate has the arbiters' receipts only, and a participant applies
 a commit only if it has confirmed.
 """
@@ -124,6 +125,12 @@ def prefix_ok(cfg, certs, l, o, upto):
     if cfg.last_only:
         arbs = arbs[-1:]
     return all(("dec", r, l.name, o) in certs for r in arbs)
+
+
+def arbiter_ok(cfg, certs, l, o, i):
+    """What the arbiter with index i needs to certify o."""
+    return prefix_ok(cfg, certs, l, o, i) and (
+        o == F or confirmed_ok(cfg, certs, l))
 
 
 def final_ok(cfg, certs, l, o):
@@ -277,8 +284,8 @@ def steps(cfg, s):
             first = i == 0 or cfg.unordered
             decided = arbs.get((r, T))
             for o in (C, F):
-                before = prefix_ok(cfg, s.certs, l, o,
-                                   0 if first else i)
+                before = arbiter_ok(cfg, s.certs, l, o,
+                                    0 if first else i)
                 if first:
                     enabled = before and (o == C) == (T not in s.expired)
                     if cfg.index and o == C and any(
@@ -295,7 +302,7 @@ def steps(cfg, s):
                         go(f"{r} {verb} {o} for {T}", cfg.live(r),
                            [("dec", r, T, o)], arb=((r, T), o))
                 else:
-                    said = any(("dec", r, T, x) in s.certs and prefix_ok(
+                    said = any(("dec", r, T, x) in s.certs and arbiter_ok(
                         cfg, s.certs, l, x, i) for x in (C, F))
                     owes = enabled and not said and cfg.live(r)
                     go(f"unsafe {r} certifies {o} for {T}", owes,

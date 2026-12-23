@@ -15,6 +15,7 @@ import combined
 import confirm
 import cross
 import dictionary
+import erasure
 import evidence
 import follow
 import roster
@@ -86,8 +87,7 @@ def main():
             want = set()
             if len(safe) > 1 and set(lane.arbs) <= u:
                 want.add("A1")
-            if any(p not in d for p in safe) and (
-                    set(lane.arbs) & d or m > 1 and lane.arbs[0] in u):
+            if any(p not in d for p in safe) and set(lane.arbs) & d:
                 want.add("A3")
             wrong += set(r.violated) != want
             wrong += any(c != set(lane.arbs) for c in r.convicted)
@@ -99,12 +99,8 @@ def main():
     print("   Prediction, exact in both directions:\n"
           "     A1 fails  iff every arbiter is unsafe (and two participants "
           "are safe)\n"
-          "     A3 fails  iff some arbiter is dead, or the first of several "
-          "is unsafe (and a\n"
-          "               live safe participant exists). An unsafe first "
-          "arbiter can certify commit\n"
-          "               without the confirmations; the later ones do not "
-          "notice, and record it\n"
+          "     A3 fails  iff some arbiter is dead (and a live safe "
+          "participant exists)\n"
           "     A2, apply-once, no honest instance convicted: never fail\n"
           "     in every state where A1 fails, the certificates convict "
           "every arbiter")
@@ -356,6 +352,9 @@ def main():
 
     print("\n18. Termination when another participant forks at a handover")
     good &= confirm.report()
+
+    print("\n19. Late corruption of a retired validator set, on and off")
+    good &= erasure.report()
 
     print(f"\nall as predicted: {good}")
     print(f"{time.time() - t0:.0f} s", file=sys.stderr)

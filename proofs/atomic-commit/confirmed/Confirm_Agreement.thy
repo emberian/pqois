@@ -1,7 +1,7 @@
 (* The protocol with confirmations over many instances. Lanes over many instances: safety across epochs (S1, S2), agreement (Theorem 3), participants as
    arbiters (Corollary 4), validity (Theorem 6) and evidence against every arbiter (Theorem 10(iii), Lemma 24). *)
 theory Confirm_Agreement
-  imports Confirm_Rules
+  imports Confirm_Rules Closed_Epochs
 begin
 
 section \<open>The certificates that a request carries\<close>
@@ -17,7 +17,7 @@ fun uses :: "'x \<Rightarrow> ('x, 'm, 'd, 'o, 'w) request \<Rightarrow> ('x \<t
   "uses I (Confirm F \<Lambda>) = certs F (set (parts F)) \<Lambda>"
 | "uses I (Apply F oc \<Phi>) = certs F (set (arbs F)) \<Phi>"
 | "uses I (Commit F \<Gamma>) = certs F (set (parts F)) \<Gamma>"
-| "uses I (Endorse F oc \<Psi>) = certs F (set (takeWhile (\<lambda>R. R \<noteq> I) (arbs F))) \<Psi>"
+| "uses I (Endorse F oc \<Psi> \<Theta>) = certs F (set (takeWhile (\<lambda>R. R \<noteq> I) (arbs F))) \<Psi>"
 | "uses I (Exit F oc \<Omega> \<Delta>) = certs F (set (parts F) - {I}) (snd \<circ> \<Omega>)"
 | "uses I (Record X \<kappa> E c E') = {(X, \<kappa>, E, c)}"
 | "uses I _ = {}"
@@ -36,8 +36,8 @@ qed
 lemma finite_uses: "finite (uses I r)"
   by (cases r) (auto simp: finite_certs)
 
-text \<open>\<open>cites I r\<close>: the certificates in the dossiers of a cooperative termination. \<open>I\<close> checks that they exist, and does not take them as statements of the
-  arbiter's chain: it relies on the participant whose application they explain. So (S2) says nothing about them.\<close>
+text \<open>\<open>cites I r\<close>: the certificates in the dossiers of a cooperative termination, and in those of the confirmations at a later arbiter. \<open>I\<close> checks that they exist, and does not take them as statements of the
+  arbiter's chain: in a cooperative termination it relies on the participant whose application they explain. So (S2) says nothing about them.\<close>
 
 definition dossier_certs :: "('x, 'm, 'd, 'o, 'w) founding \<Rightarrow> 'x \<Rightarrow> ('m, 'd) dossier
     \<Rightarrow> ('x \<times> 'm rule \<times> ('m, 'd) entry \<times> ('m, 'd) cert) set" where
@@ -45,6 +45,7 @@ definition dossier_certs :: "('x, 'm, 'd, 'o, 'w) founding \<Rightarrow> 'x \<Ri
 
 fun cites :: "'x \<Rightarrow> ('x, 'm, 'd, 'o, 'w) request \<Rightarrow> ('x \<times> 'm rule \<times> ('m, 'd) entry \<times> ('m, 'd) cert) set" where
   "cites I (Exit F oc \<Omega> \<Delta>) = (if \<forall>J \<in> set (parts F) - {I}. fst (\<Omega> J) = None then {} else \<Union>R \<in> set (arbs F). dossier_certs F R (\<Delta> R))"
+| "cites I (Endorse F oc \<Psi> \<Theta>) = (if oc = Com then \<Union>J \<in> set (parts F). dossier_certs F J (\<Theta> J) else {})"
 | "cites I _ = {}"
 
 lemma finite_checked: "finite (uses I r \<union> cites I r)"
@@ -244,29 +245,45 @@ definition S2 :: "('x, 'm, 'd, 'o, 'w) founding \<Rightarrow> 'x \<Rightarrow> b
   "S2 F X \<longleftrightarrow> (\<forall>V \<in> in_lane F. steady_in F V \<longrightarrow> (\<forall>t E c. relies F V t X E c \<and> (\<forall>t' < t. \<not> relies F V t' X E c)
       \<and> true_of X (rule F X) E \<and> epoch (anchor F X) \<le> epoch E \<longrightarrow> inst.safe X (rule F X) E t))"
 
-definition safe_for :: "('x, 'm, 'd, 'o, 'w) founding \<Rightarrow> 'x \<Rightarrow> bool" where
-  "safe_for F X \<longleftrightarrow> S1 F X \<and> S2 F X"
+text \<open>What (S2) is for: every certificate of \<open>X\<close> on which a steady instance of the transaction relies under a true entry is on the chain that \<open>X\<close> certified while its
+  validator sets were safe (\<open>covered\<close>). (S2) gives this, and so does the erasure of keys at a handover, for which (S2) itself can fail.\<close>
 
-text \<open>What others need of an instance: its anchor in \<open>F\<close> is true and (S2) holds. It need not be steady.\<close>
+definition followed_for :: "('x, 'm, 'd, 'o, 'w) founding \<Rightarrow> 'x \<Rightarrow> bool" where
+  "followed_for F X \<longleftrightarrow> (\<forall>V \<in> in_lane F. steady_in F V \<longrightarrow> (\<forall>t E c. relies F V t X E c \<and> counts' (rule F X) E c
+      \<and> true_of X (rule F X) E \<and> epoch (anchor F X) \<le> epoch E \<longrightarrow> inst.covered X (rule F X) E c))"
+
+lemma S2_followed: "S2 F X \<Longrightarrow> followed_for F X"
+  unfolding followed_for_def
+proof (intro ballI impI allI, elim conjE)
+  fix V t E c assume S: "S2 F X" and V: "V \<in> in_lane F" "steady_in F V"
+    and a: "relies F V t X E c" "counts' (rule F X) E c" "true_of X (rule F X) E" "epoch (anchor F X) \<le> epoch E"
+  let ?t = "LEAST t. relies F V t X E c"
+  have r: "relies F V ?t X E c" using a(1) by (rule LeastI)
+  then have "inst.exists_at X ?t c" unfolding relies_def using executes_exists[OF _ UnI1] by blast
+  moreover have "inst.safe X (rule F X) E ?t"
+    using S V a(3,4) r not_less_Least[of _ "\<lambda>t. relies F V t X E c"] unfolding S2_def by blast
+  ultimately show "inst.covered X (rule F X) E c" using a(2) inst.timely_covered unfolding inst.timely_def by blast
+qed
+
+definition safe_for :: "('x, 'm, 'd, 'o, 'w) founding \<Rightarrow> 'x \<Rightarrow> bool" where
+  "safe_for F X \<longleftrightarrow> S1 F X \<and> followed_for F X"
+
+lemma S1_S2_safe: "\<lbrakk>S1 F X; S2 F X\<rbrakk> \<Longrightarrow> safe_for F X"
+  unfolding safe_for_def using S2_followed by blast
+
+text \<open>What others need of an instance: its anchor in \<open>F\<close> is true and it can be followed. It need not be steady.\<close>
 
 definition anchored_for :: "('x, 'm, 'd, 'o, 'w) founding \<Rightarrow> 'x \<Rightarrow> bool" where
-  "anchored_for F X \<longleftrightarrow> true_of X (rule F X) (anchor F X) \<and> S2 F X"
+  "anchored_for F X \<longleftrightarrow> true_of X (rule F X) (anchor F X) \<and> followed_for F X"
 
 lemma safe_for_iff: "safe_for F X \<longleftrightarrow> steady_in F X \<and> anchored_for F X"
   unfolding safe_for_def S1_def anchored_for_def by blast
 
-lemma relied_timely:
-  assumes "S2 F X" "V \<in> in_lane F" "steady_in F V" "relies F V t X E c"
+lemma relied_covered:
+  assumes "followed_for F X" "V \<in> in_lane F" "steady_in F V" "relies F V t X E c"
     and "true_of X (rule F X) E" "epoch (anchor F X) \<le> epoch E" "counts' (rule F X) E c"
-  shows "\<exists>t. inst.timely X (rule F X) t E c"
-proof -
-  let ?t = "LEAST t. relies F V t X E c"
-  have r: "relies F V ?t X E c" using assms(4) by (rule LeastI)
-  then have "inst.exists_at X ?t c" unfolding relies_def using executes_exists[OF _ UnI1] by blast
-  moreover have "inst.safe X (rule F X) E ?t"
-    using assms(1-3,5,6) r not_less_Least[of _ "\<lambda>t. relies F V t X E c"] unfolding S2_def by blast
-  ultimately show ?thesis using assms(7) unfolding inst.timely_def by blast
-qed
+  shows "inst.covered X (rule F X) E c"
+  using assms unfolding followed_for_def by blast
 
 section \<open>The walk that a verifier makes\<close>
 
@@ -360,16 +377,16 @@ next
   case (step E c E')
   obtain t where t: "relies F V t X E c" using recorded_relied[OF V(3) step.hyps(2)] by blast
   have c: "counts' (rule F X) E c" "closes' c E'" using step.hyps(2) unfolding recorded_on_def by auto
-  obtain t0 where t0: "inst.timely X (rule F X) t0 E c"
-    using relied_timely[OF _ V(1,2) t] step.IH c X unfolding anchored_for_def by blast
+  have "inst.covered X (rule F X) E c" using relied_covered[OF _ V(1,2) t] step.IH c X unfolding anchored_for_def by blast
+  from inst.covered_closes[OF this c] obtain t0 c0 where t0: "inst.timely X (rule F X) t0 E c0" "closes' c0 E'" by blast
   have "epoch E' = Suc (epoch E)" using c unfolding mach.closes_def mach.counts_def by simp
-  then show ?case using inst.entries_next[where K = "inst.timely X (rule F X)" and t = t0, OF _ t0 c(2)] step.IH by simp
+  then show ?case using inst.entries_next[where K = "inst.timely X (rule F X)" and t = t0, OF _ t0] step.IH by simp
 qed
 
 theorem proposition_22b_accepted:
   assumes X: "anchored_for F X" and V: "V \<in> in_lane F" "steady_in F V" "on_chain V (rule F V) D"
     and r: "i < length (chain D)" "r \<in> set (requests (chain D ! i))" and b: "backed D V r F X E c h st"
-  shows "on_chain X (rule F X) (cdig c)"
+  shows "\<exists>D0. on_chain X (rule F X) D0 \<and> prefix (chain (cdig c)) (chain D0) \<and> mach.holds_at D0 h (carries st)"
 proof -
   have E: "true_of X (rule F X) E" "epoch (anchor F X) \<le> epoch E"
     using walked_true[OF X V] b unfolding backed_def by blast+
@@ -382,8 +399,10 @@ proof -
     then show ?thesis using b recorded_relied[OF V(3)] unfolding backed_def by blast
   qed
   then obtain t where "relies F V t X E c" by blast
-  from relied_timely[OF _ V(1,2) this E] X b show ?thesis
-    unfolding anchored_for_def backed_def on_chain_def using E(1) by blast
+  from relied_covered[OF _ V(1,2) this E] X b have "inst.covered X (rule F X) E c" unfolding anchored_for_def backed_def by blast
+  then obtain t0 c0 where c0: "inst.timely X (rule F X) t0 E c0" "prefix (chain (cdig c)) (chain (cdig c0))" unfolding inst.covered_def by blast
+  then have "mach.holds_at (cdig c0) h (carries st)" using b unfolding backed_def mach.holds_at_def by (auto simp: prefix_def nth_append)
+  then show ?thesis using c0 E(1) unfolding on_chain_def by blast
 qed
 
 theorem proposition_22b_own:
@@ -552,10 +571,9 @@ proof
   assume R: "anchored_for F R"
   obtain E c k where b: "backed D I r F R E c k (says F R oc)" using assms(11,14) unfolding rests_on_final_def by blast
   obtain E' c' k' where b': "backed D' J r' F R E' c' k' (says F R oc')" using assms(12,14) unfolding rests_on_final_def by blast
-  have o: "on_chain R (rule F R) (cdig c)" "on_chain R (rule F R) (cdig c')"
-    using proposition_22b_accepted[OF R assms(3,2,1,4,5) b] proposition_22b_accepted[OF R assms(8,7,6,9,10) b'] .
-  have h: "mach.holds_at (cdig c) k (carries (says F R oc))" "mach.holds_at (cdig c') k' (carries (says F R oc'))"
-    using b b' unfolding backed_def by auto
+  obtain D1 D2 where o: "on_chain R (rule F R) D1" "on_chain R (rule F R) D2"
+    and h: "mach.holds_at D1 k (carries (says F R oc))" "mach.holds_at D2 k' (carries (says F R oc'))"
+    using proposition_22b_accepted[OF R assms(3,2,1,4,5) b] proposition_22b_accepted[OF R assms(8,7,6,9,10) b'] by blast
   show False
   proof (cases oc)
     case Com then have "oc' = Fail" using assms(13) by (cases oc') auto
@@ -656,9 +674,9 @@ proof
   then have ex: "\<exists>t. inst.exists_at J t c" unfolding relies_def using executes_exists[OF _ UnI1] by blast
   have "has_locked F J" if s: "anchored_for F J"
   proof -
-    have o: "on_chain J (rule F J) (cdig c)"
+    obtain D0 where o: "on_chain J (rule F J) D0" "mach.holds_at D0 k (carries (Locked F))"
       using proposition_22b_accepted[OF _ _ assms(1) D(1) r(2,1) b] r(3) s unfolding in_lane_def by blast
-    moreover have "lock (objects s' (obj F J)) = Some F"
+    have "lock (objects s' (obj F J)) = Some F"
       if L: "rseq J (genesis J) (l @ [(k, Lock F)]) s" "rseq J s l1 s'"
         "\<forall>(h, r) \<in> set l1. \<forall>oc. emits r \<noteq> Some (In F oc) \<and> emits r \<noteq> Some (Exited F oc)" for l l1 s s'
     proof -
@@ -666,7 +684,7 @@ proof
       then have "lock (objects s (obj F J)) = Some F" by (auto simp: Let_def split: if_split_asm)
       then show ?thesis using stays_locked[OF L(2) _ L(3)] by blast
     qed
-    ultimately show ?thesis unfolding has_locked_def using b unfolding backed_def by blast
+    then show ?thesis unfolding has_locked_def using o by blast
   qed
   then show "(\<exists>E c h t. counts' (rule F J) E c \<and> inst.exists_at J t c
              \<and> length (chain (start E)) \<le> h \<and> mach.holds_at (cdig c) h (carries (Locked F)))

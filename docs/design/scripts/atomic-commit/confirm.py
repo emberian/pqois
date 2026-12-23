@@ -11,29 +11,58 @@ Handovers of safe instances are left out: a statement that one verifier
 accepted can be shown to every other (`all_can_be_shown` in the Isabelle
 development). The exception is `late`: a safe participant hands over, every
 verifier records it, and only then the retired validator set is corrupted and
-issues a lock that was never made.
+issues a lock that was never made. For a safe arbiter in `late`: it hands over,
+every other instance records it, and only then the retired validator set is
+corrupted and signs a second branch. Nobody accepts a statement of that branch,
+and everybody can be shown that one validator set signed two. A run with
+late = () is a run in which retired validator sets sign nothing: keys are
+erased at the handover.
 
 Rules:
   receipts   Commit, Endorse and Apply check the lock receipts (Table 1)
   confirm    a participant that has locked checks the lock receipts and
              certifies Confirmed. The first arbiter commits on Confirmed of
              all. Apply needs the participant's own confirmation
+  carried    the protocol: confirm, and the later arbiters endorse a commit only with proofs
+             of all confirmations that are checked from the checkpoint in the
+             descriptor and not against recorded handovers
   all check  confirm, and the later arbiters check the confirmations too
   word       receipts, but Apply takes the lock on the arbiters' commit
   evidence   receipts, but Apply takes a lock that conflicts with the recorded
              handover if every arbiter certified commit
   give up    receipts, but a participant that sees such a conflict after a
              commit applies fail
+  no step    evidence, and the later arbiters check the locks as in carried
+  convict    carried, and an instance that is shown two branches signed by one
+             validator set of an arbiter counts both outcomes as certified by
+             that arbiter
 
 `exit` allows cooperative termination, with all participants safe and live.
 "recorded": the arbiters' certificates for an outcome taken from another
 participant are checked against the handovers that the verifier has recorded.
 "own proof": they are checked from the checkpoint in the descriptor.
+
+`answers`: what an unsafe arbiter does besides issuing anything at any time.
+""           nothing: it may be silent, and may fork at a handover
+"one chain"  it does not fork. It certifies an outcome that every arbiter
+             before it has certified, a commit only if all have confirmed
+"branches"   it may fork once. The next validator set of the other branch
+             obeys the rules and answers in this way too. A verifier that
+             recorded this handover accepts the statements of the branch only
+
+`relay`: a handover of an unsafe instance that a safe instance has recorded is
+eventually shown to every other safe instance. Without it the adversary may
+withhold it for ever. The theorems have this in the definition of a live
+instance, which records handovers on certificates that exist.
+
+`justified`: an unsafe arbiter also owes an outcome if every arbiter before it
+has certified it or has two branches, as the rule convict lets a safe one do.
 """
 from itertools import chain, combinations
 
 C, F = "commit", "fail"
-RULES = ("receipts", "confirm", "all check", "word", "evidence", "give up")
+RULES = ("receipts", "confirm", "carried", "all check", "word", "evidence", "give up",
+         "no step", "convict")
 
 
 def subsets(xs):
@@ -42,12 +71,13 @@ def subsets(xs):
         combinations(xs, r) for r in range(len(xs) + 1))]
 
 
-def run(rule, k, m, unsafe=(), dead=(), late=(), exit=""):
+def run(rule, k, m, unsafe=(), dead=(), late=(), exit="",
+        answers="", forge="lock", relay=False, justified=False):
     """(violated properties, number of states)"""
     P = [f"P{i}" for i in range(1, k + 1)]
     R = [f"R{i}" for i in range(1, m + 1)]
     unsafe, dead = frozenset(unsafe), frozenset(dead)
-    confirms = rule in ("confirm", "all check")
+    confirms = rule in ("confirm", "carried", "all check", "convict")
     own = {**{p: ("lock", "conf") if confirms else ("lock",) for p in P},
            **{r: (C, F) for r in R}}
     safe = [x for x in P + R if x not in unsafe]
@@ -62,9 +92,32 @@ def run(rule, k, m, unsafe=(), dead=(), late=(), exit=""):
         S, K, G = dict(st), dict(rec), dict(gone)
 
         def acc(v, x, stmt):
+            if (v, x) in K and (x + "'", stmt) in pool:
+                return True
             if (x, stmt) not in pool:
                 return False
             return (v, x) not in K or stmt in K[v, x]
+
+        def proofs():
+            return all((p, "conf") in pool or (p, "forged conf") in pool
+                       for p in P)
+
+        def stands(o, before):
+            return all((q, o) in pool or justified and two_branches(q)
+                       for q in before) and (o == F or proofs())
+
+        def two_branches(x):
+            """Two branches signed by one validator set of x have been shown
+            to somebody."""
+            return (x, "second branch") in pool or any(
+                (x, o) in pool and o not in K[e]
+                for e in K if e[1] == x for o in (C, F))
+
+        def certified(v, r, o):
+            """v counts o as certified by the arbiter r."""
+            return acc(v, r, o) or rule == "convict" and (
+                (r, "second branch") in pool or (v, r) in K and any(
+                    (r, x) in pool and x not in K[v, r] for x in (C, F)))
 
         def conflict(v, x):
             """A lock receipt of x exists that v's record of x excludes."""
@@ -81,21 +134,47 @@ def run(rule, k, m, unsafe=(), dead=(), late=(), exit=""):
                      new.get("gone", gone)), must)
 
         for x in unsafe:
+            owed = [o for o in (C, F) if x in R and answers and x not in dead
+                    and stands(o, R[:R.index(x)])]
+            if any((x, o) in pool for o in owed):
+                owed = []
             for stmt in own[x]:
                 if (x, stmt) not in pool:
-                    yield go(False, [(x, stmt)])
+                    yield go(stmt in owed, [(x, stmt)])
+            face = {K[e] for e in K if e[1] == x}
+            if x in R and answers == "branches" and face:
+                # The other branch: what it inherited or has certified.
+                sub, = face
+                said = sub | {o for o in (C, F) if (x + "'", o) in pool}
+                for o in (C, F):
+                    if not said and stands(o, R[:R.index(x)]):
+                        yield go(x not in dead, [(x + "'", o)])
             for v in safe:
-                if (v, x) not in K:
+                if (v, x) not in K and not (x in R and answers == "one chain"):
                     for sub in subsets(own[x]):
+                        if x in R and answers and (
+                                len(sub) > 1 or face and sub not in face):
+                            continue
                         yield go(False, rec=tuple(sorted(
                             {**K, (v, x): sub}.items(),
                             key=lambda e: (e[0], sorted(e[1])))))
+        if relay:
+            for (_, x), sub in rec:
+                for v in safe:
+                    if (v, x) not in K:
+                        yield go(True, rec=tuple(sorted(
+                            {**K, (v, x): sub}.items(),
+                            key=lambda e: (e[0], sorted(e[1])))))
         for x in late:
-            if x in S and x not in G:
-                yield go(False, gone=tuple(sorted(
-                    {**G, x: S[x] != "free"}.items())))
-            elif x in G and not G[x] and (x, "forged") not in pool:
-                yield go(False, [(x, "forged")])
+            if x in R:
+                yield go(False, [(x, "second branch")])
+            elif x in S and x not in G:
+                yield go(False, gone=tuple(sorted({**G, x: S[x] in (
+                    ("confirmed", C, F) if forge == "conf" else
+                    ("locked", "confirmed", C, F))}.items())))
+            elif x in G and not G[x]:
+                yield go(False, [(x, "forged conf" if forge == "conf"
+                                  else "forged")])
         for p in P:
             if p in unsafe:
                 continue
@@ -128,7 +207,7 @@ def run(rule, k, m, unsafe=(), dead=(), late=(), exit=""):
             if S[p] not in ("locked", "confirmed"):
                 continue
             for o in (C, F):
-                if not all(acc(p, r, o) for r in R):
+                if not all(certified(p, r, o) for r in R):
                     continue
                 ok, out = True, o
                 if o == C:
@@ -136,7 +215,7 @@ def run(rule, k, m, unsafe=(), dead=(), late=(), exit=""):
                         ok = S[p] == "confirmed"
                     elif rule == "word":
                         ok = True
-                    elif rule == "evidence":
+                    elif rule in ("evidence", "no step"):
                         ok = all(acc(p, q, "lock") or conflict(p, q)
                                  for q in P)
                     elif not every(p, "lock"):
@@ -159,8 +238,13 @@ def run(rule, k, m, unsafe=(), dead=(), late=(), exit=""):
                     yield go(live, [(r, F)], r, F)
                 continue
             for o in (C, F):
-                if S[r] == "free" and all(acc(r, q, o) for q in R[:i]) and (
-                        o == F or rule == "confirm" or every(r, need)):
+                if S[r] == "free" and all(
+                        certified(r, q, o) for q in R[:i]) and (
+                        o == F or rule == "confirm"
+                        or (proofs() if rule in ("carried", "convict")
+                            else all((p, "lock") in pool for p in P)
+                            if rule == "no step"
+                            else every(r, need))):
                     yield go(live, [(r, o)], r, o)
 
     s0 = (frozenset(), tuple(sorted((x, "free") for x in safe)),
@@ -249,6 +333,39 @@ def report():
     good &= not miss
     print(f"   the same, k=2, m=1: {n} assignments, {states} states; "
           f"mismatches {miss} (as confirm)")
+    for rule, mode, sizes, text in (
+            ("carried", "", ((2, 1), (2, 2), (3, 1)), "as confirm"),
+            ("confirm", "one chain", ((2, 1), (2, 2), (3, 1)),
+             "an arbiter dead, or only the first of two unsafe"),
+            ("carried", "one chain", ((2, 1), (2, 2), (3, 1), (2, 3)),
+             "an arbiter dead")):
+        n = states = miss = 0
+        for k, m in sizes:
+            P = {f"P{i}" for i in range(1, k + 1)}
+            R = {f"R{i}" for i in range(1, m + 1)}
+            for u in subsets(P | R):
+                for d in subsets((P | R) - u):
+                    if len(u) + len(d) > (4 if k + m < 4 else 2):
+                        continue
+                    bad, size = run(rule, k, m, u, d, answers=mode)
+                    want = {"agreement"} if R <= u and len(P - u) > 1 else set()
+                    if P - u - d and (R & d or not mode and R & u or
+                                      rule == "confirm" and "R1" in u
+                                      and R - u):
+                        want.add("termination")
+                    n, states, miss = n + 1, states + size, miss + (bad != want)
+        good &= not miss
+        print(f"   {rule}, arbiters {mode or 'silent or forked'}: {n} "
+              f"assignments, {states} states; mismatches {miss} "
+              f"(termination fails iff {text})")
+    show("carried, m=2, R1 has two branches that both answer, R2 safe",
+         {"termination"}, "carried", 2, 2, {"R1"}, answers="branches")
+    show("carried, m=2, R2 has two branches that both answer, R1 safe",
+         {"termination"}, "carried", 2, 2, {"R2"}, answers="branches")
+    show("carried, m=2, R1 on one chain and P2 unsafe, a confirmation of the "
+         "safe P1 forged after its handover", {"termination"}, "carried", 2, 2,
+         {"R1", "P2"}, (),
+         {"P1"}, answers="one chain", forge="conf")
     print("   Cooperative termination, participants safe and live, every "
           "assignment of the arbiters;\n"
           "     termination of all that have locked once one has frozen:")
@@ -258,7 +375,7 @@ def report():
             n = states = miss = 0
             for u in subsets(R):
                 for d in subsets(R - u):
-                    bad, size = run("confirm", k, m, u, d, exit=mode)
+                    bad, size = run("carried", k, m, u, d, exit=mode)
                     want = {"agreement"} if R <= u else set()
                     if u and mode == "recorded":
                         want.add("termination")
