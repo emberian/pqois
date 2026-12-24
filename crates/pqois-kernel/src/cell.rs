@@ -1,8 +1,8 @@
 //! A cell: an identity that never changes, and what runs it for now.
 
-use crate::certificate::{Admission, Admitted, CertificateError, Migration, Optimization};
+use crate::certificate::{Admission, Admitted, CertificateError, Migration, Optimization, Passage, Settlement};
 use crate::kernels::KernelError;
-use crate::program::{Keccak, Oracle, Store, absorb, digest_words, read_state};
+use crate::program::{Crossing, Keccak, Oracle, Store, Tm, absorb, digest_words, read_state};
 use crate::signature::{SIGNATURE_WORDS, key_of};
 use crate::theory::{ExitRule, PortKind};
 use crate::word::Word;
@@ -149,8 +149,21 @@ pub enum State {
     /// Its words.
     Open(Vec<Word>),
     /// A root, and what the cell holds at each asset port by the flows, which are public: whatever a
-    /// verifier accepts, no more leaves than came in.
-    Committed { root: Word, held: Vec<Word> },
+    /// verifier accepts, no more leaves than came in. Beside them the offers that were taken and that the state
+    /// has not crossed to.
+    Committed { root: Word, held: Vec<Word>, pending: Option<Box<Pending>> },
+}
+
+/// Offers taken for a committed state that they would rewrite. Nobody who made one can open the state, so the cell
+/// goes on under what runs it, with the words it has. A step that brings a [`Settling`] takes the state over all
+/// the maps at once and starts under `next`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Pending {
+    /// What the last offer brought.
+    pub next: Admitted,
+    /// The offers' maps, the oldest first. The first is of the states of what runs the cell, and what the last
+    /// makes is a state of `next`.
+    pub maps: Vec<Vec<Tm>>,
 }
 
 impl State {
@@ -202,6 +215,13 @@ impl SymbolicCell {
     pub fn spent(&self) -> &BTreeSet<Hash> {
         &self.spent
     }
+    /// The offers that were taken and that the state has not crossed to.
+    pub fn pending(&self) -> Option<&Pending> {
+        match &self.state {
+            State::Committed { pending, .. } => pending.as_deref(),
+            State::Open(_) => None,
+        }
+    }
     /// What the state reads as at each port, a balance or a key, if the state is open.
     pub fn reading(&self) -> Option<Vec<Word>> {
         match &self.state {
@@ -238,7 +258,11 @@ pub struct Turn {
     pub cell: CellId,
     pub seq: u64,
     pub generation: u64,
+    /// The root it starts from: the cell's, or the one that the cell's crosses to.
     pub pre_root: Word,
+    /// How the state crosses to what is pending before the step. Without it the step is one of what runs the cell,
+    /// and what is pending stays so.
+    pub settling: Option<Settling>,
     /// What the step shows of the state after: its words, or its root alone.
     pub post: Vec<Word>,
     /// What comes in and goes out, by port. Zero at a port that is no asset.
@@ -250,6 +274,32 @@ pub struct Turn {
     pub proof: Vec<Vec<Word>>,
 }
 
+/// That a step's root is what the pending maps make of the state under the cell's.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Settling {
+    /// A checker for exactly the pending maps. It may assume only what the cell's history rests on already:
+    /// nobody is asked here.
+    pub settlement: Settlement,
+    /// The messages for the checker.
+    pub proof: Vec<Vec<Word>>,
+}
+
+/// The statement that challenges for a checker are drawn from.
+pub(crate) fn crossing_statement(x: &Crossing, certificate: &Hash) -> Hash {
+    keccak256(&[
+        b"pqois/v1/kernel/crossing",
+        &[x.cell, x.seq, x.pre, x.post].map(|w| w.to_le_bytes()).concat(),
+        certificate,
+    ])
+}
+
+/// The digest of a prover's messages.
+fn digest_messages(messages: &[Vec<Word>]) -> Hash {
+    let mut all = (messages.len() as u32).to_le_bytes().to_vec();
+    messages.iter().for_each(|m| all.extend_from_slice(&digest_words(b"message", m)));
+    keccak256(&[b"pqois/v1/kernel/messages", &all])
+}
+
 /// The digest of what a bundle's steps do, before anyone signed or proved anything. Every signature in
 /// the bundle binds it, so nobody's step can be taken out and put beside another's.
 pub fn bundle_digest(turns: &[Turn]) -> Word {
@@ -258,7 +308,7 @@ pub fn bundle_digest(turns: &[Turn]) -> Word {
 }
 
 impl Turn {
-    /// What the step does: everything but its signatures and its proof.
+    /// What the step does: everything but its signatures and its proofs.
     fn claim(&self) -> Hash {
         keccak256(&[
             b"pqois/v1/kernel/claim",
@@ -266,6 +316,7 @@ impl Turn {
             &self.seq.to_le_bytes(),
             &self.generation.to_le_bytes(),
             &self.pre_root.to_le_bytes(),
+            &self.settling.as_ref().map_or([0; 32], |s| s.settlement.digest()),
             &digest_words(b"post", &self.post),
             &digest_words(b"in", &self.inn),
             &digest_words(b"out", &self.out),
@@ -292,9 +343,8 @@ impl Turn {
 
     /// Everything the writer said.
     pub fn digest(&self, bundle: Word) -> Hash {
-        let mut proof = (self.proof.len() as u32).to_le_bytes().to_vec();
-        self.proof.iter().for_each(|m| proof.extend_from_slice(&digest_words(b"message", m)));
-        keccak256(&[b"pqois/v1/kernel/turn", &self.statement(bundle), &proof])
+        let settling = self.settling.as_ref().map_or([0; 32], |s| digest_messages(&s.proof));
+        keccak256(&[b"pqois/v1/kernel/turn", &self.statement(bundle), &digest_messages(&self.proof), &settling])
     }
 }
 
@@ -324,19 +374,54 @@ pub fn broken_port(ports: &[PortKind], turn: &Turn, context: &[Word; 6], before:
 
 pub const UPGRADE_CONTEXT: &[u8] = b"pqois/v1/kernel/upgrade";
 
-/// A proposed change of implementation and representation.
+/// How the state goes over to a new implementation.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Change {
+    /// The ledger applies a map, for all to see.
+    Mapped {
+        migration: Migration,
+        /// The state before, when it is committed and the change rewrites it.
+        opening: Option<Opening>,
+        /// The word to commit the state after under, when it is to be committed. It is public here, and hides
+        /// nothing before the cell's next step.
+        blinding: Word,
+    },
+    /// From a commitment to another, by whoever can open the first. The ledger sees two roots and a proof. What
+    /// the proof lets out about the states is a matter of the proof system behind the checker.
+    Proved {
+        passage: Passage,
+        /// The root after.
+        root: Word,
+        /// The messages for the checker.
+        proof: Vec<Vec<Word>>,
+    },
+}
+
+impl Change {
+    fn digest(&self) -> Hash {
+        match self {
+            Self::Mapped { migration, opening, blinding } => {
+                let opening = opening.as_ref().map_or([0; 32], |o| {
+                    keccak256(&[b"pqois/v1/kernel/opening", &o.blinding.to_le_bytes(), &digest_words(b"state", &o.words)])
+                });
+                keccak256(&[b"pqois/v1/kernel/mapped", &migration.digest(), &opening, &blinding.to_le_bytes()])
+            }
+            Self::Proved { passage, root, proof } => {
+                keccak256(&[b"pqois/v1/kernel/proved", &passage.digest(), &root.to_le_bytes(), &digest_messages(proof)])
+            }
+        }
+    }
+}
+
+/// A proposed change of implementation and representation. It starts from what runs the cell, and drops the offers
+/// that are pending.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Upgrade {
     pub cell: CellId,
     pub seq: u64,
     pub generation: u64,
     pub admission: Admission,
-    pub migration: Migration,
-    /// The state before, when it is committed and the change rewrites it.
-    pub opening: Option<Opening>,
-    /// The word to commit the state after under, when it is to be committed. It is public here, and hides
-    /// nothing before the cell's next step.
-    pub blinding: Word,
+    pub change: Change,
     /// The assumptions this step adds to what the cell's history rests on: its Löb cost. Exactly
     /// those, neither fewer nor more.
     pub labels: BTreeSet<Hash>,
@@ -348,19 +433,13 @@ pub struct Upgrade {
 impl Upgrade {
     pub fn digest(&self) -> Hash {
         let labels: Vec<u8> = self.labels.iter().flatten().copied().collect();
-        let opening = match &self.opening {
-            Some(o) => keccak256(&[b"pqois/v1/kernel/opening", &o.blinding.to_le_bytes(), &digest_words(b"state", &o.words)]),
-            None => [0; 32],
-        };
         keccak256(&[
             UPGRADE_CONTEXT,
             &self.cell,
             &self.seq.to_le_bytes(),
             &self.generation.to_le_bytes(),
             &self.admission.digest(),
-            &self.migration.digest(),
-            &opening,
-            &self.blinding.to_le_bytes(),
+            &self.change.digest(),
             &labels,
         ])
     }
@@ -373,8 +452,7 @@ impl Upgrade {
 
 /// A cheaper implementation for a cell that takes them ([`Identity::offers`]). **Nobody signs it**, so it has to
 /// prove what a signature would answer for: that states and transcripts go over and back by programs that
-/// everyone can read. Whoever has seen the state of a committed cell does not get to show it this way, so there
-/// the state has to stay as it is.
+/// everyone can read. Where the state is committed and the offer rewrites it, the offer is [`Pending`].
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Offer {
     pub cell: CellId,
@@ -431,6 +509,10 @@ pub enum Refusal {
     /// The step starts from another generation or state than the cell is in.
     StaleState(CellId),
     BadShape(CellId),
+    /// The step settles what is pending, and nothing is.
+    NothingPending(CellId),
+    /// The checker does not accept that the one root stands for the other.
+    NotCrossed(CellId),
     /// No cell, or one cell twice.
     BadBundle,
     /// The cell's verifier says no.
@@ -485,6 +567,8 @@ impl Refusal {
             | Self::AsksExternals
             | Self::StaleState(_)
             | Self::BadShape(_)
+            | Self::NothingPending(_)
+            | Self::NotCrossed(_)
             | Self::Rejected(_)
             | Self::FloorBroken { .. }
             | Self::PortMismatch(_)

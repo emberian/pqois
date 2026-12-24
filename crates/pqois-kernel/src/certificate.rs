@@ -2,7 +2,7 @@
 
 use crate::export::{Constant, Expr, ExprId, GateError, NameId};
 use crate::kernels::KernelError;
-use crate::program::{Implementation, ProgramError, Rewrite, Tm, digest_words, validate_terms};
+use crate::program::{Checker, Implementation, ProgramError, Rewrite, Tm, digest_words, validate_terms};
 use crate::theory::{ExitRule, File, Genesis, PortKind};
 use pqois_witness::{Hash, keccak256, take};
 use std::collections::{BTreeMap, BTreeSet};
@@ -33,6 +33,20 @@ pub struct Migration(pub Certificate);
 /// theory's `ParetoOptimizes`. The subject is the rewrite of states and messages.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Optimization(pub Certificate);
+
+/// Proof that a checker lets a committed state of one implementation become one of another that reads the same,
+/// without anyone seeing either: the theory's `MigratesBy`. The subject is the checker.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Passage(pub Certificate);
+
+/// Proof that a checker lets a committed state cross by certain maps and in no other way: the theory's `Settles`.
+/// The subject is the checker.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Settlement(pub Certificate);
+
+/// Proof that the subject, a checker, is no [`Passage`] from one implementation to another.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PassageRefutation(pub Certificate);
 
 /// Proof that no rewrite makes the subject, an implementation, an optimization of another.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -134,6 +148,22 @@ pub struct AdmittedRewrite {
 impl AdmittedRewrite {
     pub fn rewrite(&self) -> &Rewrite {
         &self.rewrite
+    }
+    pub fn trust(&self) -> &BTreeSet<Hash> {
+        &self.trust
+    }
+}
+
+/// A checker that was admitted for what it is asked. Only [`Passage::check`] and [`Settlement::check`] make one.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AdmittedChecker {
+    checker: Checker,
+    trust: BTreeSet<Hash>,
+}
+
+impl AdmittedChecker {
+    pub fn checker(&self) -> &Checker {
+        &self.checker
     }
     pub fn trust(&self) -> &BTreeSet<Hash> {
         &self.trust
@@ -330,6 +360,68 @@ impl Optimization {
     }
 }
 
+impl Certificate {
+    /// Extract a checker and check the proof of what `goal` says of it.
+    fn check_checker(
+        &self,
+        goal: impl FnOnce(&mut File, &Checker, &[NameId]) -> ExprId,
+    ) -> Result<AdmittedChecker, CertificateError> {
+        let Laid { mut file, subject, proof, trust, labels } = self.lay_out()?;
+        let checker = file.extract_checker(subject).map_err(|_| CertificateError::NotCode)?;
+        checker.validate().map_err(CertificateError::Program)?;
+        let goal = goal(&mut file, &checker, &trust);
+        file.conclude(goal, proof)?;
+        Ok(AdmittedChecker { checker, trust: labels })
+    }
+}
+
+impl Passage {
+    /// Check the proof that whatever the checker accepts is a change from a state of `old` to one of `new` that
+    /// reads the same.
+    pub fn check(&self, old: &Admitted, new: &Admitted) -> Result<AdmittedChecker, CertificateError> {
+        self.0.check_checker(|file, by, trust| file.migrates_by(&old.program, &new.program, by, trust))
+    }
+
+    pub fn encode(&self) -> Vec<u8> {
+        self.0.encode(4)
+    }
+    pub fn decode(bytes: &[u8]) -> Option<Self> {
+        Certificate::decode(4, bytes).map(Self)
+    }
+    pub fn digest(&self) -> Hash {
+        self.0.digest(4)
+    }
+}
+
+impl Settlement {
+    /// Check the proof that whatever the checker accepts is what the maps, one after the other, make of a state of
+    /// `width` words, under the same blinding word.
+    pub fn check(&self, width: u32, maps: &[Vec<Tm>]) -> Result<AdmittedChecker, CertificateError> {
+        self.0.check_checker(|file, by, trust| file.settles(width, maps, by, trust))
+    }
+
+    pub fn encode(&self) -> Vec<u8> {
+        self.0.encode(5)
+    }
+    pub fn decode(bytes: &[u8]) -> Option<Self> {
+        Certificate::decode(5, bytes).map(Self)
+    }
+    pub fn digest(&self) -> Hash {
+        self.0.digest(5)
+    }
+}
+
+impl PassageRefutation {
+    /// Check the proof, and return the checker that no change from `old` to `new` can use.
+    pub fn check(&self, old: &Implementation, new: &Implementation) -> Result<Checker, CertificateError> {
+        let Laid { mut file, subject, proof, .. } = self.0.lay_out()?;
+        let checker = file.extract_checker(subject).map_err(|_| CertificateError::NotCode)?;
+        let goal = file.refutes_passage(old, new, &checker);
+        file.conclude(goal, proof)?;
+        Ok(checker)
+    }
+}
+
 impl OfferRefutation {
     /// Check the proof, and return the program that nobody can offer for `old`.
     pub fn check(&self, ports: &[PortKind], old: &Implementation) -> Result<Implementation, CertificateError> {
@@ -385,6 +477,9 @@ pub mod library {
         ("wordy", shard!("wordy"), "Pq.wordyCode", "Pq.wordy_admitted", &[]),
         ("hostage", shard!("hostage"), "Pq.hostageCode", "Pq.hostage_admitted", &[]),
         ("shielded", shard!("shielded"), "Pq.shieldedCode", "Pq.shielded_admitted", &["Pq.Verifier3Right"]),
+        ("laden", shard!("laden"), "Pq.ladenCode", "Pq.laden_admitted", &[]),
+        ("packed", shard!("packed"), "Pq.packedCode", "Pq.packed_admitted", &[]),
+        ("flipped", shard!("flipped"), "Pq.flippedCode", "Pq.flipped_admitted", &[]),
     ];
     const MIGRATIONS: &[Entry] = &[
         ("clear-batched", shard!("clear-batched"), "Pq.toSplitCode", "Pq.clear_to_batched", &[]),
@@ -396,6 +491,8 @@ pub mod library {
         ("sealed-clear", shard!("sealed-clear"), "Pq.plainViewCode", "Pq.sealed_to_clear", &[]),
         ("sealed-shielded", shard!("sealed-shielded"), "Pq.plainViewCode", "Pq.sealed_to_shielded", &[]),
         ("shielded-sealed", shard!("shielded-sealed"), "Pq.plainViewCode", "Pq.shielded_to_sealed", &[]),
+        ("laden-sealed", shard!("laden-sealed"), "Pq.plainViewCode", "Pq.laden_to_sealed", &[]),
+        ("flipped-laden", shard!("flipped-laden"), "Pq.boxedViewCode", "Pq.flipped_to_laden", &[]),
     ];
     const REFUTATIONS: &[Entry] = &[
         ("dead", shard!("dead"), "Pq.deadCode", "Pq.dead_refuted", &[]),
@@ -403,8 +500,19 @@ pub mod library {
         ("leaky", shard!("leaky"), "Pq.leakyCode", "Pq.leaky_refuted", &[]),
         ("ransom", shard!("ransom"), "Pq.ransomCode", "Pq.ransom_refuted", &[]),
     ];
-    const OPTIMIZATIONS: &[Entry] =
-        &[("wordy-clear", shard!("wordy-clear"), "Pq.wordyToClearCode", "Pq.wordy_to_clear", &[])];
+    const OPTIMIZATIONS: &[Entry] = &[
+        ("wordy-clear", shard!("wordy-clear"), "Pq.wordyToClearCode", "Pq.wordy_to_clear", &[]),
+        ("laden-packed", shard!("laden-packed"), "Pq.ladenToPackedCode", "Pq.laden_to_packed", &[]),
+        ("packed-flipped", shard!("packed-flipped"), "Pq.packedToFlippedCode", "Pq.packed_to_flipped", &[]),
+    ];
+    const PASSAGES: &[Entry] =
+        &[("sealed-flipped", shard!("sealed-flipped"), "Pq.askingCode", "Pq.sealed_by_asking", &["Pq.Verifier4Right"])];
+    const SETTLEMENTS: &[Entry] = &[
+        ("openly", shard!("openly"), "Pq.openlyCode", "Pq.openly_settles", &[]),
+        ("asking", shard!("asking"), "Pq.askingCode", "Pq.asking_settles", &["Pq.Verifier4Right"]),
+    ];
+    const PASSAGE_REFUTATIONS: &[Entry] =
+        &[("sealed-flipped", shard!("credulous"), "Pq.credulousCode", "Pq.credulous_refuted", &[])];
     const OFFER_REFUTATIONS: &[Entry] = &[
         ("wordy-ransom", shard!("ransom-offer"), "Pq.ransomCode", "Pq.ransom_offer_refuted", &[]),
         ("tagged-clear", shard!("erasure-offer"), "Pq.clearCode", "Pq.erasure_refuted", &[]),
@@ -429,6 +537,19 @@ pub mod library {
     /// The shipped optimizations, as `old-new`.
     pub fn optimizations() -> BTreeMap<&'static str, Optimization> {
         read(OPTIMIZATIONS, Optimization)
+    }
+    /// The shipped private changes of representation, as `old-new`.
+    pub fn passages() -> BTreeMap<&'static str, Passage> {
+        read(PASSAGES, Passage)
+    }
+    /// Checkers for the maps of `laden-packed` and `packed-flipped`, one after the other: one is shown the state
+    /// and one asks external verifier 4.
+    pub fn settlements() -> BTreeMap<&'static str, Settlement> {
+        read(SETTLEMENTS, Settlement)
+    }
+    /// Checkers that no private change can use, as `old-new`.
+    pub fn passage_refutations() -> BTreeMap<&'static str, PassageRefutation> {
+        read(PASSAGE_REFUTATIONS, PassageRefutation)
     }
     /// Offers that nobody can prove, as `old-new`.
     pub fn offer_refutations() -> BTreeMap<&'static str, OfferRefutation> {

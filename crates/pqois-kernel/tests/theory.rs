@@ -6,7 +6,7 @@ mod whole;
 use common::w;
 use pqois_kernel::export::{Constant, Expr, ExprId};
 use pqois_kernel::kernels::KernelError;
-use pqois_kernel::program::{Op, Oracle, Size, Stm, Tape, Tapes, Tm, Unanswered, run};
+use pqois_kernel::program::{Checker, Crossing, Op, Oracle, Size, Stm, Tape, Tapes, Tm, Unanswered, run};
 use pqois_kernel::signature::{SIGNATURE_WORDS, key_of};
 use pqois_kernel::theory::{File, Genesis};
 use pqois_kernel::word::Word;
@@ -243,6 +243,52 @@ fn a_proof_that_would_not_end_is_refused() {
     let short = |n| run(&Stm::Seq(Stm::Loop(n, 0, Stm::Skip.into()).into(), Stm::Set(1, Tm::Lit(w(1))).into())).unwrap();
     assert_eq!(short(40), short(40));
     assert!(short(80).steps > short(40).steps && short(80).frames > short(40).frames);
+}
+
+/// A checker that hashes everything a crossing puts before it and compares the result.
+#[test]
+fn a_checker_reads_what_the_theory_says() {
+    let mut r = Random(4242);
+    let [cell, seq, pre, post] = [(); 4].map(|()| r.word());
+    let (x, messages) = (Crossing { cell, seq, pre, post }, vec![r.words(2)]);
+    let ctx = [cell, seq, pre, post, x.digest(&Toy)];
+    let mut vk = r.words(2);
+    let lit = |i: u64| Box::new(Tm::Lit(Word::from(i)));
+    // One word past the end of each, too.
+    let mut reads = Vec::new();
+    let tapes: [(Tape, &[Word]); 8] = [
+        (Tape::Vk, &vk),
+        (Tape::Pre, &[pre]),
+        (Tape::Post, &[post]),
+        (Tape::In, &[]),
+        (Tape::Out, &[]),
+        (Tape::Ctx, &ctx),
+        (Tape::Auth, &[]),
+        (Tape::Chal, &[]),
+    ];
+    for (tape, words) in tapes {
+        let here = words.iter().copied().chain([Word::ZERO]).enumerate();
+        reads.extend(here.map(|(i, w)| (Tm::Read(tape, lit(i as u64)), w)));
+    }
+    reads.extend((0..2).map(|i| (Tm::Msg(lit(0), lit(i)), messages[0][i as usize])));
+    let (all, sum) = reads.into_iter().fold((Tm::Lit(Word::ZERO), Word::ZERO), |(t, a), (read, w)| {
+        (Tm::Hash(t.into(), read.into()), Toy.hash(a, w))
+    });
+    for right in [true, false] {
+        if !right {
+            vk[1] = vk[1].xor(Word::ONE);
+        }
+        let check = Stm::Check(Tm::Op(Op::Eq, Size::Full, all.clone().into(), Tm::Lit(sum).into()));
+        let v = Checker { vk: vk.clone(), rounds: 0, bound: Word::ZERO, check };
+        assert_eq!(v.accepts(&[0; 32], &x, &messages, &Toy), Ok(right));
+        for says in [right, !right] {
+            let mut b = Bench::new();
+            let crossing = [cell, seq, pre, post].map(|x| b.word(x));
+            let args = [b.file.checker(&v), b.apply("Pq.Crossing.mk", &crossing), b.word_lists(&messages)];
+            let theirs = b.apply("Pq.crossingSays", &args);
+            assert_eq!(b.evaluates(theirs, Word::from(u64::from(says))), says == right);
+        }
+    }
 }
 
 #[test]

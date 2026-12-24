@@ -141,6 +141,24 @@ pub struct Rewrite {
     pub wit_back: Translator,
 }
 
+/// The theory's `Checker`: a verifier for the claim that one committed root stands for another.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Checker {
+    pub vk: Vec<Word>,
+    pub rounds: u32,
+    pub bound: Word,
+    pub check: Stm,
+}
+
+/// The theory's `Crossing`: the root `post` is to stand for the root `pre`, before a step of a cell.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Crossing {
+    pub cell: Word,
+    pub seq: Word,
+    pub pre: Word,
+    pub post: Word,
+}
+
 /// What running an implementation takes of a node and of a holder, as a function of its program.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Load {
@@ -546,7 +564,105 @@ impl Rewrite {
     }
 }
 
+/// A program with its key and its rounds: what verifies a step, or a [`Crossing`].
+struct Verifier<'a> {
+    vk: &'a [Word],
+    rounds: u32,
+    bound: Word,
+    check: &'a Stm,
+}
+
+impl Verifier<'_> {
+    fn validate(&self) -> Result<(), ProgramError> {
+        let mut s = Survey::new();
+        let steps = s.statement(self.check);
+        if s.nodes > MAX_PROGRAM || self.vk.len() > MAX_TAPE {
+            return Err(ProgramError::TooLarge);
+        }
+        if steps > MAX_STEPS {
+            return Err(ProgramError::TooLong);
+        }
+        if !s.registers || self.rounds > MAX_ROUNDS {
+            return Err(ProgramError::OutOfScope);
+        }
+        // `bound / 2^256 <= 2^-128`, that is `bound <= 2^128`.
+        if self.rounds > 0 && self.bound > Word::power(CHALLENGE_BITS - SOUNDNESS_BITS) {
+            return Err(ProgramError::WeakRound);
+        }
+        Ok(())
+    }
+
+    fn challenges(&self, statement: &Hash, messages: &[Vec<Word>]) -> Vec<Word> {
+        let mut at = keccak256(&[b"pqois/v1/kernel/transcript", statement]);
+        messages
+            .iter()
+            .take(self.rounds as usize)
+            .map(|m| {
+                at = keccak256(&[b"pqois/v1/kernel/round", &at, &digest_words(b"message", m)]);
+                Word::from_le_bytes(&keccak256(&[b"pqois/v1/kernel/challenge", &at]))
+            })
+            .collect()
+    }
+
+    fn hears(&self, messages: &[Vec<Word>]) -> bool {
+        messages.len() == self.rounds as usize + 1 && messages.iter().all(|m| m.len() <= MAX_TAPE)
+    }
+
+    fn accepts(&self, statement: &Hash, tapes: Tapes, oracle: &dyn Oracle) -> Result<bool, Unanswered> {
+        if !self.hears(tapes.messages) {
+            return Ok(false);
+        }
+        let challenges = self.challenges(statement, tapes.messages);
+        Ok(run(self.check, Tapes { vk: self.vk, challenges: &challenges, ..tapes }, oracle)?.is_some())
+    }
+}
+
+impl Crossing {
+    /// The theory's `Crossing.digest`, last of what a checker reads of a crossing.
+    pub fn digest(&self, oracle: &dyn Oracle) -> Word {
+        absorb(oracle, Word::ZERO, &[self.cell, self.seq, self.pre, self.post])
+    }
+}
+
+impl Checker {
+    fn verifier(&self) -> Verifier<'_> {
+        Verifier { vk: &self.vk, rounds: self.rounds, bound: self.bound, check: &self.check }
+    }
+
+    /// Whether the chain runs it. The bounds are those of an implementation's verifier.
+    pub fn validate(&self) -> Result<(), ProgramError> {
+        self.verifier().validate()
+    }
+
+    /// Whether these are as many messages as it has rounds and one, none too long.
+    pub fn hears(&self, messages: &[Vec<Word>]) -> bool {
+        self.verifier().hears(messages)
+    }
+
+    /// Run it on a crossing. Challenges are drawn from `statement`, which binds the crossing.
+    pub fn accepts(
+        &self,
+        statement: &Hash,
+        x: &Crossing,
+        messages: &[Vec<Word>],
+        oracle: &dyn Oracle,
+    ) -> Result<bool, Unanswered> {
+        let ctx = [x.cell, x.seq, x.pre, x.post, x.digest(oracle)];
+        let tapes = Tapes { pre: &[x.pre], post: &[x.post], ctx: &ctx, messages, ..Tapes::default() };
+        self.verifier().accepts(statement, tapes, oracle)
+    }
+}
+
 impl Implementation {
+    fn verifier(&self) -> Verifier<'_> {
+        Verifier { vk: &self.vk, rounds: self.rounds, bound: self.bound, check: &self.check }
+    }
+
+    /// Whether these are as many messages as its verifier has rounds and one, none too long.
+    pub fn hears(&self, messages: &[Vec<Word>]) -> bool {
+        self.verifier().hears(messages)
+    }
+
     pub fn load(&self) -> Load {
         let (mut check, mut read) = (Survey::new(), Survey::new());
         let steps = check.statement(&self.check);
@@ -573,51 +689,27 @@ impl Implementation {
     /// Whether the programs are ones the chain runs. It is a function of the program, so every node says
     /// the same.
     pub fn validate(&self, ports: usize) -> Result<(), ProgramError> {
-        let mut s = Survey::new();
-        let steps = s.statement(&self.check);
-        if s.nodes > MAX_PROGRAM || self.vk.len() > MAX_TAPE || self.width as usize > MAX_TAPE {
+        if self.width as usize > MAX_TAPE {
             return Err(ProgramError::TooLarge);
-        }
-        if steps > MAX_STEPS {
-            return Err(ProgramError::TooLong);
         }
         if self.view.len() != ports {
             return Err(ProgramError::ViewLength);
         }
+        self.verifier().validate()?;
         validate_terms(&self.view)?;
-        validate_terms(std::slice::from_ref(&self.invariant))?;
-        if !s.registers || self.rounds > MAX_ROUNDS {
-            return Err(ProgramError::OutOfScope);
-        }
-        // `bound / 2^256 <= 2^-128`, that is `bound <= 2^128`.
-        if self.rounds > 0 && self.bound > Word::power(CHALLENGE_BITS - SOUNDNESS_BITS) {
-            return Err(ProgramError::WeakRound);
-        }
-        Ok(())
+        validate_terms(std::slice::from_ref(&self.invariant))
     }
 
     /// The challenges the hash gives for messages under a statement: each binds the statement and every
     /// message up to its round.
     pub fn challenges(&self, statement: &Hash, messages: &[Vec<Word>]) -> Vec<Word> {
-        let mut at = keccak256(&[b"pqois/v1/kernel/transcript", statement]);
-        messages
-            .iter()
-            .take(self.rounds as usize)
-            .map(|m| {
-                at = keccak256(&[b"pqois/v1/kernel/round", &at, &digest_words(b"message", m)]);
-                Word::from_le_bytes(&keccak256(&[b"pqois/v1/kernel/challenge", &at]))
-            })
-            .collect()
+        self.verifier().challenges(statement, messages)
     }
 
     /// Run the verifier on a step: `tapes` without the key and the challenges, a message for each round
     /// and the last one. `statement` is everything public of the step.
     pub fn accepts(&self, statement: &Hash, tapes: Tapes, oracle: &dyn Oracle) -> Result<bool, Unanswered> {
-        if tapes.messages.len() != self.rounds as usize + 1 {
-            return Ok(false);
-        }
-        let challenges = self.challenges(statement, tapes.messages);
-        Ok(run(&self.check, Tapes { vk: &self.vk, challenges: &challenges, ..tapes }, oracle)?.is_some())
+        self.verifier().accepts(statement, tapes, oracle)
     }
 }
 

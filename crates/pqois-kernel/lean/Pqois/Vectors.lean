@@ -28,6 +28,12 @@ def outcome (tapes : List (List W)) (msgs : List (List W)) (s : Stm) (r : Nat) :
   | some ρ => ρ r
   | none => w (2 ^ 256 - 1)
 
+/-- 1 if the checker accepts the crossing with these messages and no challenges, and 0 if not. -/
+def crossingSays (v : Checker) (x : Crossing) (msgs : List (List W)) : W :=
+  match exec toy (v.env toy x msgs []) v.check (fun _ => 0#256) with
+  | some _ => w 1
+  | none => 0#256
+
 /-! ## Offers that no optimizer can prove
 
 Each of these reads the same at every port as what it would replace, and is cheaper or no dearer. -/
@@ -57,14 +63,12 @@ theorem ransom_refuted (h : ∀ O, Admits O walletSpec ransom) : False := by
       exact ports_iff (P := fun i _ => 0#256 = get (look nothing plainView (gone 0#256)) i) rfl rfl rfl rfl i k hk)
   exact ransom_locked h
 
-theorem none_small : (0#256 : W).toNat < 2 ^ 64 := by decide
-
 theorem quiet (im : Impl) (ms : List (List W)) :
     Ledger nothing (im.env nothing (blank (gone 0#256) (gone 0#256) (gone 0#256)) ms []) (gone 0#256) (gone 0#256) :=
   ⟨fun
-    | 0, _ => ⟨none_small, none_small, none_small, rfl⟩
-    | 1, _ => ⟨none_small, none_small, none_small, rfl⟩
-    | 2, _ => ⟨none_small, none_small, none_small, rfl⟩
+    | 0, _ => ⟨zero_small, zero_small, zero_small, rfl⟩
+    | 1, _ => ⟨zero_small, zero_small, zero_small, rfl⟩
+    | 2, _ => ⟨zero_small, zero_small, zero_small, rfl⟩
     | _ + 3, l => absurd l (by omega), .inl ⟨⟨rfl, rfl, rfl⟩, rfl⟩⟩
 
 /-- The step of an empty wallet that does nothing is one `wordy` accepts, and what is offered for `wordy`
@@ -146,7 +150,7 @@ no rewrite makes it an optimization: two states that differ in that word alone w
 theorem erasure_refuted (r : Rewrite) (h : ∀ O, ParetoOptimizes O walletSpec.ports tagged clear r) : False := by
   obtain ⟨-, ⟨m, -⟩, ⟨u, -⟩, -⟩ := h nothing
   have one : ∀ x : W, look nothing r.back [0#256, 0#256, 0#256, 0#256] = [0#256, 0#256, 0#256, 0#256, x] := fun x => by
-    have inv : holds nothing tagged.inv [0#256, 0#256, 0#256, 0#256, x] := holds_plain.mpr ⟨none_small, none_small, none_small⟩
+    have inv : holds nothing tagged.inv [0#256, 0#256, 0#256, 0#256, x] := holds_plain.mpr ⟨zero_small, zero_small, zero_small⟩
     have a := m _ rfl inv
     have b := u _ rfl inv
     rw [show look nothing r.map [0#256, 0#256, 0#256, 0#256, x] = [0#256, 0#256, 0#256, 0#256] from

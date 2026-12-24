@@ -4,7 +4,7 @@
 use fips204::ml_dsa_65;
 use fips204::traits::{KeyGen, Signer};
 use pqois_kernel::cell::{
-    Authority, FireExit, Identity, Opening, Port, State, SymbolicCell, Turn, UPGRADE_CONTEXT, Upgrade, asset_symbol,
+    Authority, Change, FireExit, Identity, Opening, Port, State, SymbolicCell, Turn, UPGRADE_CONTEXT, Upgrade, asset_symbol,
     bundle_digest, state_root,
 };
 use pqois_kernel::certificate::{Admission, Migration, library};
@@ -198,9 +198,7 @@ impl Holder {
             seq: cell.seq(),
             generation: cell.generation(),
             admission: admission(to),
-            migration: migration(map),
-            opening: None,
-            blinding: Word::ZERO,
+            change: Change::Mapped { migration: migration(map), opening: None, blinding: Word::ZERO },
             labels,
             signature: vec![],
         };
@@ -209,6 +207,14 @@ impl Holder {
     }
     pub fn ask(&self, u: &mut Upgrade) {
         u.signature = self.sign(UPGRADE_CONTEXT, &u.digest());
+    }
+}
+
+/// What an upgrade by a map shows of the state before, and the word it commits the state after under.
+pub fn mapped(u: &mut Upgrade) -> (&mut Option<Opening>, &mut Word) {
+    match &mut u.change {
+        Change::Mapped { opening, blinding, .. } => (opening, blinding),
+        Change::Proved { .. } => panic!("nobody maps this"),
     }
 }
 
@@ -271,12 +277,12 @@ fn write_state(width: usize, held: [u128; 3], key: Word) -> Vec<Word> {
     state
 }
 
-fn after(held: &[Word], inn: [u128; 3], out: [u128; 3]) -> [u128; 3] {
+pub fn after(held: &[Word], inn: [u128; 3], out: [u128; 3]) -> [u128; 3] {
     // A step may be wrong on purpose, so it wraps.
     [0, 1, 2].map(|i| (n(held[i]) + inn[i]).wrapping_sub(out[i]))
 }
 
-fn turn(cell: &SymbolicCell, post: Vec<Word>, inn: [u128; 3], out: [u128; 3], last: Vec<Word>) -> Turn {
+pub fn turn(cell: &SymbolicCell, post: Vec<Word>, inn: [u128; 3], out: [u128; 3], last: Vec<Word>) -> Turn {
     let flows = |f: [u128; 3]| [ws(&f), vec![Word::ZERO]].concat();
     let mut proof = vec![vec![]; cell.running().program().rounds as usize];
     proof.push(last);
@@ -285,6 +291,7 @@ fn turn(cell: &SymbolicCell, post: Vec<Word>, inn: [u128; 3], out: [u128; 3], la
         seq: cell.seq(),
         generation: cell.generation(),
         pre_root: cell.state().root(),
+        settling: None,
         post,
         inn: flows(inn),
         out: flows(out),

@@ -4,11 +4,13 @@
 //! what was sealed, which any node computes alike.
 
 use crate::cell::{
-    Identity, Offer, Opening, Refusal, State, SymbolicCell, Turn, UPGRADE_CONTEXT, Upgrade, asset_symbol, balances,
-    broken_port, bundle_digest, signature_slots, state_root,
+    Change, Identity, Offer, Opening, Pending, Refusal, State, SymbolicCell, Turn, UPGRADE_CONTEXT, Upgrade,
+    asset_symbol, balances, broken_port, bundle_digest, crossing_statement, signature_slots, state_root,
 };
-use crate::certificate::{Admission, Admitted, check_transport};
-use crate::program::{Implementation, MAX_PORTS, MAX_TAPE, Oracle, Store, Tape, Tapes, Tm, read_state, state_satisfies};
+use crate::certificate::{Admission, Admitted, AdmittedChecker, check_transport};
+use crate::program::{
+    Crossing, Implementation, MAX_PORTS, Oracle, Store, Tape, Tapes, Tm, read_state, state_satisfies,
+};
 use crate::signature::SIGNATURE_WORDS;
 use crate::theory::{ExitRule, GENESIS_ROOT, PortKind};
 use crate::word::{self, Word};
@@ -79,9 +81,15 @@ fn keep(program: &Implementation, ports: &[PortKind], words: Vec<Word>, blinding
         Store::Opened => State::Open(words),
         Store::Committed => {
             let held = balances(ports, read_state(&program.view, &words));
-            State::Committed { root: state_root(blinding, &words), held }
+            State::Committed { root: state_root(blinding, &words), held, pending: None }
         }
     }
+}
+
+/// A cell after its next step: what runs it, if that changes, and its state.
+struct After {
+    running: Option<Admitted>,
+    state: State,
 }
 
 /// Whether a map writes every word of a state where it was.
@@ -96,6 +104,27 @@ fn verify_seal(id: &Identity, cell: CellId, seq: u64, digest: Hash, r: &SelfCont
     let expected = Statement::Sealed { cell, seq, digest };
     HandoverVerifier::verify_self_contained(&id.authority.checkpoint, id.authority.rule, r, &expected)?;
     Ok(())
+}
+
+/// Whether an admitted checker accepts that the root `post` stands for the cell's.
+fn crosses(
+    c: &SymbolicCell,
+    cell: CellId,
+    by: &AdmittedChecker,
+    certificate: Hash,
+    post: Word,
+    proof: &[Vec<Word>],
+    oracle: &dyn Oracle,
+) -> Result<(), Refusal> {
+    if !by.checker().hears(proof) {
+        return Err(Refusal::BadShape(cell));
+    }
+    let x = Crossing { cell: Word::from_le_bytes(&cell), seq: Word::from(c.seq), pre: c.state.root(), post };
+    match by.checker().accepts(&crossing_statement(&x, &certificate), &x, proof, oracle) {
+        Err(_) => Err(Refusal::EvidenceMissing(cell)),
+        Ok(false) => Err(Refusal::NotCrossed(cell)),
+        Ok(true) => Ok(()),
+    }
 }
 
 impl Ledger {
@@ -204,14 +233,34 @@ impl Ledger {
         Ok(c)
     }
 
-    fn judge_upgrade(&self, u: &Upgrade) -> Result<(Admitted, State), Refusal> {
+    fn judge_upgrade(&self, u: &Upgrade, oracle: &dyn Oracle) -> Result<After, Refusal> {
         let c = self.at(u.cell, u.seq, u.generation)?;
         if !c.identity.owner.verify(UPGRADE_CONTEXT, &u.digest(), &u.signature) {
             return Err(Refusal::NotAsked);
         }
         let next = u.admission.check(&c.identity.kinds(), c.identity.fire_exit.rule)?;
-        let map = u.migration.check(&c.running, &next)?;
-        let trust: BTreeSet<Hash> = next.trust().union(map.trust()).copied().collect();
+        let state = match &u.change {
+            Change::Mapped { migration, opening, blinding } => {
+                let map = migration.check(&c.running, &next)?;
+                Self::judge_labels(c, u, next.trust().union(map.trust()).copied().collect())?;
+                Self::mapped(c, u.cell, &next, map.terms(), opening.as_ref(), *blinding)?
+            }
+            Change::Proved { passage, root, proof } => {
+                let by = passage.check(&c.running, &next)?;
+                Self::judge_labels(c, u, next.trust().union(by.trust()).copied().collect())?;
+                // Proved as well, but perhaps under an assumption.
+                let (State::Committed { held, .. }, Store::Committed) = (&c.state, next.program().store) else {
+                    return Err(Refusal::BadState);
+                };
+                crosses(c, u.cell, &by, passage.digest(), *root, proof, oracle)?;
+                State::Committed { root: *root, held: held.clone(), pending: None }
+            }
+        };
+        Ok(After { running: Some(next), state })
+    }
+
+    /// Whether an upgrade permits and names exactly what it adds to the assumptions of the cell's history.
+    fn judge_labels(c: &SymbolicCell, u: &Upgrade, trust: BTreeSet<Hash>) -> Result<(), Refusal> {
         if let Some(l) = trust.difference(&c.identity.trust_basis).next() {
             return Err(Refusal::TrustNotPermitted { cell: u.cell, label: *l });
         }
@@ -222,14 +271,28 @@ impl Ledger {
         if let Some(l) = u.labels.difference(&added).next() {
             return Err(Refusal::LabelNotNeeded(*l));
         }
+        Ok(())
+    }
+
+    /// The state that a map makes of the cell's.
+    fn mapped(
+        c: &SymbolicCell,
+        cell: CellId,
+        next: &Admitted,
+        map: &[Tm],
+        opening: Option<&Opening>,
+        blinding: Word,
+    ) -> Result<State, Refusal> {
         let (old, new) = (c.running.program(), next.program());
-        let words = match (&c.state, &u.opening) {
-            (State::Open(words), None) => words.clone(),
+        let words = match (&c.state, opening) {
+            (State::Open(words), None) => words,
             // The same words under the same root, which nobody has to show.
-            (State::Committed { .. }, None) if new.store == Store::Committed && leaves_in_place(map.terms(), old.width) => {
-                return Ok((next, c.state.clone()));
+            (State::Committed { root, held, .. }, None)
+                if new.store == Store::Committed && leaves_in_place(map, old.width) =>
+            {
+                return Ok(State::Committed { root: *root, held: held.clone(), pending: None });
             }
-            (State::Committed { root, held }, Some(o)) => {
+            (State::Committed { root, held, .. }, Some(o)) => {
                 if o.words.len() != old.width as usize || state_root(o.blinding, &o.words) != *root {
                     return Err(Refusal::NotOpened);
                 }
@@ -237,15 +300,13 @@ impl Ledger {
                 // was wrong.
                 let says = balances(c.running.ports(), read_state(&old.view, &o.words));
                 if let Some(port) = says.iter().zip(held).position(|(a, b)| a != b) {
-                    return Err(Refusal::FloorBroken { cell: u.cell, port, resting_on: c.spent.clone() });
+                    return Err(Refusal::FloorBroken { cell, port, resting_on: c.spent.clone() });
                 }
-                o.words.clone()
+                &o.words
             }
             _ => return Err(Refusal::NotOpened),
         };
-        let state = Self::rewritten(old, new, map.terms(), &words)?;
-        let state = keep(new, next.ports(), state, u.blinding);
-        Ok((next, state))
+        Ok(keep(new, next.ports(), Self::rewritten(old, new, map, words)?, blinding))
     }
 
     /// The new state is computed here, so a certificate holds whatever the state is by now. What the theorem
@@ -256,11 +317,13 @@ impl Ledger {
         if same && state_satisfies(&new.invariant, &state) { Ok(state) } else { Err(Refusal::BadState) }
     }
 
-    fn judge_offer(&self, o: &Offer) -> Result<(Admitted, State), Refusal> {
+    fn judge_offer(&self, o: &Offer) -> Result<After, Refusal> {
         let c = self.at(o.cell, o.seq, o.generation)?;
         let least_gain = c.identity.offers.ok_or(Refusal::NotAsked)?.least_gain;
         let next = o.admission.check(&c.identity.kinds(), c.identity.fire_exit.rule)?;
-        let (old, new) = (c.running.program(), next.program());
+        // An offer improves on the last one, also where that is still pending.
+        let last = c.pending().map_or(&c.running, |p| &p.next);
+        let (old, new) = (last.program(), next.program());
         if !new.load().undercuts(&old.load(), least_gain) {
             return Err(Refusal::NotCheaper);
         }
@@ -268,9 +331,9 @@ impl Ledger {
         if new.asks_externals() {
             return Err(Refusal::AsksExternals);
         }
-        let rewrite = o.optimization.check(&c.running, &next)?;
+        let rewrite = o.optimization.check(last, &next)?;
         // Nobody answers for an assumption here, so there is none that the cell does not rest on as it runs.
-        if let Some(l) = next.trust().union(rewrite.trust()).find(|l| !c.running.trust().contains(*l)) {
+        if let Some(l) = next.trust().union(rewrite.trust()).find(|l| !last.trust().contains(*l)) {
             return Err(Refusal::TrustNotPermitted { cell: o.cell, label: *l });
         }
         // Proved as well, but perhaps under an assumption.
@@ -278,20 +341,33 @@ impl Ledger {
             return Err(Refusal::BadState);
         }
         let map = &rewrite.rewrite().map;
-        let state = match &c.state {
-            State::Open(words) => State::Open(Self::rewritten(old, new, map, words)?),
-            State::Committed { .. } if leaves_in_place(map, old.width) => c.state.clone(),
-            State::Committed { .. } => return Err(Refusal::NotOpened),
-        };
-        Ok((next, state))
+        Ok(match &c.state {
+            State::Open(words) => {
+                let state = State::Open(Self::rewritten(old, new, map, words)?);
+                After { running: Some(next), state }
+            }
+            State::Committed { root, held, pending } => {
+                let mut maps = pending.as_ref().map_or_else(Vec::new, |p| p.maps.clone());
+                if !leaves_in_place(map, old.width) {
+                    maps.push(map.clone());
+                }
+                let committed = |pending| State::Committed { root: *root, held: held.clone(), pending };
+                if maps.is_empty() {
+                    After { running: Some(next), state: committed(None) }
+                } else {
+                    After { running: None, state: committed(Some(Pending { next, maps }.into())) }
+                }
+            }
+        })
     }
 
     /// Replace what runs a cell that takes offers by something cheaper. The authority says that this is the
-    /// cell's next step, and nobody else says anything.
+    /// cell's next step, and nobody else says anything. If that rewrites a committed state, the offer is taken and
+    /// is [`Pending`] until a step settles it.
     pub fn accept(&mut self, o: &Offer, seal: &SelfContainedReceipt) -> Result<(), Refusal> {
         let judged = self.judge_offer(o)?;
         verify_seal(&self.get(&o.cell)?.identity, o.cell, o.seq, o.sealed_digest(), seal)?;
-        self.install(o.cell, judged, &BTreeSet::new())
+        self.advance(o.cell, judged)
     }
 
     /// Pass over a sealed offer that is refused for good.
@@ -310,27 +386,36 @@ impl Ledger {
         }
     }
 
-    fn install(&mut self, cell: CellId, (next, state): (Admitted, State), labels: &BTreeSet<Hash>) -> Result<(), Refusal> {
+    /// Take the cell's next step.
+    fn advance(&mut self, cell: CellId, after: After) -> Result<(), Refusal> {
         let c = self.cells.get_mut(&cell).ok_or(Refusal::UnknownCell(cell))?;
-        c.running = next;
-        c.state = state;
-        c.generation += 1;
+        if let Some(running) = after.running {
+            c.running = running;
+            c.generation += 1;
+        }
+        c.state = after.state;
         c.seq += 1;
-        c.spent.extend(labels);
         Ok(())
     }
 
     /// Replace what runs a cell. The authority says that this is the cell's next step, and has no say in
     /// whether it is allowed.
-    pub fn upgrade(&mut self, u: &Upgrade, seal: &SelfContainedReceipt) -> Result<(), Refusal> {
-        let judged = self.judge_upgrade(u)?;
+    pub fn upgrade(&mut self, u: &Upgrade, seal: &SelfContainedReceipt, oracle: &dyn Oracle) -> Result<(), Refusal> {
+        let judged = self.judge_upgrade(u, oracle)?;
         verify_seal(&self.get(&u.cell)?.identity, u.cell, u.seq, u.sealed_digest(), seal)?;
-        self.install(u.cell, judged, &u.labels)
+        self.advance(u.cell, judged)?;
+        self.cells.entry(u.cell).and_modify(|c| c.spent.extend(&u.labels));
+        Ok(())
     }
 
     /// Pass over a sealed change that is refused for good.
-    pub fn void_upgrade(&mut self, u: &Upgrade, seal: &SelfContainedReceipt) -> Result<Refusal, Refusal> {
-        let why = Self::refused_for_good(self.judge_upgrade(u))?;
+    pub fn void_upgrade(
+        &mut self,
+        u: &Upgrade,
+        seal: &SelfContainedReceipt,
+        oracle: &dyn Oracle,
+    ) -> Result<Refusal, Refusal> {
+        let why = Self::refused_for_good(self.judge_upgrade(u, oracle))?;
         verify_seal(&self.get(&u.cell)?.identity, u.cell, u.seq, u.sealed_digest(), seal)?;
         self.pass(&[u.cell]);
         Ok(why)
@@ -351,8 +436,26 @@ impl Ledger {
         self.weigh(turns, oracle).map(|(t, _)| t)
     }
 
-    /// [`Ledger::judge`], and the states after.
-    fn weigh(&self, turns: &[Turn], oracle: &dyn Oracle) -> Result<(Transport, Vec<State>), Refusal> {
+    /// What a step runs under: what runs the cell, or what is pending if the step settles it.
+    fn runs<'a>(t: &Turn, c: &'a SymbolicCell) -> Result<&'a Admitted, Refusal> {
+        match &t.settling {
+            None => Ok(&c.running),
+            Some(_) => c.pending().map(|p| &p.next).ok_or(Refusal::NothingPending(t.cell)),
+        }
+    }
+
+    /// Whether the root that a step starts from is what the pending maps make of the state under the cell's.
+    fn check_settling(t: &Turn, c: &SymbolicCell, oracle: &dyn Oracle) -> Result<(), Refusal> {
+        let (Some(s), Some(p)) = (&t.settling, c.pending()) else { return Ok(()) };
+        let by = s.settlement.check(c.running.program().width, &p.maps)?;
+        if let Some(l) = by.trust().difference(&c.spent).next() {
+            return Err(Refusal::TrustNotPermitted { cell: t.cell, label: *l });
+        }
+        crosses(c, t.cell, &by, s.settlement.digest(), t.pre_root, &s.proof, oracle)
+    }
+
+    /// [`Ledger::judge`], and the cells after.
+    fn weigh(&self, turns: &[Turn], oracle: &dyn Oracle) -> Result<(Transport, Vec<After>), Refusal> {
         let mut cells = Vec::new();
         for t in turns {
             let c = self.get(&t.cell)?;
@@ -365,12 +468,15 @@ impl Ledger {
         if turns.is_empty() || distinct.len() != turns.len() {
             return Err(Refusal::BadBundle);
         }
+        let mut runs = Vec::new();
         for (t, c) in turns.iter().zip(&cells) {
-            if t.generation != c.generation || t.pre_root != c.state.root() {
+            if t.generation != c.generation || (t.settling.is_none() && t.pre_root != c.state.root()) {
                 return Err(Refusal::StaleState(t.cell));
             }
+            let running = Self::runs(t, c)?;
+            runs.push(running);
             // The lengths of the tapes are the theory's `Formed`, and a message is one it lets be sent.
-            let (ports, program) = (c.running.ports(), c.running.program());
+            let (ports, program) = (running.ports(), running.program());
             let flows = |w: &Vec<Word>| {
                 w.len() == ports.len() && w.iter().zip(ports).all(|(w, k)| *k == PortKind::Asset || w.is_zero())
             };
@@ -378,8 +484,7 @@ impl Ledger {
                 && flows(&t.inn)
                 && flows(&t.out)
                 && t.auth.len() == signature_slots(ports) * SIGNATURE_WORDS
-                && t.proof.len() == program.rounds as usize + 1
-                && t.proof.iter().all(|m| m.len() <= MAX_TAPE);
+                && program.hears(&t.proof);
             if !shaped {
                 return Err(Refusal::BadShape(t.cell));
             }
@@ -392,16 +497,21 @@ impl Ledger {
                 }
             }
         }
-        let transport = Self::stitch_ports(turns, &cells)?;
+        let transport = Self::stitch_ports(turns, &cells, &runs)?;
         for (t, c) in turns.iter().zip(&cells) {
             Self::check_home(t, c, turns)?;
         }
         let bundle = bundle_digest(turns);
         let mut after = Vec::new();
-        for (t, c) in turns.iter().zip(&cells) {
-            let (program, context) = (c.running.program(), t.context(c.running.program().store, bundle));
+        for ((t, c), running) in turns.iter().zip(&cells).zip(runs) {
+            Self::check_settling(t, c, oracle)?;
+            let (program, context) = (running.program(), t.context(running.program().store, bundle));
+            let shown = match &c.state {
+                State::Open(words) => words.as_slice(),
+                State::Committed { .. } => &[t.pre_root],
+            };
             let tapes = Tapes {
-                pre: &c.state.shown(),
+                pre: shown,
                 post: &t.post,
                 inn: &t.inn,
                 out: &t.out,
@@ -419,27 +529,29 @@ impl Ledger {
             // states, and that no more leaves than came in where the states are committed. This is the one
             // line of defence that no proof system and no assumption stands behind.
             let broken = |port| Refusal::FloorBroken { cell: t.cell, port, resting_on: c.spent.clone() };
-            after.push(match &c.state {
+            let state = match &c.state {
                 State::Open(words) => {
                     let [before, now] = [words, &t.post].map(|w| read_state(&program.view, w));
-                    if let Some(port) = broken_port(c.running.ports(), t, &context, &before, &now) {
+                    if let Some(port) = broken_port(running.ports(), t, &context, &before, &now) {
                         return Err(broken(port));
                     }
                     State::Open(t.post.clone())
                 }
-                State::Committed { held, .. } => {
+                State::Committed { held, pending, .. } => {
                     let moved = |i: usize| held[i].checked_add(t.inn[i])?.checked_sub(t.out[i]);
                     let held = (0..held.len()).map(|i| moved(i).ok_or_else(|| broken(i))).collect::<Result<_, _>>()?;
-                    State::Committed { root: t.post[0], held }
+                    let pending = if t.settling.is_some() { None } else { pending.clone() };
+                    State::Committed { root: t.post[0], held, pending }
                 }
-            });
+            };
+            after.push(After { running: t.settling.as_ref().map(|_| running.clone()), state });
         }
         Ok((transport, after))
     }
 
     /// Match the cells' ports by symbol, check that each asset balances, and have the kernel compose
     /// the cells' floors at it.
-    fn stitch_ports(turns: &[Turn], cells: &[&SymbolicCell]) -> Result<Transport, Refusal> {
+    fn stitch_ports(turns: &[Turn], cells: &[&SymbolicCell], runs: &[&Admitted]) -> Result<Transport, Refusal> {
         let mut kinds: BTreeMap<Hash, bool> = BTreeMap::new();
         let mut assets: BTreeMap<Hash, Vec<(usize, u32)>> = BTreeMap::new();
         for (n, c) in cells.iter().enumerate() {
@@ -458,7 +570,7 @@ impl Ledger {
             if total(|t| &t.inn) != total(|t| &t.out) {
                 return Err(Refusal::Unbalanced(*symbol));
             }
-            let group: Vec<(&Admitted, u32)> = members.iter().map(|&(n, i)| (&cells[n].running, i)).collect();
+            let group: Vec<(&Admitted, u32)> = members.iter().map(|&(n, i)| (runs[n], i)).collect();
             check_transport(&group).map_err(Refusal::Transport)?;
         }
         let named = |m: Vec<(usize, u32)>| m.into_iter().map(|(n, i)| (turns[n].cell, i)).collect();
@@ -546,10 +658,8 @@ impl Ledger {
     ) -> Result<Transport, Refusal> {
         let (transport, after) = self.weigh(turns, oracle)?;
         self.verify_seals(turns, seals, Outcome::Commit)?;
-        for (t, state) in turns.iter().zip(after) {
-            let c = self.cells.get_mut(&t.cell).ok_or(Refusal::UnknownCell(t.cell))?;
-            c.state = state;
-            c.seq += 1;
+        for (t, after) in turns.iter().zip(after) {
+            self.advance(t.cell, after)?;
         }
         Ok(transport)
     }

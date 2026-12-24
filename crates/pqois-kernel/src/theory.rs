@@ -6,7 +6,7 @@
 
 use crate::export::{Binder, Constant, Export, Expr, ExprId, GateError, NameId};
 use crate::kernels::{Base, Cost, KernelError};
-use crate::program::{Implementation, MAX_PROGRAM, MAX_TAPE, Op, Rewrite, Size, Stm, Store, Tape, Tm, Translator};
+use crate::program::{Checker, Implementation, MAX_PROGRAM, MAX_TAPE, Op, Rewrite, Size, Stm, Store, Tape, Tm, Translator};
 use crate::word::Word;
 use pqois_witness::{Hash, keccak256};
 use std::collections::HashMap;
@@ -16,8 +16,8 @@ const GENESIS: &str = include_str!("../artifacts/genesis.ndjson");
 
 /// Root of the genesis signature.
 pub const GENESIS_ROOT: Hash = [
-    0x5d, 0x88, 0x8c, 0xed, 0x07, 0x07, 0xa5, 0xa9, 0x24, 0x69, 0xfc, 0xb4, 0x37, 0xf6, 0x78, 0x0d,
-    0x03, 0x35, 0x30, 0x81, 0x81, 0x2c, 0xe0, 0x69, 0x69, 0xec, 0xcb, 0x13, 0xcc, 0xfd, 0xfd, 0x71,
+    0x46, 0xb4, 0xc2, 0xf1, 0x0f, 0xa0, 0xec, 0xcf, 0x10, 0x73, 0xab, 0xea, 0x9f, 0xf3, 0x6e, 0x11,
+    0xfb, 0xbc, 0xb9, 0x82, 0x50, 0x2e, 0x9d, 0xdd, 0x45, 0xc8, 0x85, 0x93, 0xd8, 0xad, 0x71, 0xb8,
 ];
 
 /// What a port is.
@@ -62,7 +62,8 @@ const NAMES: &[&str] = &[
     "Pq.Exit.free", "Pq.Spec.mk", "Pq.Store.opened", "Pq.Store.committed", "Pq.Impl.mk", "Pq.Member", "Pq.Member.mk",
     "Pq.Oracle", "Pq.Oracle.mk", "Pq.W", "Pq.Admits", "Pq.Migrates", "Pq.Carries", "Pq.carry", "Nat", "List.nil",
     "List.cons", "Bool", "Bool.true", "Eq.refl", "False",
-    "Pq.Translator.mk", "Pq.Rewrite", "Pq.Rewrite.mk", "Pq.ParetoOptimizes",
+    "Pq.Translator.mk", "Pq.Rewrite", "Pq.Rewrite.mk", "Pq.ParetoOptimizes", "List", "Pq.Checker.mk", "Pq.MigratesBy",
+    "Pq.Settles",
 ];
 
 const TAPES: [(Tape, &str); 8] = [
@@ -224,6 +225,10 @@ impl File {
     /// A list at a type in `Type`.
     pub(crate) fn list(&mut self, ty: &'static str, items: &[ExprId]) -> ExprId {
         let ty = self.c(ty);
+        self.list_of(ty, items)
+    }
+
+    fn list_of(&mut self, ty: ExprId, items: &[ExprId]) -> ExprId {
         let (nil, cons) = (self.genesis.names["List.nil"], self.genesis.names["List.cons"]);
         let (nil, cons) = (self.put(Expr::Const(nil, vec![0])), self.put(Expr::Const(cons, vec![0])));
         let nil = self.apps(nil, &[ty]);
@@ -321,6 +326,13 @@ impl File {
         self.on("Pq.Rewrite.mk", &args)
     }
 
+    /// The one term of a checker.
+    pub fn checker(&mut self, v: &Checker) -> ExprId {
+        let vk: Vec<ExprId> = v.vk.iter().map(|w| self.nat(*w)).collect();
+        let args = [self.list("Nat", &vk), self.small(v.rounds), self.nat(v.bound), self.statement(&v.check)];
+        self.on("Pq.Checker.mk", &args)
+    }
+
     fn ports(&mut self, ports: &[PortKind]) -> ExprId {
         let items: Vec<ExprId> = ports
             .iter()
@@ -367,6 +379,26 @@ impl File {
     pub fn migrates(&mut self, old: &Implementation, new: &Implementation, map: &[Tm], trust: &[NameId]) -> ExprId {
         let args = [self.implementation(old), self.implementation(new), self.terms(map)];
         self.for_every_oracle(trust, "Pq.Migrates", &args)
+    }
+
+    pub fn migrates_by(&mut self, old: &Implementation, new: &Implementation, by: &Checker, trust: &[NameId]) -> ExprId {
+        let args = [self.implementation(old), self.implementation(new), self.checker(by)];
+        self.for_every_oracle(trust, "Pq.MigratesBy", &args)
+    }
+
+    pub fn settles(&mut self, width: u32, maps: &[Vec<Tm>], by: &Checker, trust: &[NameId]) -> ExprId {
+        let list = self.put(Expr::Const(self.genesis.names["List"], vec![0]));
+        let term = self.c("Pq.Tm");
+        let ty = self.apps(list, &[term]);
+        let maps: Vec<ExprId> = maps.iter().map(|m| self.terms(m)).collect();
+        let args = [self.small(width), self.list_of(ty, &maps), self.checker(by)];
+        self.for_every_oracle(trust, "Pq.Settles", &args)
+    }
+
+    /// `(∀ O, MigratesBy O old new by) → False`.
+    pub fn refutes_passage(&mut self, old: &Implementation, new: &Implementation, by: &Checker) -> ExprId {
+        let args = [self.migrates_by(old, new, by, &[]), self.c("False")];
+        self.put(Expr::Pi(0, args[0], args[1], Binder::Default))
     }
 
     /// `(∀ O, Admits O spec code) → False`.
@@ -435,6 +467,12 @@ impl File {
     pub fn extract_map(&mut self, map: ExprId) -> Result<Vec<Tm>, NotCode> {
         let m = Reader::new(self).terms(map).ok_or(NotCode)?;
         if self.terms(&m) == map { Ok(m) } else { Err(NotCode) }
+    }
+
+    /// The checker a term is.
+    pub fn extract_checker(&mut self, code: ExprId) -> Result<Checker, NotCode> {
+        let v = Reader::new(self).checker(code).ok_or(NotCode)?;
+        if self.checker(&v) == code { Ok(v) } else { Err(NotCode) }
     }
 
     /// The rewrite a term is.
@@ -542,6 +580,17 @@ impl<'a> Reader<'a> {
         let ("Pq.Rewrite.mk", [map, back, wit, wit_back]) = (n, args.as_slice()) else { return None };
         let (map, back) = (self.terms(*map)?, self.terms(*back)?);
         Some(Rewrite { map, back, wit: self.translator(*wit)?, wit_back: self.translator(*wit_back)? })
+    }
+
+    fn checker(&mut self, e: ExprId) -> Option<Checker> {
+        let (n, args) = self.open(e)?;
+        let ("Pq.Checker.mk", [vk, rounds, bound, check]) = (n, args.as_slice()) else { return None };
+        Some(Checker {
+            vk: self.list(*vk, |r, e| r.nat(e))?,
+            rounds: self.small(*rounds)?,
+            bound: self.nat(*bound)?,
+            check: self.statement(*check)?,
+        })
     }
 
     fn implementation(&mut self, e: ExprId) -> Option<Implementation> {

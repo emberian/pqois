@@ -4,7 +4,7 @@
 mod common;
 
 use common::{
-    Holder, Receipts, Witnesses, admission, assets, hall, label, n, open_mint, open_state, sealed_step, sign_descriptor,
+    Holder, Receipts, Witnesses, admission, assets, hall, label, mapped, n, open_mint, open_state, sealed_step, sign_descriptor,
     step, w, wallet, words_of, ws,
 };
 use pqois_clearing::unimodular::{BasketShape, OrderSide, UnimodularOrder};
@@ -96,7 +96,7 @@ impl Town {
     }
     fn upgrade(&mut self, u: &Upgrade) {
         let r = self.seal_upgrade(u);
-        self.ledger.upgrade(u, &r).unwrap();
+        self.ledger.upgrade(u, &r, &Keccak::alone()).unwrap();
         assert!(self.ledger.supply_holds());
     }
 }
@@ -328,8 +328,8 @@ fn what_runs_a_cell_changes_and_what_it_is_does_not() {
     // Anyone can hold the certificate. Only the owner asks.
     let mut asked = u.clone();
     t.bo.ask(&mut asked);
-    assert_eq!(t.ledger.upgrade(&asked, &r), Err(Refusal::NotAsked));
-    t.ledger.upgrade(&u, &r).unwrap();
+    assert_eq!(t.ledger.upgrade(&asked, &r, &Keccak::alone()), Err(Refusal::NotAsked));
+    t.ledger.upgrade(&u, &r, &Keccak::alone()).unwrap();
     let c = t.ledger.cell(&id).unwrap();
     assert_eq!((c.generation(), words_of(c).len()), (1, 6));
     assert_eq!(c.reading(), reading);
@@ -355,8 +355,8 @@ fn what_runs_a_cell_changes_and_what_it_is_does_not() {
     dead.admission.0.proof = program.proof;
     t.ann.ask(&mut dead);
     let r = t.seal_upgrade(&dead);
-    assert!(matches!(t.ledger.upgrade(&dead, &r), Err(Refusal::Certificate(CertificateError::Kernel(_)))));
-    assert!(matches!(t.ledger.void_upgrade(&dead, &r), Ok(Refusal::Certificate(_))));
+    assert!(matches!(t.ledger.upgrade(&dead, &r, &Keccak::alone()), Err(Refusal::Certificate(CertificateError::Kernel(_)))));
+    assert!(matches!(t.ledger.void_upgrade(&dead, &r, &Keccak::alone()), Ok(Refusal::Certificate(_))));
     assert_eq!(t.ledger.cell(&id).unwrap().generation(), 2);
 }
 
@@ -377,17 +377,17 @@ fn an_assumption_is_labelled_permitted_and_remembered() {
     // Bo's identity does not permit verifier 2, whatever the labels say.
     let u = t.bo.upgrade(t.ledger.cell(&t.bo_id).unwrap(), "attested", "batched-attested", [assumed].into());
     let r = t.seal_upgrade(&u);
-    assert_eq!(t.ledger.upgrade(&u, &r), Err(Refusal::TrustNotPermitted { cell: t.bo_id, label: assumed }));
-    t.ledger.void_upgrade(&u, &r).unwrap();
+    assert_eq!(t.ledger.upgrade(&u, &r, &Keccak::alone()), Err(Refusal::TrustNotPermitted { cell: t.bo_id, label: assumed }));
+    t.ledger.void_upgrade(&u, &r, &Keccak::alone()).unwrap();
     // Ann's does. The step must still say what it adds, and nothing it does not.
     let cell = t.ledger.cell(&id).unwrap();
     let silent = t.ann.upgrade(cell, "attested", "clear-attested", BTreeSet::new());
     let padded = t.ann.upgrade(cell, "attested", "clear-attested", [assumed, [9; 32]].into());
     let plain = t.ann.upgrade(cell, "attested", "clear-attested", [assumed].into());
     let r = t.seal_upgrade(&plain);
-    assert_eq!(t.ledger.upgrade(&silent, &r), Err(Refusal::Unlabelled(assumed)));
-    assert_eq!(t.ledger.upgrade(&padded, &r), Err(Refusal::LabelNotNeeded([9; 32])));
-    t.ledger.upgrade(&plain, &r).unwrap();
+    assert_eq!(t.ledger.upgrade(&silent, &r, &Keccak::alone()), Err(Refusal::Unlabelled(assumed)));
+    assert_eq!(t.ledger.upgrade(&padded, &r, &Keccak::alone()), Err(Refusal::LabelNotNeeded([9; 32])));
+    t.ledger.upgrade(&plain, &r, &Keccak::alone()).unwrap();
 
     // Verifier 2 vouches for a step that makes money. The floor is looked at as well, and the refusal says
     // which assumption was false.
@@ -417,12 +417,12 @@ fn sealed_town() -> (Town, Opening) {
     let id = t.ann_id;
     let mut u = t.ann.upgrade(t.ledger.cell(&id).unwrap(), "sealed", "clear-sealed", BTreeSet::new());
     let state = Opening { blinding: w(0xB11D), words: words_of(t.ledger.cell(&id).unwrap()).to_vec() };
-    u.blinding = state.blinding;
+    *mapped(&mut u).1 = state.blinding;
     t.ann.ask(&mut u);
     t.upgrade(&u);
     let root = state_root(state.blinding, &state.words);
     let held = [ws(&[3_000, 0, 0, 0])].concat();
-    assert_eq!(t.ledger.cell(&id).unwrap().state(), &State::Committed { root, held });
+    assert_eq!(t.ledger.cell(&id).unwrap().state(), &State::Committed { root, held, pending: None });
     assert_eq!(t.ledger.cell(&id).unwrap().reading(), None);
     (t, state)
 }
@@ -506,19 +506,19 @@ fn a_committed_state_moves_without_being_shown_or_is_shown_to_be_rewritten() {
     t.upgrade(&u);
     let mut u = t.ann.upgrade(&cell(&t), "clear", "sealed-clear", BTreeSet::new());
     let r = t.seal_upgrade(&u);
-    assert_eq!(t.ledger.upgrade(&u, &r), Err(Refusal::NotOpened));
+    assert_eq!(t.ledger.upgrade(&u, &r, &Keccak::alone()), Err(Refusal::NotOpened));
     let mut other = state.clone();
     other.words[0] = w(9_999);
-    u.opening = Some(other);
+    *mapped(&mut u).0 = Some(other);
     t.ann.ask(&mut u);
-    assert_eq!(t.ledger.upgrade(&u, &r), Err(Refusal::NotOpened));
-    t.ledger.void_upgrade(&u, &r).unwrap_err();
+    assert_eq!(t.ledger.upgrade(&u, &r, &Keccak::alone()), Err(Refusal::NotOpened));
+    t.ledger.void_upgrade(&u, &r, &Keccak::alone()).unwrap_err();
     // The refused change was not the sealed one. The sealed one is void, and the next is right.
-    u.opening = None;
+    *mapped(&mut u).0 = None;
     t.ann.ask(&mut u);
-    t.ledger.void_upgrade(&u, &r).unwrap();
+    t.ledger.void_upgrade(&u, &r, &Keccak::alone()).unwrap();
     let mut u = t.ann.upgrade(&cell(&t), "clear", "sealed-clear", BTreeSet::new());
-    u.opening = Some(state.clone());
+    *mapped(&mut u).0 = Some(state.clone());
     t.ann.ask(&mut u);
     t.upgrade(&u);
     assert_eq!(cell(&t).state(), &State::Open(state.words));

@@ -14,6 +14,9 @@ fn certificates() -> Vec<(&'static str, Certificate)> {
     let mut all: Vec<_> = library::admissions().into_iter().map(|(n, c)| (n, c.0)).collect();
     all.extend(library::migrations().into_iter().map(|(n, c)| (n, c.0)));
     all.extend(library::optimizations().into_iter().map(|(n, c)| (n, c.0)));
+    all.extend(library::passages().into_iter().map(|(n, c)| (n, c.0)));
+    all.extend(library::settlements().into_iter().map(|(n, c)| (n, c.0)));
+    all.extend(library::passage_refutations().into_iter().map(|(n, c)| (n, c.0)));
     all.extend(library::refutations().into_iter().map(|(n, c)| (n, c.0)));
     all.extend(library::offer_refutations().into_iter().map(|(n, c)| (n, c.0)));
     all

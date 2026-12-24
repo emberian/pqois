@@ -9,7 +9,8 @@ statement below is quantified: a certificate holds whatever they are.
 A cell's identity is a `Spec`: its ports and how its holder leaves. Its implementation of the moment is
 an `Impl`. `Admits O spec impl` is what the chain asks to see proved before it runs `impl`, and
 `Migrates O old new m` before `m` rewrites a state. `ParetoOptimizes O ports old new r` is what it asks for
-where nobody signs for the change. What a proof assumes beyond this file is a hypothesis
+where nobody signs for the change. A committed state is rewritten by whoever can open it, who shows the chain two
+roots and a proof: `MigratesBy` and `Settles` are what is asked of the verifier of that proof. What a proof assumes beyond this file is a hypothesis
 of its statement, which the chain writes itself.
 
 The file is checked by Lean, exported by `leanexport`, and checked again by the crate's kernel when it loads.
@@ -403,12 +404,18 @@ def Translator.run (O : Oracle) (tr : Translator) (im : Impl) (t : Step) (ms : L
     List (List W) :=
   upto (fun j => upto (tr.say O im t ms cs (cs'.take j) j) ((entry tr.sizes j).getD 0)) tr.sizes.length
 
+/-- No other word and no other list as long give the root that `r` and `s` give. -/
+def Alone (O : Oracle) (r : W) (s : List W) : Prop :=
+  ∀ (q : W) (u : List W), u.length = s.length → absorb O q u = absorb O r s → q = r ∧ u = s
+
 /-- `a` shows the state `s`, and `b` in the same way, under the same word if it is committed, what `m` makes
-of it. -/
+of it. A transcript for `a` may open it to whatever it opens to, and is then not about `s`. So this speaks of
+oracles at which it opens to `s` alone. A program sees the hashes that it asks for, and they are the same at such
+an oracle unless two of them collide. -/
 def Paired (O : Oracle) (st : Store) (m : List Tm) (s a b : List W) : Prop :=
   match st with
   | .opened => a = s ∧ b = look O m s
-  | .committed => ∃ r, a = [absorb O r s] ∧ b = [absorb O r (look O m s)]
+  | .committed => ∃ r, a = [absorb O r s] ∧ b = [absorb O r (look O m s)] ∧ Alone O r s
 
 /-- `t'` is for `new` the step that `t` is for `old`, from `s` to `s'`: at the same place, with the same flows,
 and signed by whoever signed `t`. -/
@@ -446,6 +453,168 @@ def ParetoOptimizes (O : Oracle) (ports : List Kind) (old new : Impl) (r : Rewri
   old.store = new.store ∧ (Migrates O old new r.map ∧ Migrates O new old r.back) ∧
     (Undoes O old r.map r.back ∧ Undoes O new r.back r.map) ∧
     Simulates O ports old new r.map r.wit ∧ Simulates O ports new old r.back r.witBack
+
+/-! ## Rewriting a state that nobody shows
+
+The chain has the root of a committed state and not its words, so it cannot apply a map. Whoever has the words
+does, and names the root of what comes out. A `Checker` is a verifier for that claim. It is a program of the
+same machine, and what is proved of it is the same game as for a step. -/
+
+structure Checker where
+  vk : List Nat
+  rounds : Nat
+  bound : Nat
+  check : Stm
+
+/-- The root `post` is to stand for the root `pre`, at one place in a cell's history. -/
+structure Crossing where
+  cell : W
+  seq : W
+  pre : W
+  post : W
+
+def Crossing.digest (O : Oracle) (x : Crossing) : W := absorb O 0#256 [x.cell, x.seq, x.pre, x.post]
+
+def Checker.env (O : Oracle) (v : Checker) (x : Crossing) (ms : List (List W)) (cs : List W) : Env where
+  tape
+    | .vk => v.vk.map w
+    | .pre => [x.pre]
+    | .post => [x.post]
+    | .ctx => [x.cell, x.seq, x.pre, x.post, x.digest O]
+    | .chal => cs
+    | _ => []
+  msgs := ms
+
+def Checker.accepts (O : Oracle) (v : Checker) (x : Crossing) (ms : List (List W)) (cs : List W) : Prop :=
+  Accepts O (v.env O x ms cs) v.check
+
+/-- `root` commits to the `n` words `s` under `r`. -/
+def Opens (O : Oracle) (n : Nat) (root r : W) (s : List W) : Prop := s.length = n ∧ root = absorb O r s
+
+/-- There are states of `old` and of `new` under the two roots, and if the first has its invariant, the second has
+its own and reads the same. -/
+def Passed (O : Oracle) (old new : Impl) (x : Crossing) : Prop :=
+  ∃ r s r' s', Opens O old.width x.pre r s ∧ Opens O new.width x.post r' s' ∧
+    (holds O old.inv s → holds O new.inv s' ∧ look O new.view s' = look O old.view s)
+
+/-- **The private migration statement**, for a change that the owner signs. Whatever `v` accepts is a change of
+representation as `Migrates` has it, and which one is nobody's business. -/
+def MigratesBy (O : Oracle) (old new : Impl) (v : Checker) : Prop :=
+  (old.store = .committed ∧ new.store = .committed) ∧
+    ∀ x, Sound (v.accepts O x) v.bound (Passed O old new x) v.rounds [] []
+
+/-- What the maps make of a state, one after the other. -/
+def through (O : Oracle) : List (List Tm) → List W → List W
+  | [], s => s
+  | m :: ms, s => through O ms (look O m s)
+
+/-- The second root is that of what the maps make of the `n` words under the first, **under the same word**. So
+there is one root that a state can cross to, and nobody chooses it. -/
+def Settled (O : Oracle) (n : Nat) (ms : List (List Tm)) (x : Crossing) : Prop :=
+  ∃ r s, Opens O n x.pre r s ∧ x.post = absorb O r (through O ms s)
+
+/-- **The settlement statement**, for changes that nobody signed for and that wait beside a committed state. -/
+def Settles (O : Oracle) (n : Nat) (ms : List (List Tm)) (v : Checker) : Prop :=
+  ∀ x, Sound (v.accepts O x) v.bound (Settled O n ms x) v.rounds [] []
+
+/-- What it is for external verifier `k` to be right about these maps. -/
+def RightAcross (O : Oracle) (k n : Nat) (ms : List (List Tm)) : Prop :=
+  ∀ (x : Crossing) (p : W), O.ext (w k) (x.digest O) p = w 1 → Settled O n ms x
+
+/-! ### Maps that wait
+
+An offer that rewrites a committed state is taken without anyone who could apply it. Its map waits behind those
+that wait already, and the cell goes on as it is until a step settles them all. -/
+
+/-- `Migrates`, for maps that wait. -/
+def MigratesThrough (O : Oracle) (old new : Impl) (ms : List (List Tm)) : Prop :=
+  ∀ s : List W, s.length = old.width → holds O old.inv s →
+    (through O ms s).length = new.width ∧ holds O new.inv (through O ms s) ∧
+      look O new.view (through O ms s) = look O old.view s
+
+theorem through_append (O : Oracle) : ∀ (ms ns : List (List Tm)) (s : List W),
+    through O (ms ++ ns) s = through O ns (through O ms s)
+  | [], _, _ => rfl
+  | m :: ms, ns, s => through_append O ms ns (look O m s)
+
+theorem nothing_waits (O : Oracle) (im : Impl) : MigratesThrough O im im [] := fun _ l h => ⟨l, h, rfl⟩
+
+/-- One more map behind those that wait. -/
+theorem lazy_migration_compose {O : Oracle} {a b c : Impl} {ms : List (List Tm)} {m : List Tm}
+    (h : MigratesThrough O a b ms) (k : Migrates O b c m) : MigratesThrough O a c (ms ++ [m]) := fun s l i => by
+  obtain ⟨l', i', v⟩ := h s l i
+  obtain ⟨l'', i'', v'⟩ := k _ l' i'
+  rw [through_append]
+  exact ⟨l'', i'', v'.trans v⟩
+
+/-- And they are all undone in the other order: nothing is forgotten on the way. -/
+theorem lazy_undo_compose {O : Oracle} {a b : Impl} {ms bs : List (List Tm)} {m back : List Tm}
+    (h : MigratesThrough O a b ms) (u : ∀ s, s.length = a.width → holds O a.inv s → through O bs (through O ms s) = s)
+    (k : Undoes O b m back) (s : List W) (l : s.length = a.width) (i : holds O a.inv s) :
+    through O (back :: bs) (through O (ms ++ [m]) s) = s := by
+  obtain ⟨l', i', -⟩ := h s l i
+  rw [through_append]
+  show through O bs (look O back (look O m (through O ms s))) = s
+  rw [k _ l' i', u s l i]
+
+theorem upto_length {α : Type} (f : Nat → α) : ∀ n, (upto f n).length = n
+  | 0 => rfl
+  | n + 1 => by rw [upto, List.length_append, upto_length f n]; rfl
+
+/-- **Two optimizations in a row** leave the holder what each does: of a transcript that `a` accepts, the two
+programs one after the other make one that `c` accepts, whatever challenges `b` would have drawn between them. -/
+theorem optimizes_compose {O : Oracle} {ports : List Kind} {a b c : Impl} {p q : Rewrite}
+    (h : ParetoOptimizes O ports a b p) (k : ParetoOptimizes O ports b c q) {s s' : List W} {t t₁ t₂ : Step}
+    (l : s.length = a.width) (l' : s'.length = a.width) (i : holds O a.inv s) (i' : holds O a.inv s')
+    (f : Formed ports a t) (f₁ : Formed ports b t₁) (f₂ : Formed ports c t₂)
+    (x : Alike O ports a b p.map s s' t t₁) (y : Alike O ports b c q.map (look O p.map s) (look O p.map s') t₁ t₂)
+    {ms : List (List W)} {cs cs₁ cs₂ : List W} (n : ms.length = a.rounds + 1) (n' : cs.length = a.rounds)
+    (acc : a.accepts O t ms cs) (n₁ : cs₁.length = b.rounds) (n₂ : cs₂.length = c.rounds) :
+    c.accepts O t₂ (q.wit.run O b t₁ (p.wit.run O a t ms cs cs₁) cs₁ cs₂) cs₂ := by
+  obtain ⟨-, ⟨m, -⟩, -, ⟨z, w⟩, -⟩ := h
+  obtain ⟨-, -, -, ⟨-, w'⟩, -⟩ := k
+  have o := m s l i
+  exact w' _ _ t₁ t₂ o.1 (m s' l' i').1 o.2.1 f₁ f₂ y _ _ ((upto_length ..).trans z) n₁
+    (w s s' t t₁ l l' i f f₁ x ms cs n n' acc cs₁ n₁) cs₂ n₂
+
+/-- **A step that settles.** The maps that waited were settled from the root `x.pre` to the root the step starts
+from, and `new` accepted the step. Where that root in between has one opening, the floor holds from the state
+under the old root, read as the old implementation reads it, to the state after, read as the new one does. -/
+theorem skew_committed_step_sound {O : Oracle} {ports : List Kind} {old new : Impl} {ms : List (List Tm)} {x : Crossing}
+    {t : Step} (h : MigratesThrough O old new ms) (st : Settled O old.width ms x) (c : new.store = .committed)
+    (at_ : t.pre = [x.post]) (k : Kept O ports new t)
+    (one : ∀ r u r' u', Opens O new.width x.post r u → Opens O new.width x.post r' u' → u = u') :
+    ∃ r s s', Opens O old.width x.pre r s ∧ Shows O new t.post s' ∧ (holds O old.inv s →
+      (∀ (i : Nat) (k : Kind), entry ports i = some k → FloorAt O ports t (digest O new.store t) i
+        (get (look O old.view s) i) (get (look O new.view s') i) k) ∧ holds O new.inv s') := by
+  obtain ⟨r, s, e, p⟩ := st
+  obtain ⟨u, s', ⟨l, hu⟩, hs', k⟩ := k
+  rw [c] at hu
+  obtain ⟨r', hu⟩ := hu
+  rw [at_] at hu
+  refine ⟨r, s, s', e, hs', fun i => ?_⟩
+  obtain ⟨l', i', v⟩ := h s e.1 i
+  cases one _ _ _ _ ⟨l, List.head_eq_of_cons_eq hu⟩ ⟨l', p⟩
+  have := k i'
+  refine ⟨fun j k hk => ?_, this.2⟩
+  rw [← v]
+  exact this.1 j k hk
+
+/-- A checker for the maps is one for a change that the owner signs. -/
+theorem migratesBy_of_settles {O : Oracle} {old new : Impl} {ms : List (List Tm)} {v : Checker}
+    (c : old.store = .committed ∧ new.store = .committed) (h : MigratesThrough O old new ms)
+    (k : Settles O old.width ms v) (total : ∀ s : List W, s.length = old.width → (through O ms s).length = new.width) :
+    MigratesBy O old new v := by
+  refine ⟨c, fun x => ?_⟩
+  have p : Settled O old.width ms x → Passed O old new x := fun ⟨r, s, e, p⟩ =>
+    ⟨r, s, r, through O ms s, e, ⟨total s e.1, p⟩, fun i => (h s e.1 i).2⟩
+  have up : ∀ (n : Nat) (ys : List (List W)) (cs : List W), Sound (v.accepts O x) v.bound (Settled O old.width ms x) n ys cs →
+      Sound (v.accepts O x) v.bound (Passed O old new x) n ys cs := by
+    intro n
+    induction n with
+    | zero => exact fun _ _ h m a => p (h m a)
+    | succ n ih => exact fun _ _ h m f ne => (h m f ne).imp fun i h => ⟨h.1, ih _ _ h.2⟩
+  exact up _ _ _ (k x)
 
 /-! ## Steps of several cells at once -/
 

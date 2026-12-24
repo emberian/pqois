@@ -408,7 +408,7 @@ Two things about that "there are" deserve care. First, a real hash is not inject
 
 Flows stay public, so balances at asset ports are too. A commitment hides the keys, how the balances are split up, and whatever else a state has. The ledger uses this: for a committed cell it counts what came in and what went out by port, and lets no more leave than came in, whatever a verifier accepted.
 
-Changes between the two: from open to committed, the owner names the blinding word, which hides nothing before the cell's next step, since the state was public until then. From one committed implementation to another that keeps the same words, the root is carried over and nobody shows anything. Every other change of a committed state needs it opened.
+Changes between the two: from open to committed, the owner names the blinding word, which hides nothing before the cell's next step, since the state was public until then. From one committed implementation to another that keeps the same words, the root is carried over and nobody shows anything. Where the words change, the owner can open the state for the ledger to rewrite, or rewrite it alone and prove that (9.7b).
 
 ### 9.4 Signatures that belong to one step
 
@@ -438,7 +438,7 @@ A certificate is Lean's own export format: what `leanexport` writes for it after
 
 **The signature is checked once.** A node checks it when it starts, about two seconds, and keeps the result: the kernel's terms and environment, frozen (`kernels::Base`). A certificate is checked as declarations that continue it, in a layer that is dropped with the check. The signature also declares the library's lemmas about the parts that verifiers share, foremost the program that checks a signature (9.4). They are theorems, so they add nothing to trust, and they were most of every certificate: `clear` went from 1.7 MB to 53 kB.
 
-**No clock.** A check used to be stopped by whoever got tired of waiting for it, and then a fast node had a verdict and a slow one had none. Now it has a budget, `2^25` steps and `2^16` nested frames, counted inside the kernel. A certificate that spends it is refused, for good and by every node at the same step (`KernelError::Exhausted`). The count is a patch to the published kernel, which has fuel of `2^62` and a stack, and so in effect neither limit: `vendor/README.md` says what the patch may do to a verdict, which is to refuse. The hardest certificate shipped here (`batched`) takes a third of the steps, and the others less than a twentieth. A node that lacks the memory or the threads for a check within the budget stops. It does not say something else.
+**No clock.** A check used to be stopped by whoever got tired of waiting for it, and then a fast node had a verdict and a slow one had none. Now it has a budget, `2^25` steps and `2^16` nested frames, counted inside the kernel. A certificate that spends it is refused, for good and by every node at the same step (`KernelError::Exhausted`). The count is a patch to the published kernel, which has fuel of `2^62` and a stack, and so in effect neither limit: `vendor/README.md` says what the patch may do to a verdict, which is to refuse. The hardest certificates shipped here, `laden-packed` (9.7b) and `batched`, take 40% and a third of the steps, and the others less than a fifth. A certificate put to a goal that it is not about can spend all of it. A node that lacks the memory or the threads for a check within the budget stops. It does not say something else.
 
 ### 9.6 Assumptions are labelled, permitted and remembered
 
@@ -465,8 +465,11 @@ Not every verifier's soundness is a theorem anywhere. 1.8 lists what is open for
 | `sealed` | a committed state: the prover's message opens both roots, and the key signs every step, so that nobody who has seen the state can commit it under a word its holder does not know | nothing |
 | `attested` | `clear`, or external verifier 2 accepts the step | verifier 2 is right |
 | `shielded` | `sealed`, or external verifier 3 accepts the step, and then no state is shown | verifier 3 is right |
+| `laden` | the rule of `sealed` on the same words, three times over | nothing |
+| `packed` | the rule of `sealed` twice, on a state of two words: the three balances in one, and the key | nothing |
+| `flipped` | the rule of `sealed` once, on the same two words with the key first | nothing |
 
-Nine changes of representation go between them. Four programs come with a proof that no certificate can exist: `dead` accepts nothing, `minting` forgets a good, `leaky` lets assets out without the key, and `ransom` asks for a word whose hash only its author knows.
+Eleven changes of representation go between them. Four programs come with a proof that no certificate can exist: `dead` accepts nothing, `minting` forgets a good, `leaky` lets assets out without the key, and `ransom` asks for a word whose hash only its author knows.
 
 ### 9.7a Changes that nobody signs for
 
@@ -483,9 +486,40 @@ A cell can say at genesis that it takes a cheaper verifier from anyone (`Identit
 
 The statement is stronger than one-way simulation on purpose. It also excludes some honest improvements: another proof system, whose prover needs the witness and not the old proof, or a more compact state that merges two old ones. Those need the owner.
 
-The node adds what the theorem cannot say: the new program takes a set share fewer steps and is no larger in anything else (`Load::undercuts`); it asks no external verifier, since to the theorem such a verifier always answers and a node may lack it; it rests on no assumption that the running one does not; and the state of a committed cell stays as it is, so nobody shows it for the holder. What an offer earns whoever makes it is not here: the ledger has no reward. Nor is there a price on offers that are refused, and judging one can take a whole budget (9.5). Which offers an authority seals is its policy, as with steps (9.10).
+The node adds what the theorem cannot say: the new program takes a set share fewer steps and is no larger in anything else (`Load::undercuts`); it asks no external verifier, since to the theorem such a verifier always answers and a node may lack it; and it rests on no assumption that the running one does not. An offer that rewrites a committed state is taken and waits (9.7b). What an offer earns whoever makes it is not here: the ledger has no reward. Nor is there a price on offers that are refused, and judging one can take a whole budget (9.5). Which offers an authority seals is its policy, as with steps (9.10).
 
 `wordy` and `clear` are the working example. `ransom_offer_refuted` and `erasure_refuted` prove for a hostile offer of each kind that *no* rewrite whatever would do.
+
+### 9.7b Committed states that change their layout
+
+The ledger has the root of a committed state and not its words, so it cannot apply a map to it. Whoever has the words can, and then names the root of what comes out. What the chain needs is a verifier for the claim that the one root stands for the other. Such a `Checker` is a program of the same machine, with a key and rounds, and it is certified by the same game as a step's verifier. It sees the two roots, the cell and its sequence number, and the prover's messages.
+
+**The owner changes the layout** (`cell::Change::Proved`). The certificate is of `MigratesBy O old new v`: whatever `v` accepts, there are states under the two roots, and if the first has the old invariant, the second has the new one and reads the same at every port. The upgrade carries the new root and the proof, and neither the words nor the blinding word. It does not say which map was used. The owner signs for the root, as for the rest. What the cell holds by the flows stays as it was.
+
+**A stranger changes the layout** (`cell::Pending`). An optimizer cannot open the state, and needs not. The offer is judged as any other and taken, and its map is put behind the maps that wait already. A later offer has to improve on the last one taken, not on what runs. Meanwhile the cell goes on under what runs it, on the words it has. This is the slack of a skew implementation: the ledger's account of the layout is ahead of the state's, and the waiting maps lead from one to the other.
+
+A step may carry a `Settling`. It then starts from the root that the cell's crosses to, under the last offer's verifier, and the crossing is over all the waiting maps at once. The certificate is of `Settles O width maps v`: whatever `v` accepts, the second root is that of what the maps make of the words under the first, *under the same blinding word*. So there is one root to cross to and nobody chooses it. A settling adds no assumption, since nobody is asked: it may rest only on what the cell's history rests on. An owner's upgrade starts from what runs, and drops what waits.
+
+That the old verifier stays until a step settles is what makes this safe to take from strangers. If the new one ran at once, the holder could do nothing before there was a proof of the crossing, which the offer does not bring. A holder who has no checker, or who does not want to show the state to the one there is, loses nothing.
+
+The signature has these theorems about it:
+
+- `lazy_migration_compose`: if the waiting maps lead from `a` to `b` as `Migrates` asks, one more from `b` to `c` leads from `a` to `c`. `through_append` says that it does not matter how they are grouped, and `lazy_undo_compose` that they are undone in the other order, so nothing is forgotten;
+- `optimizes_compose`: of a transcript that `a` accepts, the programs of two offers one after the other write one that `c` accepts;
+- `skew_committed_step_sound`: for a step that settles, the floor holds from the state under the old root, read as the old implementation reads it, to the state after, read as the new one does. As with `kept_of_binding`, this is where the root in between has one opening;
+- `migratesBy_of_settles`: a checker for the maps is one for the owner's change.
+
+**A change to `ParetoOptimizes`.** It asks for a transcript of the new verifier for every one of the old, at every hash. For a rewritten committed state that cannot be met as it was first written. At a hash where the root has a second opening, the old transcript may show the other state, and nothing in it says what the new root commits to. So `Paired` now speaks of roots that open in one way (`Alone`). What is lost is little. A program sees only the hashes it asks for, and unless two of these collide there is a hash that gives the same answers and opens the root in one way. That last step is an argument and not a theorem of the signature.
+
+| Certificate | What the checker does | Assumes |
+|---|---|---|
+| `openly` | is shown the state, and hashes it before and after the maps of `laden` to `packed` to `flipped` | nothing |
+| `asking` | asks external verifier 4 about the same maps, and is shown its proof | verifier 4 is right |
+| `sealed-flipped` | the same checker, for the owner's change from `sealed` to `flipped` | verifier 4 is right |
+
+`credulous_refuted` proves that a checker which accepts everything has no certificate.
+
+**What is private, and what is not.** The ledger never needs the words. Whether a proof hides them is a property of the proof system behind the checker, which no certificate here states. A checker without an external verifier has to be shown the words, since to a certificate the hash is a black box. And a cell whose steps are private gets no layout from strangers: its transcripts are proofs about the old roots, no program can turn one into a proof about the new, so the offer has no `ParetoOptimizes`. Offers that rewrite a state are for cells such as `laden`, whose steps show it to whoever reads their proofs. For a cell with private steps, the way is the owner's.
 
 ### 9.8 Stitching
 
@@ -514,7 +548,7 @@ Section 2.4 stands. A witness seals a digest. It checks no certificate, runs no 
 ### 9.10 What this does not establish
 
 1. **From rounds to one message.** The theorem is about the interactive verifier. That hashing the transcript for challenges keeps soundness, up to the number of hash calls an adversary makes, is the standard argument in the random oracle model and is not a theorem of the signature. The same goes for the binding and hiding of a root (9.3) and the unforgeability of signatures (9.4).
-2. **No proof system is connected.** `attested` and `shielded` are the places for WHIR, a binary-field opening or a SemVM receiver. Verifiers 2 and 3 exist in the tests only. Until one is real, a committed cell's states are shown in its steps' proofs, and the commitment hides them only between steps and from whoever is not given the proof.
+2. **No proof system is connected.** `attested`, `shielded` and `asking` are the places for WHIR, a binary-field opening or a SemVM receiver. Verifiers 2, 3 and 4 exist in the tests only. Until one is real, a committed cell's states are shown in its steps' proofs, and the commitment hides them only between steps and from whoever is not given the proof.
 3. **What is trusted.** One interpreter, the gate, and the hash. The interpreter is tested against the theory and not proved equal to it. `con-ron`'s theorem is about its own driver. This crate calls its stages from Rust that the theorem does not cover: a certificate's declarations are checked one after the other over the environment that the last one left, and share the kernel's working store, where that driver empties it between declarations. The kernel is patched to count (9.5). The tests compare all of this with the published kernel. The theorem in turn rests on Aeneas's translation, and there is no second kernel behind it any more.
 4. **What a step costs.** The budget is in steps and frames, not in seconds or bytes. A step is a bounded amount of work for the certificates here and the hostile ones in the tests. That it is for every certificate is not proved.
 5. **Liveness of a bundle.** A bundle waits for its slowest cell, and a cell with a step sealed into it can do nothing else until it is taken, voided or failed. A signature is for one bundle, so changing any part of it means asking every signer again. A step into an open cell needs no signature, so whoever the authority lets propose one can use up a number that the holder had signed for. Which proposals an authority takes is its policy, and not described here.

@@ -3,7 +3,7 @@
 mod common;
 
 use common::{HALL, WALLET, admission, migration, w};
-use pqois_kernel::certificate::{Admission, Admitted, CertificateError, Migration, check_transport, library};
+use pqois_kernel::certificate::{Admission, Admitted, CertificateError, Migration, Passage, Settlement, check_transport, library};
 use pqois_kernel::export::GateError;
 use pqois_kernel::kernels::KernelError;
 use pqois_kernel::program::{Op, ProgramError, Size, Stm, Store, Tape, Tm};
@@ -21,13 +21,19 @@ fn by_kernel<T>(r: &Result<T, CertificateError>) -> bool {
     matches!(r, Err(CertificateError::Kernel(KernelError::Refused(..))))
 }
 
+/// The same, or that it looked for a reason to say yes until its budget was spent. Two layouts can be unfolded
+/// for long before they differ.
+fn never<T>(r: &Result<T, CertificateError>) -> bool {
+    by_kernel(r) || matches!(r, Err(CertificateError::Kernel(KernelError::Exhausted)))
+}
+
 #[test]
 fn every_library_certificate_checks_and_says_what_it_assumes() {
     let admitted: BTreeMap<_, _> = library::admissions().into_keys().map(|n| (n, admit(n))).collect();
     for (name, a) in &admitted {
         let assumes = usize::from(["attested", "shielded"].contains(name));
         assert_eq!(a.trust().len(), assumes, "{name}");
-        let committed = ["sealed", "shielded"].contains(name);
+        let committed = ["sealed", "shielded", "laden", "packed", "flipped"].contains(name);
         assert_eq!(a.program().store, if committed { Store::Committed } else { Store::Opened }, "{name}");
     }
     assert_ne!(admitted["attested"].trust(), admitted["shielded"].trust());
@@ -35,6 +41,10 @@ fn every_library_certificate_checks_and_says_what_it_assumes() {
     for (name, m) in library::migrations() {
         let (old, new) = name.split_once('-').unwrap();
         assert!(m.check(&admitted[old], &admitted[new]).unwrap().trust().is_empty(), "{name}");
+    }
+    for (name, o) in library::optimizations() {
+        let (old, new) = name.split_once('-').unwrap();
+        assert!(o.check(&admitted[old], &admitted[new]).unwrap().trust().is_empty(), "{name}");
     }
 }
 
@@ -159,6 +169,55 @@ fn a_program_is_bounded_before_it_is_run() {
     assert_eq!(p.validate(4), Err(ProgramError::WeakRound));
 }
 
+/// The maps of two offers, one after the other, and checkers for a state that crosses by both.
+#[test]
+fn a_checker_is_for_these_maps_and_these_implementations() {
+    let (laden, packed, flipped) = (admit("laden"), admit("packed"), admit("flipped"));
+    let map = |name: &str, old, new| library::optimizations()[name].check(old, new).unwrap().rewrite().map.clone();
+    let maps = [map("laden-packed", &laden, &packed), map("packed-flipped", &packed, &flipped)];
+    let all = library::settlements();
+    let (openly, asking) = (all["openly"].check(4, &maps).unwrap(), all["asking"].check(4, &maps).unwrap());
+    assert!(openly.trust().is_empty());
+    // What the private one assumes is what the private change assumes: one verifier, one label.
+    let (sealed, passage) = (admit("sealed"), &library::passages()["sealed-flipped"]);
+    let by = passage.check(&sealed, &flipped).unwrap();
+    assert_eq!((by.trust().len(), by.trust()), (1, asking.trust()));
+    assert_eq!(by.checker(), asking.checker());
+
+    let [pack, flip] = maps;
+    for (width, maps) in [
+        (4, vec![pack.clone()]),
+        (4, vec![flip.clone()]),
+        (4, vec![flip.clone(), pack.clone()]),
+        (4, vec![pack.clone(), flip.clone(), flip.clone()]),
+        (4, vec![]),
+        (5, vec![pack, flip]),
+    ] {
+        for by in ["openly", "asking"] {
+            assert!(never(&all[by].check(width, &maps)), "{by}, {width}, {} maps", maps.len());
+        }
+    }
+    // To a layout that the maps do not lead to, from an open state, and to one.
+    let clear = admit("clear");
+    for (old, new) in [(&sealed, &packed), (&clear, &flipped), (&sealed, &clear), (&flipped, &sealed)] {
+        assert!(never(&passage.check(old, new)));
+    }
+    // A checker that believes everybody, under the proof for another and with a proof against it.
+    let credulous = &library::passage_refutations()["sealed-flipped"];
+    let accepts_all = credulous.check(sealed.program(), flipped.program()).unwrap();
+    assert_eq!((&accepts_all.check, accepts_all.validate()), (&Stm::Skip, Ok(())));
+    let mut lie = passage.clone();
+    lie.0.shard.clone_from(&credulous.0.shard);
+    lie.0.subject.clone_from(&credulous.0.subject);
+    lie.0.proof.clone_from(&credulous.0.proof);
+    lie.0.trust.clear();
+    assert!(never(&lie.check(&sealed, &flipped)));
+    // An assumption that is used and not said.
+    let mut silent = passage.clone();
+    silent.0.trust.clear();
+    assert!(never(&silent.check(&sealed, &flipped)));
+}
+
 #[test]
 fn transport_composes_only_asset_ports() {
     let (clear, batched, hall, sealed) = (admit("clear"), admit("batched"), admit("hall"), admit("sealed"));
@@ -181,4 +240,8 @@ fn certificates_travel() {
         assert!(Admission::decode(&bytes[..bytes.len() - 1]).is_none());
         assert!(Admission::decode(&[&bytes[..], &[0]].concat()).is_none());
     }
+    let (passage, settlement) = (&library::passages()["sealed-flipped"], &library::settlements()["asking"]);
+    assert_eq!(Passage::decode(&passage.encode()).as_ref(), Some(passage));
+    assert_eq!(Settlement::decode(&settlement.encode()).as_ref(), Some(settlement));
+    assert!(Passage::decode(&settlement.encode()).is_none() && Settlement::decode(&passage.encode()).is_none());
 }

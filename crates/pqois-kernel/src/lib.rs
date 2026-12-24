@@ -7,8 +7,8 @@
 //! * [`export`] is the policy gate: what a certificate may declare, read line by line;
 //! * [`kernels`] runs `con-ron-core` on it, over the signature checked once and within a budget of steps;
 //! * [`theory`] is the genesis signature `lean/Pqois.lean`, which says what a verifier program means, what
-//!   a floor is, and what must be proved of an implementation (`Admits`) and of a change of representation
-//!   (`Migrates`);
+//!   a floor is, and what must be proved of an implementation (`Admits`), of a change of representation
+//!   (`Migrates`), and of a checker for one that nobody shows (`MigratesBy`, `Settles`);
 //! * [`program`] runs the very program a certificate is about, on 256-bit words, with Keccak for the hash;
 //! * [`certificate`] checks certificates, and accounts by name for whatever they assume;
 //! * [`signature`] signs steps with the keys of a cell's ports;
