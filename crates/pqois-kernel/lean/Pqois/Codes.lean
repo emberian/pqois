@@ -1,4 +1,4 @@
-import Pqois.Batched
+import Pqois.Optimized
 /-! The programs and maps of the library, as the chain reads them: constructors and numerals alone. -/
 namespace Pq
 
@@ -8,6 +8,8 @@ def hallCode : Impl := ctor_nf% hall
 def sealedCode : Impl := ctor_nf% «sealed»
 def attestedCode : Impl := ctor_nf% attested
 def shieldedCode : Impl := ctor_nf% shielded
+def wordyCode : Impl := ctor_nf% wordy
+def wordyToClearCode : Rewrite := ctor_nf% wordyToClear
 def deadCode : Impl := ctor_nf% dead
 def mintingCode : Impl := ctor_nf% minting
 def leakyCode : Impl := ctor_nf% leaky

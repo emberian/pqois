@@ -16,8 +16,8 @@ fn admit(name: &str) -> Admitted {
     admission(name).check(ports, exit).unwrap()
 }
 
-/// Whether the kernels, and not the gate before them, said no.
-fn by_kernels<T>(r: &Result<T, CertificateError>) -> bool {
+/// Whether the kernel, and not the gate before it, said no.
+fn by_kernel<T>(r: &Result<T, CertificateError>) -> bool {
     matches!(r, Err(CertificateError::Kernel(KernelError::Refused(..))))
 }
 
@@ -41,24 +41,24 @@ fn every_library_certificate_checks_and_says_what_it_assumes() {
 #[test]
 fn a_certificate_is_about_one_identity_and_one_program() {
     // Another floor, another exit.
-    assert!(by_kernels(&admission("clear").check(&HALL, ExitRule::Keyed)));
-    assert!(by_kernels(&admission("clear").check(&WALLET, ExitRule::Free)));
-    assert!(by_kernels(&admission("hall").check(&WALLET, ExitRule::Keyed)));
-    // The proof for one program under the code of another: `clear`'s, with the numeral `2^64` that bounds
-    // its words exchanged wherever the code has it, and nowhere else.
-    let clear = admission("clear");
-    let bound = format!("\"natVal\":\"{}\"", Word::power(64).to_decimal());
-    let mut wider = clear.clone();
-    wider.0.shard = clear.0.shard.replace(&bound, "\"natVal\":\"18446744073709551617\"");
-    assert_ne!(wider, clear);
-    assert!(by_kernels(&wider.check(&WALLET, ExitRule::Keyed)));
+    assert!(by_kernel(&admission("clear").check(&HALL, ExitRule::Keyed)));
+    assert!(by_kernel(&admission("clear").check(&WALLET, ExitRule::Free)));
+    assert!(by_kernel(&admission("hall").check(&WALLET, ExitRule::Keyed)));
+    // The proof for one program under the code of another: `hostage`'s, which has the factors of 221, with the
+    // number exchanged.
+    let hostage = admission("hostage");
+    hostage.check(&WALLET, ExitRule::Keyed).unwrap();
+    let mut prime = hostage.clone();
+    prime.0.shard = hostage.0.shard.replace("\"natVal\":\"221\"", "\"natVal\":\"223\"");
+    assert_ne!(prime, hostage);
+    assert!(by_kernel(&prime.check(&WALLET, ExitRule::Keyed)));
     // A migration the other way round, and with the map of another.
     let (clear, batched) = (admit("clear"), admit("batched"));
     migration("clear-batched").check(&clear, &batched).unwrap();
     assert_eq!(migration("clear-batched").check(&batched, &clear).unwrap_err(), CertificateError::Map);
     assert_eq!(migration("batched-clear").check(&clear, &batched).unwrap_err(), CertificateError::Map);
     // To an implementation with as many words that are other ones: `sealed` for `batched` before the change.
-    assert!(by_kernels(&migration("clear-sealed").check(&batched, &admit("sealed"))));
+    assert!(by_kernel(&migration("clear-sealed").check(&batched, &admit("sealed"))));
 }
 
 #[test]
@@ -68,13 +68,13 @@ fn broken_programs_have_a_proof_that_no_certificate_exists() {
         let program = r.check(&WALLET, ExitRule::Keyed).unwrap();
         program.validate(4).unwrap();
         // The refutation is no admission.
-        assert!(by_kernels(&Admission(r.0.clone()).check(&WALLET, ExitRule::Keyed)), "{name}");
+        assert!(by_kernel(&Admission(r.0.clone()).check(&WALLET, ExitRule::Keyed)), "{name}");
         // Nor is it a refutation for cells of another kind.
         assert!(r.check(&HALL, ExitRule::Free).is_err());
     }
     // An admission refutes nothing.
     let clear = pqois_kernel::certificate::Refutation(admission("clear").0);
-    assert!(by_kernels(&clear.check(&WALLET, ExitRule::Keyed)));
+    assert!(by_kernel(&clear.check(&WALLET, ExitRule::Keyed)));
 }
 
 #[test]
@@ -83,7 +83,7 @@ fn an_assumption_is_listed_exactly_when_it_is_used() {
     // Not listed: the theorem still asks for it, and the goal does not have it.
     let mut hidden = admission("attested");
     let name = hidden.0.trust.pop().unwrap();
-    assert!(by_kernels(&check(&hidden)));
+    assert!(by_kernel(&check(&hidden)));
     // Listed twice, and listed by a theorem that does not take it.
     let mut twice = admission("attested");
     twice.0.trust.push(name.clone());
@@ -131,7 +131,7 @@ fn a_program_is_bounded_before_it_is_run() {
     }
     assert_eq!(with(deep), Err(ProgramError::TooLong));
     let long = (0..14_000).fold(Stm::Skip, |s, _| Stm::Seq(hash.clone().into(), s.into()));
-    // On a stack the kernels' threads have: a term this deep does not pass the gate.
+    // On a stack such as the kernel's threads have: a term this deep does not pass the gate.
     let r = std::thread::scope(|s| {
         let big = std::thread::Builder::new().stack_size(1 << 28);
         let r = big.spawn_scoped(s, || {

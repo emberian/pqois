@@ -24,6 +24,8 @@ pub const MAX_STEPS: u64 = 1 << 22;
 /// What a hash and an external verifier count for.
 const HASH_STEPS: u64 = 4;
 const EXTERNAL_STEPS: u64 = 1 << 16;
+/// Words that a [`Translator`] may write.
+pub const MAX_TRANSLATED: u64 = 4_096;
 /// Bits of a challenge, all of them drawn from the hash.
 pub const CHALLENGE_BITS: u32 = 256;
 /// Bits of round-by-round soundness an implementation must have.
@@ -118,6 +120,51 @@ pub struct Implementation {
     pub view: Vec<Tm>,
     /// Not zero on the states the implementation keeps.
     pub invariant: Tm,
+}
+
+/// The theory's `Translator`: writes the messages for one implementation from an accepted transcript for
+/// another. Message `j` has `sizes[j]` words, and its word `i` is register 0 after `word` ran with `j` and `i`
+/// in registers 0 and 1.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Translator {
+    pub sizes: Vec<u32>,
+    pub word: Stm,
+}
+
+/// The theory's `Rewrite`: how the states of one implementation become another's and back, and how the
+/// messages do.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Rewrite {
+    pub map: Vec<Tm>,
+    pub back: Vec<Tm>,
+    pub wit: Translator,
+    pub wit_back: Translator,
+}
+
+/// What running an implementation takes of a node and of a holder, as a function of its program.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Load {
+    /// Most terms that a run of the verifier evaluates.
+    pub steps: u64,
+    /// Nodes of the verifier, and words of its key.
+    pub code: u64,
+    /// Terms evaluated to read a state and its invariant.
+    pub reading: u64,
+    pub width: u32,
+    pub rounds: u32,
+}
+
+impl Load {
+    /// Whether this is no more than `old` in anything, and in steps less by `percent` of a hundred.
+    pub fn undercuts(&self, old: &Self, percent: u8) -> bool {
+        let hundred = |n: u64, of: u64| u128::from(n) * u128::from(of);
+        self.steps < old.steps
+            && hundred(self.steps, 100) <= hundred(old.steps, 100 - u64::from(percent.min(100)))
+            && self.code <= old.code
+            && self.reading <= old.reading
+            && self.width <= old.width
+            && self.rounds <= old.rounds
+    }
 }
 
 // ----- oracles -----
@@ -304,13 +351,20 @@ impl Machine<'_> {
     }
 }
 
+type Registers = [Word; REGISTERS as usize];
+
 /// Run a program from registers at zero: the registers it ends with, or `None` when it rejects.
-pub fn run(
+pub fn run(program: &Stm, tapes: Tapes, oracle: &dyn Oracle) -> Result<Option<Registers>, Unanswered> {
+    run_from([Word::ZERO; REGISTERS as usize], program, tapes, oracle)
+}
+
+fn run_from(
+    registers: Registers,
     program: &Stm,
     tapes: Tapes,
     oracle: &dyn Oracle,
-) -> Result<Option<[Word; REGISTERS as usize]>, Unanswered> {
-    let mut m = Machine { tapes, oracle, registers: [Word::ZERO; REGISTERS as usize] };
+) -> Result<Option<Registers>, Unanswered> {
+    let mut m = Machine { tapes, oracle, registers };
     match m.run(program) {
         Ok(()) => Ok(Some(m.registers)),
         Err(Stop::Rejected) => Ok(None),
@@ -355,9 +409,14 @@ pub enum ProgramError {
 struct Survey {
     nodes: u64,
     registers: bool,
+    externals: bool,
 }
 
 impl Survey {
+    fn new() -> Self {
+        Self { nodes: 0, registers: true, externals: false }
+    }
+
     fn register(&mut self, r: u32) {
         self.registers &= r < REGISTERS;
     }
@@ -374,7 +433,10 @@ impl Survey {
             Tm::Read(_, i) => 1 + self.term(i),
             Tm::Msg(a, b) | Tm::Op(_, _, a, b) => 1 + self.term(a) + self.term(b),
             Tm::Hash(a, b) => HASH_STEPS + self.term(a) + self.term(b),
-            Tm::External(_, a, b) => EXTERNAL_STEPS + self.term(a) + self.term(b),
+            Tm::External(_, a, b) => {
+                self.externals = true;
+                EXTERNAL_STEPS + self.term(a) + self.term(b)
+            }
         }
     }
 
@@ -415,7 +477,7 @@ impl Tm {
 
 /// Whether terms over a state are few and small enough to run.
 pub(crate) fn validate_terms(terms: &[Tm]) -> Result<(), ProgramError> {
-    let mut s = Survey { nodes: 0, registers: true };
+    let mut s = Survey::new();
     let steps = terms.iter().fold(0u64, |n, t| n.saturating_add(s.term(t)));
     if terms.len() > MAX_TAPE || s.nodes > MAX_PROGRAM {
         Err(ProgramError::TooLarge)
@@ -428,7 +490,78 @@ pub(crate) fn validate_terms(terms: &[Tm]) -> Result<(), ProgramError> {
     }
 }
 
+impl Translator {
+    /// Whether anyone can run it: it is small and short, asks no external verifier, and has a message for
+    /// each of `rounds` rounds and a last one.
+    fn validate(&self, rounds: u32) -> Result<(), ProgramError> {
+        let mut s = Survey::new();
+        let steps = s.statement(&self.word);
+        let words: u64 = self.sizes.iter().map(|n| u64::from(*n)).sum();
+        if self.sizes.len() != rounds as usize + 1 || !s.registers || s.externals {
+            Err(ProgramError::OutOfScope)
+        } else if s.nodes > MAX_PROGRAM || words > MAX_TRANSLATED {
+            Err(ProgramError::TooLarge)
+        } else if steps.saturating_mul(words) > MAX_STEPS {
+            Err(ProgramError::TooLong)
+        } else {
+            Ok(())
+        }
+    }
+
+    /// The messages for `new` on the step with this statement. `accepted` has the tapes, the messages and the
+    /// challenges of the step that is like it, under the implementation the transcript is for.
+    pub fn write(
+        &self,
+        new: &Implementation,
+        statement: &Hash,
+        accepted: Tapes,
+        oracle: &dyn Oracle,
+    ) -> Result<Vec<Vec<Word>>, Unanswered> {
+        let read = [accepted.messages, &[accepted.challenges.to_vec()]].concat();
+        let mut messages = Vec::new();
+        for (j, size) in self.sizes.iter().enumerate() {
+            let challenges = new.challenges(statement, &messages);
+            let tapes = Tapes { challenges: &challenges, messages: &read, ..accepted };
+            let word = |i: u32| {
+                let mut start = [Word::ZERO; REGISTERS as usize];
+                (start[0], start[1]) = (Word::from(j as u64), Word::from(u64::from(i)));
+                Ok(run_from(start, &self.word, tapes, oracle)?.map_or(Word::ZERO, |r| r[0]))
+            };
+            messages.push((0..*size).map(word).collect::<Result<_, _>>()?);
+        }
+        Ok(messages)
+    }
+}
+
+impl Rewrite {
+    /// Whether a node can apply it and a holder run it, from `old` to `new`.
+    pub fn validate(&self, old: &Implementation, new: &Implementation) -> Result<(), ProgramError> {
+        validate_terms(&self.map)?;
+        validate_terms(&self.back)?;
+        if self.map.len() != new.width as usize || self.back.len() != old.width as usize {
+            return Err(ProgramError::OutOfScope);
+        }
+        self.wit.validate(new.rounds)?;
+        self.wit_back.validate(old.rounds)
+    }
+}
+
 impl Implementation {
+    pub fn load(&self) -> Load {
+        let (mut check, mut read) = (Survey::new(), Survey::new());
+        let steps = check.statement(&self.check);
+        let reading = self.view.iter().chain([&self.invariant]).fold(0u64, |n, t| n.saturating_add(read.term(t)));
+        let code = check.nodes + self.vk.len() as u64;
+        Load { steps, code, reading, width: self.width, rounds: self.rounds }
+    }
+
+    /// Whether the verifier asks an external one, which a node may lack.
+    pub fn asks_externals(&self) -> bool {
+        let mut s = Survey::new();
+        s.statement(&self.check);
+        s.externals
+    }
+
     /// Words a step shows of a state.
     pub fn shown(&self) -> usize {
         match self.store {
@@ -440,7 +573,7 @@ impl Implementation {
     /// Whether the programs are ones the chain runs. It is a function of the program, so every node says
     /// the same.
     pub fn validate(&self, ports: usize) -> Result<(), ProgramError> {
-        let mut s = Survey { nodes: 0, registers: true };
+        let mut s = Survey::new();
         let steps = s.statement(&self.check);
         if s.nodes > MAX_PROGRAM || self.vk.len() > MAX_TAPE || self.width as usize > MAX_TAPE {
             return Err(ProgramError::TooLarge);

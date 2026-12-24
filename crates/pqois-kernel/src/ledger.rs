@@ -4,7 +4,7 @@
 //! what was sealed, which any node computes alike.
 
 use crate::cell::{
-    Identity, Opening, Refusal, State, SymbolicCell, Turn, UPGRADE_CONTEXT, Upgrade, asset_symbol, balances,
+    Identity, Offer, Opening, Refusal, State, SymbolicCell, Turn, UPGRADE_CONTEXT, Upgrade, asset_symbol, balances,
     broken_port, bundle_digest, signature_slots, state_root,
 };
 use crate::certificate::{Admission, Admitted, check_transport};
@@ -143,6 +143,7 @@ impl Ledger {
         if identity.ports.is_empty()
             || identity.ports.len() > MAX_PORTS
             || free != identity.fire_exit.home.is_some()
+            || identity.offers.is_some_and(|o| !(1..100).contains(&o.least_gain))
         {
             return Err(Refusal::BadIdentity);
         }
@@ -191,14 +192,20 @@ impl Ledger {
 
     // ----- changing what runs a cell -----
 
+    /// The cell, if this is its next step.
+    fn at(&self, cell: CellId, seq: u64, generation: u64) -> Result<&SymbolicCell, Refusal> {
+        let c = self.get(&cell)?;
+        if seq != c.seq {
+            return Err(Refusal::WrongSequence(cell));
+        }
+        if generation != c.generation {
+            return Err(Refusal::StaleState(cell));
+        }
+        Ok(c)
+    }
+
     fn judge_upgrade(&self, u: &Upgrade) -> Result<(Admitted, State), Refusal> {
-        let c = self.get(&u.cell)?;
-        if u.seq != c.seq {
-            return Err(Refusal::WrongSequence(u.cell));
-        }
-        if u.generation != c.generation {
-            return Err(Refusal::StaleState(u.cell));
-        }
+        let c = self.at(u.cell, u.seq, u.generation)?;
         if !c.identity.owner.verify(UPGRADE_CONTEXT, &u.digest(), &u.signature) {
             return Err(Refusal::NotAsked);
         }
@@ -236,38 +243,94 @@ impl Ledger {
             }
             _ => return Err(Refusal::NotOpened),
         };
-        // The new state is computed here, so a certificate holds whatever the state is by now. What the
-        // theorem says of it is looked at again, since the proof may rest on a labelled assumption.
-        let state = read_state(map.terms(), &words);
-        let same = read_state(&new.view, &state) == read_state(&old.view, &words);
-        if !same || !state_satisfies(&new.invariant, &state) {
-            return Err(Refusal::BadState);
-        }
+        let state = Self::rewritten(old, new, map.terms(), &words)?;
         let state = keep(new, next.ports(), state, u.blinding);
         Ok((next, state))
+    }
+
+    /// The new state is computed here, so a certificate holds whatever the state is by now. What the theorem
+    /// says of it is looked at again, since the proof may rest on a labelled assumption.
+    fn rewritten(old: &Implementation, new: &Implementation, map: &[Tm], words: &[Word]) -> Result<Vec<Word>, Refusal> {
+        let state = read_state(map, words);
+        let same = read_state(&new.view, &state) == read_state(&old.view, words);
+        if same && state_satisfies(&new.invariant, &state) { Ok(state) } else { Err(Refusal::BadState) }
+    }
+
+    fn judge_offer(&self, o: &Offer) -> Result<(Admitted, State), Refusal> {
+        let c = self.at(o.cell, o.seq, o.generation)?;
+        let least_gain = c.identity.offers.ok_or(Refusal::NotAsked)?.least_gain;
+        let next = o.admission.check(&c.identity.kinds(), c.identity.fire_exit.rule)?;
+        let (old, new) = (c.running.program(), next.program());
+        if !new.load().undercuts(&old.load(), least_gain) {
+            return Err(Refusal::NotCheaper);
+        }
+        // To the theorem an external verifier always answers. A node that lacks one could not run the cell.
+        if new.asks_externals() {
+            return Err(Refusal::AsksExternals);
+        }
+        let rewrite = o.optimization.check(&c.running, &next)?;
+        // Nobody answers for an assumption here, so there is none that the cell does not rest on as it runs.
+        if let Some(l) = next.trust().union(rewrite.trust()).find(|l| !c.running.trust().contains(*l)) {
+            return Err(Refusal::TrustNotPermitted { cell: o.cell, label: *l });
+        }
+        // Proved as well, but perhaps under an assumption.
+        if new.store != old.store {
+            return Err(Refusal::BadState);
+        }
+        let map = &rewrite.rewrite().map;
+        let state = match &c.state {
+            State::Open(words) => State::Open(Self::rewritten(old, new, map, words)?),
+            State::Committed { .. } if leaves_in_place(map, old.width) => c.state.clone(),
+            State::Committed { .. } => return Err(Refusal::NotOpened),
+        };
+        Ok((next, state))
+    }
+
+    /// Replace what runs a cell that takes offers by something cheaper. The authority says that this is the
+    /// cell's next step, and nobody else says anything.
+    pub fn accept(&mut self, o: &Offer, seal: &SelfContainedReceipt) -> Result<(), Refusal> {
+        let judged = self.judge_offer(o)?;
+        verify_seal(&self.get(&o.cell)?.identity, o.cell, o.seq, o.sealed_digest(), seal)?;
+        self.install(o.cell, judged, &BTreeSet::new())
+    }
+
+    /// Pass over a sealed offer that is refused for good.
+    pub fn void_offer(&mut self, o: &Offer, seal: &SelfContainedReceipt) -> Result<Refusal, Refusal> {
+        let why = Self::refused_for_good(self.judge_offer(o))?;
+        verify_seal(&self.get(&o.cell)?.identity, o.cell, o.seq, o.sealed_digest(), seal)?;
+        self.pass(&[o.cell]);
+        Ok(why)
+    }
+
+    fn refused_for_good<T>(judged: Result<T, Refusal>) -> Result<Refusal, Refusal> {
+        match judged {
+            Ok(_) => Err(Refusal::NotVoid),
+            Err(e) if e.is_final() => Ok(e),
+            Err(e) => Err(e),
+        }
+    }
+
+    fn install(&mut self, cell: CellId, (next, state): (Admitted, State), labels: &BTreeSet<Hash>) -> Result<(), Refusal> {
+        let c = self.cells.get_mut(&cell).ok_or(Refusal::UnknownCell(cell))?;
+        c.running = next;
+        c.state = state;
+        c.generation += 1;
+        c.seq += 1;
+        c.spent.extend(labels);
+        Ok(())
     }
 
     /// Replace what runs a cell. The authority says that this is the cell's next step, and has no say in
     /// whether it is allowed.
     pub fn upgrade(&mut self, u: &Upgrade, seal: &SelfContainedReceipt) -> Result<(), Refusal> {
-        let (next, state) = self.judge_upgrade(u)?;
+        let judged = self.judge_upgrade(u)?;
         verify_seal(&self.get(&u.cell)?.identity, u.cell, u.seq, u.sealed_digest(), seal)?;
-        let c = self.cells.get_mut(&u.cell).ok_or(Refusal::UnknownCell(u.cell))?;
-        c.running = next;
-        c.state = state;
-        c.generation += 1;
-        c.seq += 1;
-        c.spent.extend(&u.labels);
-        Ok(())
+        self.install(u.cell, judged, &u.labels)
     }
 
     /// Pass over a sealed change that is refused for good.
     pub fn void_upgrade(&mut self, u: &Upgrade, seal: &SelfContainedReceipt) -> Result<Refusal, Refusal> {
-        let why = match self.judge_upgrade(u) {
-            Ok(_) => return Err(Refusal::NotVoid),
-            Err(e) if e.is_final() => e,
-            Err(e) => return Err(e),
-        };
+        let why = Self::refused_for_good(self.judge_upgrade(u))?;
         verify_seal(&self.get(&u.cell)?.identity, u.cell, u.seq, u.sealed_digest(), seal)?;
         self.pass(&[u.cell]);
         Ok(why)
@@ -374,7 +437,7 @@ impl Ledger {
         Ok((transport, after))
     }
 
-    /// Match the cells' ports by symbol, check that each asset balances, and have the kernels compose
+    /// Match the cells' ports by symbol, check that each asset balances, and have the kernel compose
     /// the cells' floors at it.
     fn stitch_ports(turns: &[Turn], cells: &[&SymbolicCell]) -> Result<Transport, Refusal> {
         let mut kinds: BTreeMap<Hash, bool> = BTreeMap::new();
@@ -494,11 +557,7 @@ impl Ledger {
     /// Pass over sealed steps that are refused for good, so that a bad step costs its cells a sequence
     /// number and not their lives. Returns why they are refused.
     pub fn void_refused(&mut self, turns: &[Turn], seals: &Seals, oracle: &dyn Oracle) -> Result<Refusal, Refusal> {
-        let why = match self.judge(turns, oracle) {
-            Ok(_) => return Err(Refusal::NotVoid),
-            Err(e) if e.is_final() => e,
-            Err(e) => return Err(e),
-        };
+        let why = Self::refused_for_good(self.judge(turns, oracle))?;
         self.verify_seals(turns, seals, Outcome::Commit)?;
         self.pass(&turns.iter().map(|t| t.cell).collect::<Vec<_>>());
         Ok(why)

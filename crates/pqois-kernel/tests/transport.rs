@@ -347,7 +347,7 @@ fn what_runs_a_cell_changes_and_what_it_is_does_not() {
     t.upgrade(&u);
     assert_eq!(t.held(id), ws(&[2_300, 0, 0]));
 
-    // A program with no certificate: the owner asks, the authority seals, the kernels refuse.
+    // A program with no certificate: the owner asks, the authority seals, the kernel refuses.
     let mut dead = t.ann.upgrade(t.ledger.cell(&id).unwrap(), "clear", "clear-batched", BTreeSet::new());
     let program = library::refutations().remove("dead").unwrap().0;
     dead.admission.0.shard = program.shard;

@@ -1,23 +1,23 @@
 //! The genesis signature, and the reading of programs as its terms and back.
 //!
-//! `artifacts/genesis.ndjson` is what `lean/Pqois.lean` states, in Lean's export format. Both kernels
-//! check it on loading and its root must be the pinned one, so the statements built here mean what that
-//! file says they mean.
+//! `artifacts/genesis.ndjson` is what `lean/Pqois.lean` states, in Lean's export format. On loading, its root
+//! must be the pinned one and the kernel checks it, once, so the statements built here mean what that file
+//! says they mean. Every certificate continues the checked signature.
 
 use crate::export::{Binder, Constant, Export, Expr, ExprId, GateError, NameId};
-use crate::kernels::{self, KernelError};
-use crate::program::{Implementation, MAX_PROGRAM, MAX_TAPE, Op, Size, Stm, Store, Tape, Tm};
+use crate::kernels::{Base, Cost, KernelError};
+use crate::program::{Implementation, MAX_PROGRAM, MAX_TAPE, Op, Rewrite, Size, Stm, Store, Tape, Tm, Translator};
 use crate::word::Word;
 use pqois_witness::{Hash, keccak256};
 use std::collections::HashMap;
-use std::sync::OnceLock;
+use std::sync::{Arc, OnceLock};
 
 const GENESIS: &str = include_str!("../artifacts/genesis.ndjson");
 
 /// Root of the genesis signature.
 pub const GENESIS_ROOT: Hash = [
-    0x89, 0xf8, 0xba, 0x32, 0x0d, 0xe8, 0x1a, 0x8a, 0x75, 0xee, 0x9b, 0x1c, 0xc8, 0x4d, 0xc0, 0x50,
-    0x6a, 0x5a, 0xa8, 0xec, 0x57, 0x1a, 0x54, 0x98, 0x5d, 0x22, 0x23, 0xfa, 0xfb, 0x06, 0x5f, 0x25,
+    0x5d, 0x88, 0x8c, 0xed, 0x07, 0x07, 0xa5, 0xa9, 0x24, 0x69, 0xfc, 0xb4, 0x37, 0xf6, 0x78, 0x0d,
+    0x03, 0x35, 0x30, 0x81, 0x81, 0x2c, 0xe0, 0x69, 0x69, 0xec, 0xcb, 0x13, 0xcc, 0xfd, 0xfd, 0x71,
 ];
 
 /// What a port is.
@@ -42,7 +42,8 @@ pub enum ExitRule {
 
 /// The checked signature.
 pub struct Genesis {
-    export: Export,
+    export: Arc<Export>,
+    base: Base,
     root: Hash,
     names: HashMap<&'static str, NameId>,
 }
@@ -61,6 +62,7 @@ const NAMES: &[&str] = &[
     "Pq.Exit.free", "Pq.Spec.mk", "Pq.Store.opened", "Pq.Store.committed", "Pq.Impl.mk", "Pq.Member", "Pq.Member.mk",
     "Pq.Oracle", "Pq.Oracle.mk", "Pq.W", "Pq.Admits", "Pq.Migrates", "Pq.Carries", "Pq.carry", "Nat", "List.nil",
     "List.cons", "Bool", "Bool.true", "Eq.refl", "False",
+    "Pq.Translator.mk", "Pq.Rewrite", "Pq.Rewrite.mk", "Pq.ParetoOptimizes",
 ];
 
 const TAPES: [(Tape, &str); 8] = [
@@ -93,27 +95,35 @@ fn named<T: PartialEq>(table: &[(T, &'static str)], x: &T) -> &'static str {
 }
 
 impl Genesis {
-    /// Read a signature and have the kernels check it.
+    /// Read a signature and have the kernel check it.
     pub fn read(text: &str) -> Result<Self, KernelError> {
-        let export = Export::genesis(text)?;
-        kernels::check(export.text())?;
+        let export = Arc::new(Export::genesis(text)?);
+        let base = Base::check(export.text())?;
         let mut names = HashMap::new();
         for n in NAMES {
             names.insert(*n, export.find(n).ok_or_else(|| GateError::Missing((*n).into()))?);
         }
-        let root = keccak256(&[b"pqois/v1/kernel/genesis", text.as_bytes()]);
-        let g = Self { export, root, names };
+        let g = Self { export, base, root: Self::root_of(text), names };
         if g.oracle_is_words() { Ok(g) } else { Err(GateError::Missing("a word function".into()).into()) }
     }
 
-    /// The signature shipped with this crate.
+    fn root_of(text: &str) -> Hash {
+        keccak256(&[b"pqois/v1/kernel/genesis", text.as_bytes()])
+    }
+
+    /// The signature shipped with this crate. A node calls this when it starts: the first call checks it.
     pub fn get() -> &'static Self {
         static LOADED: OnceLock<Genesis> = OnceLock::new();
         LOADED.get_or_init(|| {
-            let g = Self::read(GENESIS).unwrap_or_else(|e| panic!("the shipped signature checks: {e:?}"));
-            assert!(g.root == GENESIS_ROOT, "the shipped signature is not the pinned one: its root is {:02x?}", g.root);
-            g
+            let root = Self::root_of(GENESIS);
+            assert!(root == GENESIS_ROOT, "the shipped signature is not the pinned one: its root is {root:02x?}");
+            Self::read(GENESIS).unwrap_or_else(|e| panic!("the shipped signature checks: {e:?}"))
         })
+    }
+
+    /// The checked signature, for the kernel to continue.
+    pub fn base(&self) -> &Base {
+        &self.base
     }
 
     pub fn root(&self) -> Hash {
@@ -177,7 +187,7 @@ const WRITTEN: &str = "every entry the term mentions is in the file";
 
 impl File {
     fn new(genesis: &'static Genesis) -> Result<Self, GateError> {
-        let mut x = genesis.export.clone();
+        let mut x = Export::continued(&genesis.export);
         let one = x.level_one().ok_or(GateError::TooLarge)?;
         Ok(Self { genesis, x, one })
     }
@@ -299,6 +309,18 @@ impl File {
         self.on("Pq.Impl.mk", &args)
     }
 
+    fn translator(&mut self, t: &Translator) -> ExprId {
+        let sizes: Vec<ExprId> = t.sizes.iter().map(|n| self.small(*n)).collect();
+        let args = [self.list("Nat", &sizes), self.statement(&t.word)];
+        self.on("Pq.Translator.mk", &args)
+    }
+
+    /// The one term of a rewrite.
+    pub fn rewrite(&mut self, r: &Rewrite) -> ExprId {
+        let args = [self.terms(&r.map), self.terms(&r.back), self.translator(&r.wit), self.translator(&r.wit_back)];
+        self.on("Pq.Rewrite.mk", &args)
+    }
+
     fn ports(&mut self, ports: &[PortKind]) -> ExprId {
         let items: Vec<ExprId> = ports
             .iter()
@@ -353,6 +375,29 @@ impl File {
         self.put(Expr::Pi(0, args[0], args[1], Binder::Default))
     }
 
+    pub fn optimizes(
+        &mut self,
+        ports: &[PortKind],
+        old: &Implementation,
+        new: &Implementation,
+        rewrite: &Rewrite,
+        trust: &[NameId],
+    ) -> ExprId {
+        let args = [self.ports(ports), self.implementation(old), self.implementation(new), self.rewrite(rewrite)];
+        self.for_every_oracle(trust, "Pq.ParetoOptimizes", &args)
+    }
+
+    /// `∀ r, (∀ O, ParetoOptimizes O ports old new r) → False`.
+    pub fn refutes_offer(&mut self, ports: &[PortKind], old: &Implementation, new: &Implementation) -> ExprId {
+        let r = self.put(Expr::Var(1));
+        let args = [self.ports(ports), self.implementation(old), self.implementation(new), r];
+        let claim = self.for_every_oracle(&[], "Pq.ParetoOptimizes", &args);
+        let falsity = self.c("False");
+        let refuted = self.put(Expr::Pi(0, claim, falsity, Binder::Default));
+        let rewrites = self.c("Pq.Rewrite");
+        self.put(Expr::Pi(0, rewrites, refuted, Binder::Default))
+    }
+
     /// The transport statement for a group of cells, each with the port at which it holds the asset, and
     /// its proof from the theorem `carry`. The proof checks only if each of these is an asset port.
     pub fn transport(&mut self, group: &[(&[PortKind], &[Tm], u32)]) -> (ExprId, ExprId) {
@@ -371,10 +416,10 @@ impl File {
         (self.on("Pq.Carries", &[g]), self.on("Pq.carry", &[g, all]))
     }
 
-    /// Write the goal with its proof, and have both kernels check the whole file.
-    pub fn conclude(mut self, goal: ExprId, proof: ExprId) -> Result<(), KernelError> {
+    /// Write the goal with its proof, and have the kernel check what continues the signature.
+    pub fn conclude(mut self, goal: ExprId, proof: ExprId) -> Result<Cost, KernelError> {
         self.x.conclude(goal, proof).ok_or_else(|| GateError::Redeclared("0".into()))?;
-        kernels::check(self.x.text())
+        self.genesis.base.extend(self.x.text())
     }
 
     // ----- terms to data -----
@@ -390,6 +435,12 @@ impl File {
     pub fn extract_map(&mut self, map: ExprId) -> Result<Vec<Tm>, NotCode> {
         let m = Reader::new(self).terms(map).ok_or(NotCode)?;
         if self.terms(&m) == map { Ok(m) } else { Err(NotCode) }
+    }
+
+    /// The rewrite a term is.
+    pub fn extract_rewrite(&mut self, rewrite: ExprId) -> Result<Rewrite, NotCode> {
+        let r = Reader::new(self).rewrite(rewrite).ok_or(NotCode)?;
+        if self.rewrite(&r) == rewrite { Ok(r) } else { Err(NotCode) }
     }
 }
 
@@ -478,6 +529,19 @@ impl<'a> Reader<'a> {
             ("Pq.Stm.loop", [n, r, b]) => Stm::Loop(self.small(*n)?, self.small(*r)?, self.statement(*b)?.into()),
             _ => return None,
         })
+    }
+
+    fn translator(&mut self, e: ExprId) -> Option<Translator> {
+        let (n, args) = self.open(e)?;
+        let ("Pq.Translator.mk", [sizes, word]) = (n, args.as_slice()) else { return None };
+        Some(Translator { sizes: self.list(*sizes, |r, e| r.small(e))?, word: self.statement(*word)? })
+    }
+
+    fn rewrite(&mut self, e: ExprId) -> Option<Rewrite> {
+        let (n, args) = self.open(e)?;
+        let ("Pq.Rewrite.mk", [map, back, wit, wit_back]) = (n, args.as_slice()) else { return None };
+        let (map, back) = (self.terms(*map)?, self.terms(*back)?);
+        Some(Rewrite { map, back, wit: self.translator(*wit)?, wit_back: self.translator(*wit_back)? })
     }
 
     fn implementation(&mut self, e: ExprId) -> Option<Implementation> {

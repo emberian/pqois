@@ -1,6 +1,6 @@
 //! A cell: an identity that never changes, and what runs it for now.
 
-use crate::certificate::{Admission, Admitted, CertificateError, Migration};
+use crate::certificate::{Admission, Admitted, CertificateError, Migration, Optimization};
 use crate::kernels::KernelError;
 use crate::program::{Keccak, Oracle, Store, absorb, digest_words, read_state};
 use crate::signature::{SIGNATURE_WORDS, key_of};
@@ -75,7 +75,17 @@ pub struct Identity {
     pub arbiters: BTreeSet<Hash>,
     /// Who may ask for a change of implementation, and signs its part of a cross-authority step.
     pub owner: CutVerifyKey,
+    /// Whether anyone may replace what runs the cell by something cheaper, and how much cheaper it has to be.
+    pub offers: Option<Offers>,
     pub nonce: Hash,
+}
+
+/// What a cell asks of an [`Offer`]. Each takes at least this share off the verifier's steps, so nobody can hold
+/// the cell up with a long row of offers that save a step apiece.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Offers {
+    /// Steps that an offer saves of a hundred, from 1 to 99.
+    pub least_gain: u8,
 }
 
 impl Identity {
@@ -96,6 +106,7 @@ impl Identity {
         }
         b.extend_from_slice(&self.authority.digest());
         b.extend_from_slice(self.owner.as_bytes());
+        b.push(self.offers.map_or(0, |o| o.least_gain));
         b.extend_from_slice(&self.nonce);
         keccak256(&[b"pqois/v1/kernel/cell", &b])
     }
@@ -360,6 +371,33 @@ impl Upgrade {
     }
 }
 
+/// A cheaper implementation for a cell that takes them ([`Identity::offers`]). **Nobody signs it**, so it has to
+/// prove what a signature would answer for: that states and transcripts go over and back by programs that
+/// everyone can read. Whoever has seen the state of a committed cell does not get to show it this way, so there
+/// the state has to stay as it is.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Offer {
+    pub cell: CellId,
+    pub seq: u64,
+    pub generation: u64,
+    pub admission: Admission,
+    pub optimization: Optimization,
+}
+
+impl Offer {
+    /// What the authority seals at the cell's next sequence number.
+    pub fn sealed_digest(&self) -> Hash {
+        keccak256(&[
+            b"pqois/v1/kernel/sealed-offer",
+            &self.cell,
+            &self.seq.to_le_bytes(),
+            &self.generation.to_le_bytes(),
+            &self.admission.digest(),
+            &self.optimization.digest(),
+        ])
+    }
+}
+
 /// Why the ledger refuses.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Refusal {
@@ -382,8 +420,12 @@ pub enum Refusal {
     Unlabelled(Hash),
     /// A label for an assumption the step does not add.
     LabelNotNeeded(Hash),
-    /// The owner did not ask for this.
+    /// The owner did not ask for this, and the cell takes no offers.
     NotAsked,
+    /// An offer that saves less than the cell asks for, or costs more in something.
+    NotCheaper,
+    /// An offer of a verifier that asks an external one, which a node may lack.
+    AsksExternals,
     /// The step is not the cell's next one.
     WrongSequence(CellId),
     /// The step starts from another generation or state than the cell is in.
@@ -403,7 +445,7 @@ pub enum Refusal {
     Unbalanced(Hash),
     /// A cell that anyone may empty, emptied elsewhere than home.
     NotHome(CellId),
-    /// The kernels do not accept the transport proof.
+    /// The kernel does not accept the transport proof.
     Transport(KernelError),
     /// The cells are sealed by different authorities, which one receipt cannot speak for.
     SeparateAuthorities,
@@ -432,9 +474,6 @@ impl Refusal {
     /// receipt, on another cell catching up, or on evidence a node may still get, is not final.
     pub fn is_final(&self) -> bool {
         match self {
-            // A kernel that ran out of time or memory here may get to an answer elsewhere.
-            Self::Certificate(CertificateError::Kernel(KernelError::Undecided(_)))
-            | Self::Transport(KernelError::Undecided(_)) => false,
             Self::Certificate(_)
             | Self::BadState
             | Self::NotOpened
@@ -442,6 +481,8 @@ impl Refusal {
             | Self::Unlabelled(_)
             | Self::LabelNotNeeded(_)
             | Self::NotAsked
+            | Self::NotCheaper
+            | Self::AsksExternals
             | Self::StaleState(_)
             | Self::BadShape(_)
             | Self::Rejected(_)

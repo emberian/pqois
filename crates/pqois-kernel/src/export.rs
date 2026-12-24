@@ -1,34 +1,43 @@
-//! The policy gate: what a certificate may put before the kernels.
+//! The policy gate: what a certificate may put before the kernel.
 //!
 //! A certificate travels as the tail of a file that Lean's `leanexport` writes, after the part that
 //! declares the genesis signature. [`Export::extend`] reads it line by line, and lets through what the
 //! exporter itself would have written and the chain allows:
 //!
-//! * each line is the one canonical text of what it says, so what the gate read is what the kernels read;
+//! * each line is the one canonical text of what it says, so what the gate read is what the kernel reads;
 //! * a declaration is a definition, a theorem or an inductive type, it has a new name, and it mentions only
 //!   what was declared before it;
 //! * no axiom, so no `sorryAx`: what a proof assumes is a hypothesis of the goal, which the chain writes;
 //! * no opaque constant and no string. The signature has some, from Lean's own lemmas on numbers;
-//! * no name to which a kernel gives a meaning of its own;
+//! * no name to which the kernel gives a meaning of its own;
 //! * bounds on size and depth, so that every node refuses the same certificates for being too large.
-//!
-//! One of the kernels ends the process on some malformed files. None of those passes here.
 
 use pqois_witness::{Hash, keccak256};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
 
 /// Deepest expression.
 pub const MAX_DEPTH: u32 = 2_048;
+/// Deepest universe level.
+pub const MAX_LEVEL_DEPTH: u32 = 32;
 /// Bytes of a certificate's declarations.
 pub const MAX_SHARD_BYTES: usize = 4 << 20;
+/// Its lines, and so its names, levels and expressions.
+pub const MAX_SHARD_LINES: usize = 1 << 17;
+/// Its declarations, the members of an inductive one counted each.
+pub const MAX_DECLARATIONS: usize = 4_096;
+/// Universe parameters of a declaration, and levels that a constant is taken at.
+pub const MAX_PARAMETERS: usize = 32;
+/// Names, rules and parameters that one declaration lists.
+pub const MAX_LISTED: usize = 1_024;
 /// Digits of a numeral.
 const MAX_DIGITS: usize = 1_024;
 
 /// The axioms of Lean itself, which the genesis signature declares.
 pub const LEAN_AXIOMS: [&str; 3] = ["propext", "Quot.sound", "Classical.choice"];
 
-/// Why a certificate does not reach the kernels.
+/// Why a certificate does not reach the kernel.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum GateError {
     /// Not a line of the format in its canonical text, by number.
@@ -38,7 +47,7 @@ pub enum GateError {
     NotAllowed(String),
     /// A name declared twice.
     Redeclared(String),
-    /// A name that means something to a kernel by itself.
+    /// A name that means something to the kernel by itself.
     Reserved(String),
     /// A declaration mentions a constant that is not declared before it.
     Ungrounded(String),
@@ -116,25 +125,48 @@ pub enum Constant {
     Other,
 }
 
-/// An export file as far as it goes: tables of names, universe levels and expressions, each entry written
-/// once, and the constants declared.
+/// Entries in the order in which a file has them, each written once. They are numbered on from those of the
+/// file that this one continues.
+#[derive(Clone)]
+struct Table<T> {
+    first: u32,
+    entries: Vec<T>,
+    ids: HashMap<T, u32>,
+}
+
+impl<T: Clone + Eq + std::hash::Hash> Table<T> {
+    fn new(first: u32) -> Self {
+        Self { first, entries: vec![], ids: HashMap::new() }
+    }
+    /// The place of the next entry.
+    fn end(&self) -> u32 {
+        self.first + self.entries.len() as u32
+    }
+    fn push(&mut self, x: T) {
+        self.ids.insert(x.clone(), self.end());
+        self.entries.push(x);
+    }
+}
+
+/// An export file as far as it goes: tables of names, universe levels and expressions, and the constants
+/// declared. A file that continues another holds what it adds.
 #[derive(Clone)]
 pub struct Export {
+    base: Option<Arc<Export>>,
     text: String,
-    names: Vec<Name>,
-    levels: Vec<Level>,
-    exprs: Vec<Expr>,
-    name_ids: HashMap<Name, NameId>,
-    level_ids: HashMap<Level, LevelId>,
-    expr_ids: HashMap<Expr, ExprId>,
+    names: Table<Name>,
+    levels: Table<Level>,
+    exprs: Table<Expr>,
     dotted: Vec<String>,
+    /// Of the levels, and of the expressions.
+    heights: Vec<u32>,
     depth: Vec<u32>,
-    /// Expressions all of whose constants are declared.
-    grounded: Vec<bool>,
+    /// Expressions all of whose constants are declared, of the base too.
+    grounded: HashSet<ExprId>,
     constants: HashMap<NameId, Constant>,
 }
 
-/// Whether a name belongs to a kernel: numerals, strings and quotients are built in, and so are the
+/// Whether a name belongs to the kernel: numerals, strings and quotients are built in, and so are the
 /// operations on numerals. The genesis signature declares those a certificate may use.
 fn reserved(name: &str) -> bool {
     const FAMILIES: [&str; 6] = ["Nat", "String", "Char", "Quot", "Bool", "List"];
@@ -435,33 +467,77 @@ impl Export {
             return Err(GateError::Malformed(1));
         }
         let mut e = Self {
+            base: None,
             text: format!("{meta}\n"),
-            names: vec![Name::Anonymous],
-            levels: vec![Level::Zero],
-            exprs: vec![],
-            name_ids: HashMap::from([(Name::Anonymous, 0)]),
-            level_ids: HashMap::from([(Level::Zero, 0)]),
-            expr_ids: HashMap::new(),
+            names: Table::new(0),
+            levels: Table::new(0),
+            exprs: Table::new(0),
             dotted: vec![String::new()],
+            heights: vec![0],
             depth: vec![],
-            grounded: vec![],
+            grounded: HashSet::new(),
             constants: HashMap::new(),
         };
+        e.names.push(Name::Anonymous);
+        e.levels.push(Level::Zero);
         e.read(rest, true)?;
         Ok(e)
     }
 
+    /// A file that continues this one, with nothing added yet.
+    pub fn continued(base: &Arc<Self>) -> Self {
+        Self {
+            base: Some(base.clone()),
+            text: String::new(),
+            names: Table::new(base.names.end()),
+            levels: Table::new(base.levels.end()),
+            exprs: Table::new(base.exprs.end()),
+            dotted: vec![],
+            heights: vec![],
+            depth: vec![],
+            grounded: HashSet::new(),
+            constants: HashMap::new(),
+        }
+    }
+
     /// Append a certificate's declarations.
     pub fn extend(&mut self, shard: &str) -> Result<(), GateError> {
-        if shard.len() > MAX_SHARD_BYTES {
+        if shard.len() > MAX_SHARD_BYTES || shard.bytes().filter(|b| *b == b'\n').count() > MAX_SHARD_LINES {
             return Err(GateError::TooLarge);
         }
         self.read(shard, false)
     }
 
-    /// The file, as both kernels get it.
+    /// What the file adds to the one it continues, as the kernel gets it.
     pub fn text(&self) -> &str {
         &self.text
+    }
+
+    // ----- entries, wherever they stand -----
+
+    fn at<'a, T>(&'a self, i: u32, first: u32, own: fn(&'a Self) -> &'a [T]) -> Option<&'a T> {
+        match &self.base {
+            Some(base) if i < first => own(base).get(i as usize),
+            _ => own(self).get(i.checked_sub(first)? as usize),
+        }
+    }
+    fn dotted_at(&self, n: NameId) -> Option<&String> {
+        self.at(n, self.names.first, |e| &e.dotted)
+    }
+    fn height(&self, l: LevelId) -> Option<u32> {
+        self.at(l, self.levels.first, |e| &e.heights).copied()
+    }
+    fn depth(&self, e: ExprId) -> Option<u32> {
+        self.at(e, self.exprs.first, |x| &x.depth).copied()
+    }
+    fn name_id(&self, n: &Name) -> Option<NameId> {
+        self.base.as_ref().and_then(|b| b.name_id(n)).or_else(|| self.names.ids.get(n).copied())
+    }
+    fn level_id(&self, l: &Level) -> Option<LevelId> {
+        self.base.as_ref().and_then(|b| b.level_id(l)).or_else(|| self.levels.ids.get(l).copied())
+    }
+    fn expr_id(&self, e: &Expr) -> Option<ExprId> {
+        self.base.as_ref().and_then(|b| b.expr_id(e)).or_else(|| self.exprs.ids.get(e).copied())
     }
 
     fn read(&mut self, text: &str, genesis: bool) -> Result<(), GateError> {
@@ -487,16 +563,20 @@ impl Export {
                 NameLine::Num { num: n, .. } => Name::Num(n.pre, n.i),
             })?;
         } else if line.contains("\"il\":") {
-            self.level(match serde_json::from_str(line).ok()? {
+            let id = self.level(match serde_json::from_str(line).ok()? {
                 LevelLine::Succ { succ, .. } => Level::Succ(succ),
                 LevelLine::Max { max: [a, b], .. } => Level::Max(a, b),
                 LevelLine::IMax { imax: [a, b], .. } => Level::IMax(a, b),
                 LevelLine::Param { param, .. } => Level::Param(param),
             })?;
+            if self.height(id)? > MAX_LEVEL_DEPTH {
+                return Some(Err(GateError::TooLarge));
+            }
         } else if line.contains("\"ie\":") {
             let e = match serde_json::from_str(line).ok()? {
                 ExprLine::App { app: a, .. } => Expr::App(a.r#fn, a.arg),
                 ExprLine::Var { bvar, .. } => Expr::Var(bvar),
+                ExprLine::Const { r#const: c, .. } if c.us.len() > MAX_PARAMETERS => return Some(Err(GateError::TooLarge)),
                 ExprLine::Const { r#const: c, .. } => Expr::Const(c.name, c.us),
                 ExprLine::Pi { forall_e: b, .. } => Expr::Pi(b.name, b.r#type, b.body, b.binder_info),
                 ExprLine::Lam { lam: b, .. } => Expr::Lam(b.name, b.r#type, b.body, b.binder_info),
@@ -509,7 +589,7 @@ impl Export {
                 ExprLine::Sort { sort, .. } => Expr::Sort(sort),
             };
             let id = self.expr(e)?;
-            if self.depth[id as usize] > MAX_DEPTH {
+            if self.depth(id)? > MAX_DEPTH {
                 return Some(Err(GateError::TooLarge));
             }
         } else {
@@ -520,7 +600,7 @@ impl Export {
 
     fn declare(&mut self, d: &Declaration, genesis: bool) -> Option<Result<(), GateError>> {
         let o = d.outline();
-        let first = self.dotted.get(o.declared.first()?.0 as usize)?.clone();
+        let first = self.dotted_at(o.declared.first()?.0)?.clone();
         let of_genesis = match d {
             Declaration::Axiom(a) => !a.is_unsafe && LEAN_AXIOMS.contains(&first.as_str()),
             Declaration::Opaque(p) => !p.is_unsafe,
@@ -529,13 +609,19 @@ impl Export {
         if !(o.allowed || genesis && of_genesis) {
             return Some(Err(GateError::NotAllowed(first)));
         }
+        if o.parameters.iter().any(|ps| ps.len() > MAX_PARAMETERS)
+            || o.names.len().max(o.exprs.len()) > MAX_LISTED
+            || !genesis && self.constants.len() + o.declared.len() > MAX_DECLARATIONS
+        {
+            return Some(Err(GateError::TooLarge));
+        }
         let parameters = o.parameters.iter().all(|ps| {
             let distinct: HashSet<_> = ps.iter().collect();
-            distinct.len() == ps.len() && ps.iter().all(|p| self.level_ids.contains_key(&Level::Param(*p)))
+            distinct.len() == ps.len() && ps.iter().all(|p| self.level_id(&Level::Param(*p)).is_some())
         });
-        let named = |n: &NameId| (*n as usize) < self.names.len();
+        let named = |n: &NameId| *n < self.names.end();
         if !parameters
-            || !o.exprs.iter().all(|e| (*e as usize) < self.exprs.len())
+            || !o.exprs.iter().all(|e| *e < self.exprs.end())
             || !o.names.iter().chain(o.declared.iter().map(|(n, _)| n)).all(named)
         {
             return None;
@@ -546,19 +632,19 @@ impl Export {
             return Some(Err(e));
         }
         for (n, c) in o.declared {
-            let name = self.dotted[n as usize].clone();
+            let name = self.dotted(n).to_owned();
             if !genesis && reserved(&name) {
                 return Some(Err(GateError::Reserved(name)));
             }
-            if n == 0 || self.constants.insert(n, c).is_some() {
+            if n == 0 || self.constant(n).is_some() || self.constants.insert(n, c).is_some() {
                 return Some(Err(GateError::Redeclared(name)));
             }
         }
         if let Err(e) = self.ground(&o.exprs) {
             return Some(Err(e));
         }
-        if let Some(n) = o.names.iter().find(|n| !self.constants.contains_key(n)) {
-            return Some(Err(GateError::Ungrounded(self.dotted[*n as usize].clone())));
+        if let Some(n) = o.names.iter().find(|n| self.constant(**n).is_none()) {
+            return Some(Err(GateError::Ungrounded(self.dotted(*n).into())));
         }
         self.write(d)?;
         Some(Ok(()))
@@ -573,33 +659,33 @@ impl Export {
     /// Whether the expressions mention only what is declared.
     fn ground(&mut self, exprs: &[ExprId]) -> Result<(), GateError> {
         exprs.iter().try_for_each(|e| {
-            self.is_grounded(*e).map_err(|n| GateError::Ungrounded(self.dotted[n as usize].clone()))
+            self.is_grounded(*e).map_err(|n| GateError::Ungrounded(self.dotted(n).into()))
         })
     }
 
     /// Fails with a constant of the expression that is not declared. An expression that passes always will.
     fn is_grounded(&mut self, e: ExprId) -> Result<(), NameId> {
-        if self.grounded[e as usize] {
+        if self.grounded.contains(&e) || self.base.as_ref().is_some_and(|b| b.grounded.contains(&e)) {
             return Ok(());
         }
-        let expr = self.exprs[e as usize].clone();
+        let expr = self.node(e).clone();
         if let Expr::Const(n, _) | Expr::Proj(n, ..) = &expr
-            && !self.constants.contains_key(n)
+            && self.constant(*n).is_none()
         {
             return Err(*n);
         }
         expr.children().try_for_each(|c| self.is_grounded(c))?;
-        self.grounded[e as usize] = true;
+        self.grounded.insert(e);
         Ok(())
     }
 
     // ----- entries, each written once -----
 
     fn name(&mut self, n: Name) -> Option<NameId> {
-        if let Some(id) = self.name_ids.get(&n) {
-            return Some(*id);
+        if let Some(id) = self.name_id(&n) {
+            return Some(id);
         }
-        let id = self.names.len() as u32;
+        let id = self.names.end();
         let (pre, last, line) = match &n {
             // A component has no dot and is not a number, so the text of a name says which name it is.
             Name::Str(pre, s) => {
@@ -612,20 +698,19 @@ impl Export {
             Name::Num(pre, i) => (*pre, i.to_string(), NameLine::Num { r#in: id, num: NumRecord { i: *i, pre: *pre } }),
             Name::Anonymous => return Some(0),
         };
-        let pre = self.dotted.get(pre as usize)?;
+        let pre = self.dotted_at(pre)?;
         let dotted = if pre.is_empty() { last } else { format!("{pre}.{last}") };
         self.write(&line)?;
         self.dotted.push(dotted);
-        self.names.push(n.clone());
-        self.name_ids.insert(n, id);
+        self.names.push(n);
         Some(id)
     }
 
     fn level(&mut self, l: Level) -> Option<LevelId> {
-        if let Some(id) = self.level_ids.get(&l) {
-            return Some(*id);
+        if let Some(id) = self.level_id(&l) {
+            return Some(id);
         }
-        let il = self.levels.len() as u32;
+        let il = self.levels.end();
         let (named, below, line) = match l {
             Level::Zero => return Some(0),
             Level::Succ(a) => (0, a, LevelLine::Succ { il, succ: a }),
@@ -633,28 +718,32 @@ impl Export {
             Level::IMax(a, b) => (0, a.max(b), LevelLine::IMax { il, imax: [a, b] }),
             Level::Param(n) => (n, 0, LevelLine::Param { il, param: n }),
         };
-        if below >= il || named as usize >= self.names.len() {
+        if below >= il || named >= self.names.end() {
             return None;
         }
+        let height = match l {
+            Level::Max(a, b) | Level::IMax(a, b) => self.height(a)?.max(self.height(b)?) + 1,
+            _ => self.height(below)? + 1,
+        };
         self.write(&line)?;
-        self.levels.push(l.clone());
-        self.level_ids.insert(l, il);
+        self.levels.push(l);
+        self.heights.push(height);
         Some(il)
     }
 
     /// The expression's place in the file, written there if it is new. `None` when it mentions an entry
     /// that is not there, or a numeral not in its one form.
     pub fn expr(&mut self, e: Expr) -> Option<ExprId> {
-        if let Some(id) = self.expr_ids.get(&e) {
-            return Some(*id);
+        if let Some(id) = self.expr_id(&e) {
+            return Some(id);
         }
-        let ie = self.exprs.len() as u32;
-        let depth = e.children().try_fold(0, |d, c| Some(self.depth.get(c as usize)?.max(&d) + 1))?;
+        let ie = self.exprs.end();
+        let depth = e.children().try_fold(0, |d, c| Some(self.depth(c)?.max(d) + 1))?;
         let bind = |name, r#type, body, binder_info| BindRecord { binder_info, body, name, r#type };
         let (named, line) = match e.clone() {
             Expr::Var(bvar) => (0, ExprLine::Var { bvar, ie }),
-            Expr::Sort(sort) if (sort as usize) < self.levels.len() => (0, ExprLine::Sort { ie, sort }),
-            Expr::Const(name, us) if us.iter().all(|u| (*u as usize) < self.levels.len()) => {
+            Expr::Sort(sort) if sort < self.levels.end() => (0, ExprLine::Sort { ie, sort }),
+            Expr::Const(name, us) if us.iter().all(|u| *u < self.levels.end()) => {
                 (name, ExprLine::Const { r#const: ConstRecord { name, us }, ie })
             }
             Expr::App(f, arg) => (0, ExprLine::App { app: AppRecord { arg, r#fn: f }, ie }),
@@ -672,14 +761,12 @@ impl Export {
             Expr::Str(s) => (0, ExprLine::Str { ie, str_val: s }),
             Expr::Sort(_) | Expr::Const(..) | Expr::Nat(_) => return None,
         };
-        if named as usize >= self.names.len() {
+        if named >= self.names.end() {
             return None;
         }
         self.write(&line)?;
         self.depth.push(depth);
-        self.grounded.push(false);
-        self.exprs.push(e.clone());
-        self.expr_ids.insert(e, ie);
+        self.exprs.push(e);
         Some(ie)
     }
 
@@ -687,16 +774,20 @@ impl Export {
 
     /// The name with this text, if the file has it.
     pub fn find(&self, dotted: &str) -> Option<NameId> {
-        self.dotted.iter().position(|d| d == dotted).map(|i| i as u32)
+        // A component that is a number is written as one, and no other name reads as this one does.
+        dotted.split('.').try_fold(0, |pre, part| match part.parse() {
+            Ok(i) if u32::to_string(&i) == part => self.name_id(&Name::Num(pre, i)),
+            _ => self.name_id(&Name::Str(pre, part.into())),
+        })
     }
     pub fn dotted(&self, n: NameId) -> &str {
-        &self.dotted[n as usize]
+        self.dotted_at(n).map_or("", String::as_str)
     }
     pub fn constant(&self, n: NameId) -> Option<&Constant> {
-        self.constants.get(&n)
+        self.constants.get(&n).or_else(|| self.base.as_ref()?.constant(n))
     }
     pub fn node(&self, e: ExprId) -> &Expr {
-        &self.exprs[e as usize]
+        self.at(e, self.exprs.first, |x| &x.exprs.entries).expect("a place that the file gave")
     }
     /// The level zero, and one.
     pub fn level_one(&mut self) -> Option<LevelId> {
@@ -717,7 +808,7 @@ impl Export {
     }
 
     fn level_text(&self, l: LevelId) -> String {
-        match &self.levels[l as usize] {
+        match self.at(l, self.levels.first, |e| &e.levels.entries).expect("a place that the file gave") {
             Level::Zero => "0".into(),
             Level::Succ(a) => format!("s({})", self.level_text(*a)),
             Level::Max(a, b) => format!("m({},{})", self.level_text(*a), self.level_text(*b)),

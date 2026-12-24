@@ -234,6 +234,7 @@ pub fn wallet(h: &Holder, assets: [Hash; 3], authority: Authority, trust: &[Hash
         authority,
         arbiters: BTreeSet::new(),
         owner: h.vk(),
+        offers: None,
         nonce: [0; 32],
     }
 }

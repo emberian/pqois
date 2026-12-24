@@ -2,7 +2,7 @@
 
 use crate::export::{Constant, Expr, ExprId, GateError, NameId};
 use crate::kernels::KernelError;
-use crate::program::{Implementation, ProgramError, Tm, digest_words, validate_terms};
+use crate::program::{Implementation, ProgramError, Rewrite, Tm, digest_words, validate_terms};
 use crate::theory::{ExitRule, File, Genesis, PortKind};
 use pqois_witness::{Hash, keccak256, take};
 use std::collections::{BTreeMap, BTreeSet};
@@ -28,6 +28,15 @@ pub struct Admission(pub Certificate);
 /// Proof that a map rewrites every state of one implementation to one of another that reads the same.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Migration(pub Certificate);
+
+/// Proof that one implementation leaves a holder all they could do under another and lets nobody do more: the
+/// theory's `ParetoOptimizes`. The subject is the rewrite of states and messages.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Optimization(pub Certificate);
+
+/// Proof that no rewrite makes the subject, an implementation, an optimization of another.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct OfferRefutation(pub Certificate);
 
 /// Proof that no certificate can exist for a program: `(∀ O, Admits O spec code) → False`.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -115,7 +124,23 @@ impl AdmittedMap {
     }
 }
 
-/// A certificate laid out for the kernels, all but its goal.
+/// A rewrite that was shown to be an optimization. Only [`Optimization::check`] makes one.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AdmittedRewrite {
+    rewrite: Rewrite,
+    trust: BTreeSet<Hash>,
+}
+
+impl AdmittedRewrite {
+    pub fn rewrite(&self) -> &Rewrite {
+        &self.rewrite
+    }
+    pub fn trust(&self) -> &BTreeSet<Hash> {
+        &self.trust
+    }
+}
+
+/// A certificate laid out for the kernel, all but its goal.
 struct Laid {
     file: File,
     subject: ExprId,
@@ -283,6 +308,39 @@ impl Migration {
     }
 }
 
+impl Optimization {
+    /// Check the proof that nothing but the cost changes from `old` to `new`.
+    pub fn check(&self, old: &Admitted, new: &Admitted) -> Result<AdmittedRewrite, CertificateError> {
+        let Laid { mut file, subject, proof, trust, labels } = self.0.lay_out()?;
+        let rewrite = file.extract_rewrite(subject).map_err(|_| CertificateError::NotCode)?;
+        rewrite.validate(&old.program, &new.program).map_err(CertificateError::Program)?;
+        let goal = file.optimizes(&old.ports, &old.program, &new.program, &rewrite, &trust);
+        file.conclude(goal, proof)?;
+        Ok(AdmittedRewrite { rewrite, trust: labels })
+    }
+
+    pub fn encode(&self) -> Vec<u8> {
+        self.0.encode(3)
+    }
+    pub fn decode(bytes: &[u8]) -> Option<Self> {
+        Certificate::decode(3, bytes).map(Self)
+    }
+    pub fn digest(&self) -> Hash {
+        self.0.digest(3)
+    }
+}
+
+impl OfferRefutation {
+    /// Check the proof, and return the program that nobody can offer for `old`.
+    pub fn check(&self, ports: &[PortKind], old: &Implementation) -> Result<Implementation, CertificateError> {
+        let Laid { mut file, subject, proof, .. } = self.0.lay_out()?;
+        let program = file.extract(subject).map_err(|_| CertificateError::NotCode)?;
+        let goal = file.refutes_offer(ports, old, &program);
+        file.conclude(goal, proof)?;
+        Ok(program)
+    }
+}
+
 impl Refutation {
     /// Check the proof, and return the program that no identity with these ports and this exit can run.
     pub fn check(&self, ports: &[PortKind], exit: ExitRule) -> Result<Implementation, CertificateError> {
@@ -295,12 +353,12 @@ impl Refutation {
 }
 
 /// Check that a group of cells' floors, at one asset, compose to a conservation law of the group: the
-/// proof is the genesis theorem at this group, and the kernels check it.
+/// proof is the genesis theorem at this group, and the kernel checks it.
 pub fn check_transport(group: &[(&Admitted, u32)]) -> Result<(), KernelError> {
     let mut file = Genesis::get().file()?;
     let members: Vec<_> = group.iter().map(|(a, p)| (a.ports.as_slice(), a.program.view.as_slice(), *p)).collect();
     let (goal, proof) = file.transport(&members);
-    file.conclude(goal, proof)
+    file.conclude(goal, proof).map(|_| ())
 }
 
 const MAGIC: &[u8; 8] = b"PQKCERT2";
@@ -324,6 +382,8 @@ pub mod library {
         ("hall", shard!("hall"), "Pq.hallCode", "Pq.hall_admitted", &[]),
         ("sealed", shard!("sealed"), "Pq.sealedCode", "Pq.sealed_admitted", &[]),
         ("attested", shard!("attested"), "Pq.attestedCode", "Pq.attested_admitted", &["Pq.Verifier2Right"]),
+        ("wordy", shard!("wordy"), "Pq.wordyCode", "Pq.wordy_admitted", &[]),
+        ("hostage", shard!("hostage"), "Pq.hostageCode", "Pq.hostage_admitted", &[]),
         ("shielded", shard!("shielded"), "Pq.shieldedCode", "Pq.shielded_admitted", &["Pq.Verifier3Right"]),
     ];
     const MIGRATIONS: &[Entry] = &[
@@ -341,6 +401,13 @@ pub mod library {
         ("dead", shard!("dead"), "Pq.deadCode", "Pq.dead_refuted", &[]),
         ("minting", shard!("minting"), "Pq.mintingCode", "Pq.minting_refuted", &[]),
         ("leaky", shard!("leaky"), "Pq.leakyCode", "Pq.leaky_refuted", &[]),
+        ("ransom", shard!("ransom"), "Pq.ransomCode", "Pq.ransom_refuted", &[]),
+    ];
+    const OPTIMIZATIONS: &[Entry] =
+        &[("wordy-clear", shard!("wordy-clear"), "Pq.wordyToClearCode", "Pq.wordy_to_clear", &[])];
+    const OFFER_REFUTATIONS: &[Entry] = &[
+        ("wordy-ransom", shard!("ransom-offer"), "Pq.ransomCode", "Pq.ransom_offer_refuted", &[]),
+        ("tagged-clear", shard!("erasure-offer"), "Pq.clearCode", "Pq.erasure_refuted", &[]),
     ];
 
     fn read<T>(entries: &[Entry], kind: fn(Certificate) -> T) -> BTreeMap<&'static str, T> {
@@ -358,6 +425,14 @@ pub mod library {
     /// The shipped changes of representation, as `old-new`.
     pub fn migrations() -> BTreeMap<&'static str, Migration> {
         read(MIGRATIONS, Migration)
+    }
+    /// The shipped optimizations, as `old-new`.
+    pub fn optimizations() -> BTreeMap<&'static str, Optimization> {
+        read(OPTIMIZATIONS, Optimization)
+    }
+    /// Offers that nobody can prove, as `old-new`.
+    pub fn offer_refutations() -> BTreeMap<&'static str, OfferRefutation> {
+        read(OFFER_REFUTATIONS, OfferRefutation)
     }
     /// Programs that no identity can run.
     pub fn refutations() -> BTreeMap<&'static str, Refutation> {

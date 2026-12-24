@@ -2,10 +2,10 @@
 //!
 //! A cell is a statement: what its ports conserve, who signs for its actions, how its holder leaves. That
 //! statement is quantified over every hash and never changes. What runs the cell (a verifier, its key, a
-//! way to keep its state) can be replaced by anything two Lean kernels are shown a proof about:
+//! way to keep its state) can be replaced by anything a Lean kernel is shown a proof about:
 //!
 //! * [`export`] is the policy gate: what a certificate may declare, read line by line;
-//! * [`kernels`] runs `con-ron-core` and `nanoda_lib`, and both have to accept;
+//! * [`kernels`] runs `con-ron-core` on it, over the signature checked once and within a budget of steps;
 //! * [`theory`] is the genesis signature `lean/Pqois.lean`, which says what a verifier program means, what
 //!   a floor is, and what must be proved of an implementation (`Admits`) and of a change of representation
 //!   (`Migrates`);

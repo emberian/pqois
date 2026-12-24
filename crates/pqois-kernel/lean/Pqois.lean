@@ -8,10 +8,11 @@ statement below is quantified: a certificate holds whatever they are.
 
 A cell's identity is a `Spec`: its ports and how its holder leaves. Its implementation of the moment is
 an `Impl`. `Admits O spec impl` is what the chain asks to see proved before it runs `impl`, and
-`Migrates O old new m` before `m` rewrites a state. What a proof assumes beyond this file is a hypothesis
+`Migrates O old new m` before `m` rewrites a state. `ParetoOptimizes O ports old new r` is what it asks for
+where nobody signs for the change. What a proof assumes beyond this file is a hypothesis
 of its statement, which the chain writes itself.
 
-The file is checked by Lean, exported by `leanexport`, and checked again by both kernels of the crate.
+The file is checked by Lean, exported by `leanexport`, and checked again by the crate's kernel when it loads.
 -/
 set_option autoImplicit false
 
@@ -367,6 +368,84 @@ def Migrates (O : Oracle) (old new : Impl) (m : List Tm) : Prop :=
   ∀ s : List W, s.length = old.width → holds O old.inv s →
     (look O m s).length = new.width ∧ holds O new.inv (look O m s) ∧
       look O new.view (look O m s) = look O old.view s
+
+/-! ## Changes that nobody signs for
+
+`Admits` says that the holder's messages exist, and `Migrates` that the ports read the same. Where the holder
+does not sign for a change that is too little. A new verifier could ask for two factors of a number, which
+exist and which its author alone knows. It could also drop whatever the state holds beside its ports, and the
+rules about it. So such a change has to be one of the verifier alone: states correspond one to one, and each
+verifier accepts what the other does, by messages that a program on the chain writes from the other's. A
+secret that this program needs is in its text. -/
+
+/-- A program that writes the messages for one implementation from an accepted transcript for another.
+Message `j` has as many words as entry `j` of `sizes` says. Its word `i` is register 0 after a run of `word`
+that starts with `j` in register 0 and `i` in register 1, and zero if that rejects. -/
+structure Translator where
+  sizes : List Nat
+  word : Stm
+
+/-- `f 0, …, f (n - 1)`. -/
+def upto {α : Type} (f : Nat → α) : Nat → List α
+  | 0 => []
+  | n + 1 => upto f n ++ [f n]
+
+/-- What the translator reads: the tapes of the step `t` of `im`, the messages `ms` that `im` accepted, after
+them the challenges `cs` they were accepted under as one message more, and as challenges the new ones that
+were drawn so far. -/
+def Translator.say (O : Oracle) (tr : Translator) (im : Impl) (t : Step) (ms : List (List W)) (cs drawn : List W)
+    (j i : Nat) : W :=
+  match exec O (im.env O t (ms ++ [cs]) drawn) tr.word (put (put (fun _ => 0#256) 0 (w j)) 1 (w i)) with
+  | some ρ => ρ 0
+  | none => 0#256
+
+def Translator.run (O : Oracle) (tr : Translator) (im : Impl) (t : Step) (ms : List (List W)) (cs cs' : List W) :
+    List (List W) :=
+  upto (fun j => upto (tr.say O im t ms cs (cs'.take j) j) ((entry tr.sizes j).getD 0)) tr.sizes.length
+
+/-- `a` shows the state `s`, and `b` in the same way, under the same word if it is committed, what `m` makes
+of it. -/
+def Paired (O : Oracle) (st : Store) (m : List Tm) (s a b : List W) : Prop :=
+  match st with
+  | .opened => a = s ∧ b = look O m s
+  | .committed => ∃ r, a = [absorb O r s] ∧ b = [absorb O r (look O m s)]
+
+/-- `t'` is for `new` the step that `t` is for `old`, from `s` to `s'`: at the same place, with the same flows,
+and signed by whoever signed `t`. -/
+def Alike (O : Oracle) (ports : List Kind) (old new : Impl) (m : List Tm) (s s' : List W) (t t' : Step) : Prop :=
+  (t'.cell = t.cell ∧ t'.seq = t.seq ∧ t'.bundle = t.bundle ∧ t'.inn = t.inn ∧ t'.out = t.out) ∧
+    Paired O old.store m s t.pre t'.pre ∧ Paired O old.store m s' t.post t'.post ∧
+    ∀ (i : Nat) (k : Kind), entry ports i = some k → k.signs = true →
+      keyOf O t.seq (digest O old.store t) t.auth (99 * slots ports i) = get (look O old.view s) i →
+      keyOf O t'.seq (digest O new.store t') t'.auth (99 * slots ports i) = get (look O old.view s) i
+
+/-- Whoever has a transcript that `old` accepts for a step can have `new` accept the step that is like it,
+whatever the new challenges, by the messages that `tr` writes. -/
+def Simulates (O : Oracle) (ports : List Kind) (old new : Impl) (m : List Tm) (tr : Translator) : Prop :=
+  tr.sizes.length = new.rounds + 1 ∧
+    ∀ (s s' : List W) (t t' : Step), s.length = old.width → s'.length = old.width → holds O old.inv s →
+      Formed ports old t → Formed ports new t' → Alike O ports old new m s s' t t' →
+      ∀ (ms : List (List W)) (cs : List W), ms.length = old.rounds + 1 → cs.length = old.rounds →
+        old.accepts O t ms cs →
+        ∀ cs' : List W, cs'.length = new.rounds → new.accepts O t' (tr.run O old t ms cs cs') cs'
+
+/-- `back` gives every state back that `m` rewrote. -/
+def Undoes (O : Oracle) (im : Impl) (m back : List Tm) : Prop :=
+  ∀ s : List W, s.length = im.width → holds O im.inv s → look O back (look O m s) = s
+
+/-- A change of implementation: how states are rewritten and rewritten back, and how messages are. -/
+structure Rewrite where
+  map : List Tm
+  back : List Tm
+  wit : Translator
+  witBack : Translator
+
+/-- **The optimization statement.** It leaves the holder all they could do and lets nobody do more. That `new`
+is cheaper the chain reads off the programs. -/
+def ParetoOptimizes (O : Oracle) (ports : List Kind) (old new : Impl) (r : Rewrite) : Prop :=
+  old.store = new.store ∧ (Migrates O old new r.map ∧ Migrates O new old r.back) ∧
+    (Undoes O old r.map r.back ∧ Undoes O new r.back r.map) ∧
+    Simulates O ports old new r.map r.wit ∧ Simulates O ports new old r.back r.witBack
 
 /-! ## Steps of several cells at once -/
 

@@ -1,10 +1,11 @@
-//! The crate's interpreter against the theory's: the kernels evaluate the same programs.
+//! The crate's interpreter against the theory's: the kernel evaluates the same programs.
 
 mod common;
+mod whole;
 
 use common::w;
 use pqois_kernel::export::{Constant, Expr, ExprId};
-use pqois_kernel::kernels::{Kernel, KernelError, check_with};
+use pqois_kernel::kernels::KernelError;
 use pqois_kernel::program::{Op, Oracle, Size, Stm, Tape, Tapes, Tm, Unanswered, run};
 use pqois_kernel::signature::{SIGNATURE_WORDS, key_of};
 use pqois_kernel::theory::{File, Genesis};
@@ -128,8 +129,20 @@ impl Bench {
         let ty = x.expr(Expr::App(list, w)).unwrap();
         self.list(ty, &items)
     }
-    /// Whether both kernels find that `term` evaluates to `value`.
+    /// Whether the kernel finds that `term` evaluates to `value`.
     fn evaluates(mut self, term: ExprId, value: Word) -> bool {
+        let (goal, proof) = self.equation(term, value);
+        let x = self.file.export_mut();
+        x.conclude(goal, proof).unwrap();
+        assert!(matches!(x.constant(x.find("0").unwrap()), Some(Constant::Theorem(..))));
+        let says = Genesis::get().base().extend(x.text());
+        assert!(matches!(says, Ok(_) | Err(KernelError::Refused(_))), "{says:?}");
+        assert_eq!(whole::verdicts(x.text()), [says.is_ok(); 2], "the kernels do not agree");
+        says.is_ok()
+    }
+
+    /// `term = value`, and a proof if they are the same by computation.
+    fn equation(&mut self, term: ExprId, value: Word) -> (ExprId, ExprId) {
         let value = self.word(value);
         let ty = self.constant("Pq.W");
         let x = self.file.export_mut();
@@ -139,12 +152,7 @@ impl Bench {
             let f = x.expr(Expr::Const(f, vec![one])).unwrap();
             args.iter().fold(f, |f, a| x.expr(Expr::App(f, *a)).unwrap())
         };
-        let (goal, proof) = (on(eq, &[ty, term, value]), on(refl, &[ty, value]));
-        x.conclude(goal, proof).unwrap();
-        assert!(matches!(x.constant(x.find("0").unwrap()), Some(Constant::Theorem(..))));
-        let says = [Kernel::ConRon, Kernel::Nanoda].map(|k| check_with(k, x.text()).is_ok());
-        assert_eq!(says[0], says[1], "the kernels do not agree");
-        says[0]
+        (on(eq, &[ty, term, value]), on(refl, &[ty, value]))
     }
 }
 
@@ -191,10 +199,9 @@ fn the_interpreter_is_the_theory() {
     assert!(rejections > 5 && rejections < tried / 2, "{rejections} of {tried}");
 }
 
-/// `2^(2^60) = 0` is refuted by computing it, which `nanoda` would try. `con-ron` is asked first, and has a
-/// largest number.
+/// `2^(2^60) = 0` is refuted by computing it. The kernel has a largest number.
 #[test]
-fn a_number_too_long_to_write_does_not_end_the_process() {
+fn a_number_too_long_to_write_is_not_computed() {
     let mut b = Bench::new();
     let [one, long, zero] = ["1", "1152921504606846976", "0"]
         .map(|n| b.file.export_mut().expr(Expr::Nat(n.into())).unwrap());
@@ -210,7 +217,32 @@ fn a_number_too_long_to_write_does_not_end_the_process() {
     };
     let (goal, proof) = (on("Eq", &[bool, compared, no]), on("Eq.refl", &[bool, no]));
     let r = b.file.conclude(goal, proof);
-    assert!(matches!(r, Err(KernelError::Refused(Kernel::ConRon, _))), "{r:?}");
+    assert!(matches!(r, Err(KernelError::Refused(_))), "{r:?}");
+}
+
+/// Certificates that are small and take as long as one likes. There is no clock: they are refused, by a count
+/// that is the same each time.
+#[test]
+fn a_proof_that_would_not_end_is_refused() {
+    let run = |program: &Stm| {
+        let mut b = Bench::new();
+        let args = [b.word_lists(&[]), b.word_lists(&[]), b.file.statement(program), {
+            b.file.export_mut().expr(Expr::Nat("1".into())).unwrap()
+        }];
+        let theirs = b.apply("Pq.outcome", &args);
+        let (goal, proof) = b.equation(theirs, Word::ONE);
+        b.file.conclude(goal, proof)
+    };
+    let hash = Stm::Set(1, Tm::Hash(Tm::Reg(1).into(), Tm::Reg(0).into()));
+    // A run of `2^24` hashes, each a little deeper within a loop of 64.
+    let long = (0..4).fold(hash, |s, i| Stm::Loop(64, 2 + i, s.into()));
+    assert_eq!(run(&long), Err(KernelError::Exhausted));
+    // A loop is as deep as it is long: this one is out of frames before it is out of steps.
+    assert_eq!(run(&Stm::Loop(1 << 24, 0, Stm::Skip.into())), Err(KernelError::Exhausted));
+    // What does end takes as many steps each time.
+    let short = |n| run(&Stm::Seq(Stm::Loop(n, 0, Stm::Skip.into()).into(), Stm::Set(1, Tm::Lit(w(1))).into())).unwrap();
+    assert_eq!(short(40), short(40));
+    assert!(short(80).steps > short(40).steps && short(80).frames > short(40).frames);
 }
 
 #[test]

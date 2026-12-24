@@ -26,6 +26,10 @@ checksum = "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600"
 [[package]]
 name = "con-ron-core"
 version = "0.1.0"
+
+[[package]]
+name = "con-ron-core"
+version = "0.1.0"
 source = "git+https://github.com/leanprover/con-ron?rev=204009c7a601a060ccbbfb5c823013f36bf48591#204009c7a601a060ccbbfb5c823013f36bf48591"
 
 [[package]]
@@ -186,7 +190,8 @@ dependencies = [
 name = "pqois-kernel"
 version = "0.1.0"
 dependencies = [
- "con-ron-core",
+ "con-ron-core 0.1.0",
+ "con-ron-core 0.1.0 (git+https://github.com/leanprover/con-ron?rev=204009c7a601a060ccbbfb5c823013f36bf48591)",
  "fips204",
  "nanoda_lib",
  "pqois-clearing",

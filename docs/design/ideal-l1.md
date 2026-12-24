@@ -376,7 +376,7 @@ Sections 1 to 3 took a cell to be a *book* with a theorem. A book is a program o
 - **What a cell is** (`cell::Identity`, hashed to its `cell_id`): the root of the genesis signature its statements are read over; its *ports*, each a kind and a symbol; its *exit*; the labels of the assumptions it permits; and, for section 2's negatives, its authority, the arbiters it accepts and its owner's key. None of it mentions a verifier, a key, a field, a state format or a proof system.
 - **What runs it** in generation *g* (`certificate::Admitted`, `cell::ImplementationDigests`): the digests of the verifier's code, of its key, of its state, and of the *interpretation*, which is how a state is shown, how its words read as port balances and keys, and which invariant they keep.
 
-The first never changes. The second is replaced by anything the kernels are shown a proof about.
+The first never changes. The second is replaced by anything the kernel is shown a proof about.
 
 Three kinds of port fix the floor. At an *asset* port, what comes in and what goes out is the change of the balance, as natural numbers. An *action* holds a key, which changes only in a step it signed. A *guard* is an action whose signature every step needs in which an asset leaves.
 
@@ -391,7 +391,7 @@ A theorem that "the verifier with digest *d* is sound" is about whatever the rea
 
 **Every statement is quantified over the oracle.** A certificate says `∀ O, Admits O spec impl`: it holds for every hash there could be, Keccak among them. The crate checks on loading that an `Oracle` is made of functions `W → … → W` and nothing else, so this quantifier cannot hide an assumption.
 
-The certificate carries the program as a term, and that term must be in constructor normal form: constructors and numerals, with nothing to unfold or compute. The node *extracts* the program from it, checks that the term is the one term of that program, writes the goal itself from the cell's identity and that program, has the proof checked against that goal, and then *runs the extracted program*, with Keccak for the hash. There is no compiler and no digest between the code in the theorem and the code that runs. What remains is one interpreter of a small language in Rust. The tests run random programs through it and have both kernels evaluate the same programs by the theory's own semantics.
+The certificate carries the program as a term, and that term must be in constructor normal form: constructors and numerals, with nothing to unfold or compute. The node *extracts* the program from it, checks that the term is the one term of that program, writes the goal itself from the cell's identity and that program, has the proof checked against that goal, and then *runs the extracted program*, with Keccak for the hash. There is no compiler and no digest between the code in the theorem and the code that runs. What remains is one interpreter of a small language in Rust. The tests run random programs through it and have the kernel evaluate the same programs by the theory's own semantics.
 
 What must be proved (`Admits O spec impl`):
 
@@ -422,26 +422,23 @@ A key is the root of a tree over `2^32` one-time hash signatures (Winternitz, 67
 
 What is proved is that nothing leaves a guarded cell without words on the public tape that open its key for exactly this digest. That such words cannot be made without the key is the standard argument for hash signatures and is not a theorem here.
 
-### 9.5 The kernels
+### 9.5 The kernel
 
-The first draft had a checker of its own, about 1,700 lines that nobody had proved anything about, and it lacked numerals and projections, which had pushed the theory into unary numbers. It is gone. Certificates are checked by two existing kernels, and both have to accept:
+The first draft had a checker of its own, about 1,700 lines that nobody had proved anything about, and it lacked numerals and projections, which had pushed the theory into unary numbers. The second asked two existing kernels and wanted both to accept. Now there is one: [`con-ron-core`](https://github.com/leanprover/con-ron), a port of the kernel `con-leche`, which has a consistency proof relative to a set theory. The port is itself proved, through Aeneas, to accept only what `con-leche` accepts.
 
-- [`con-ron-core`](https://github.com/leanprover/con-ron), a port of the kernel `con-leche`, which has a consistency proof relative to a set theory. The port is itself proved, through Aeneas, to accept only what `con-leche` accepts;
-- [`nanoda_lib`](https://github.com/ammkrn/nanoda_lib), an independent kernel by another author.
+A second kernel in an admission rule costs more than it gives. A chain that wants two verdicts takes on every quirk of both: what one of them refuses, or stops the process on, is refused by the chain whatever the proof is worth. [`nanoda_lib`](https://github.com/ammkrn/nanoda_lib), an independent kernel by another author, says no by a panic. It has moved to the tests, which have it and `con-ron` as published check every shipped certificate from nothing, and certificates with a digit changed, and compare the verdicts.
 
-Both are pinned by commit. A file that one of them wrongly accepts still needs the same mistake in the other.
-
-A certificate is Lean's own export format: what `leanexport` writes for it after the part that is the genesis signature. The policy gate (`export`) reads it before either kernel does:
+A certificate is Lean's own export format: what `leanexport` writes for it after the part that is the genesis signature. The policy gate (`export`) reads it before the kernel does:
 
 - **Grounded.** It continues the genesis signature, whose text is pinned by its root. A declaration mentions only what was declared before it, and no name twice.
 - **No axioms.** Not `sorryAx`, not any other. `con-ron` declines every axiom besides Lean's own three, since its consistency proof has to give each a meaning. So what a certificate assumes is a *hypothesis* of its theorem (9.6), and the two symbols are a quantifier (9.2). The signature declares `propext`, `Quot.sound` and `Classical.choice`, and that is all that anything here rests on.
-- **One text.** Each line is the one text the exporter would write for what it says. What the gate read is therefore what the kernels read. This is more than tidiness: `nanoda_lib` ends its process on some malformed files, and none of those passes.
-- **Nothing opaque and no strings.** The signature has a few of each. They come with Lean's own lemmas on numbers, which the signature declares once so that every certificate need not bring them; what `Admits` and `Migrates` say mentions none.
-- **Bounds** on bytes, on the depth of terms, on the size of numerals, and on a program's nodes and steps, all functions of the certificate alone, so nodes agree on them.
+- **One text.** Each line is the one text the exporter would write for what it says. What the gate read is therefore what the kernel reads.
+- **Nothing opaque and no strings.** The signature has a few of each. They come with Lean's own lemmas on numbers, which the signature declares once so that every certificate need not bring them; what `Admits`, `Migrates` and `ParetoOptimizes` say mentions none.
+- **Bounds** on bytes, lines and declarations, on the depth of terms and of universe levels, on the length of a declaration's lists, on the size of numerals, and on a program's nodes and steps, all functions of the certificate alone, so nodes agree on them.
 
-**What a check costs.** Each kernel reads the whole file from nothing every time: 2,012 declarations of the signature, then the certificate's. For `clear` that is about 0.8 s in `con-ron` and 0.7 s in `nanoda_lib`, on one thread of a desktop. A file that both accepted is remembered, so a group of cells pays for its transport proof (9.8) once.
+**The signature is checked once.** A node checks it when it starts, about two seconds, and keeps the result: the kernel's terms and environment, frozen (`kernels::Base`). A certificate is checked as declarations that continue it, in a layer that is dropped with the check. The signature also declares the library's lemmas about the parts that verifiers share, foremost the program that checks a signature (9.4). They are theorems, so they add nothing to trust, and they were most of every certificate: `clear` went from 1.7 MB to 53 kB.
 
-**What is not bounded.** Neither kernel counts its steps. (`con-ron` has a fuel parameter, set to `2^62`.) A proof can be made that is within every bound above and takes longer than a node will wait. Nor does `nanoda_lib` limit the numbers it computes: asked for `2^(2^60)`, it ends its process for want of memory. `con-ron` goes first and refuses numbers of more than 4,096 bytes, and a test has it refuse this one. But the two do not compute the same things in the same order, so that is a guard and not a guarantee, and a proof that needs more stack than a checking thread has ends the process too. **A node that takes certificates from strangers therefore has to run the kernels in another process** with a time limit (`kernels::isolate`), which is not the default, and leave the limit on memory to its operating system. If the time runs out or the process dies the node has decided nothing (`KernelError::Undecided`), which is not a refusal and voids nothing: that cell waits, on that node, until somebody gives it more time. Only the cell's owner can put a certificate there, so on such a node an owner can stall their own cell this way and no other.
+**No clock.** A check used to be stopped by whoever got tired of waiting for it, and then a fast node had a verdict and a slow one had none. Now it has a budget, `2^25` steps and `2^16` nested frames, counted inside the kernel. A certificate that spends it is refused, for good and by every node at the same step (`KernelError::Exhausted`). The count is a patch to the published kernel, which has fuel of `2^62` and a stack, and so in effect neither limit: `vendor/README.md` says what the patch may do to a verdict, which is to refuse. The hardest certificate shipped here (`batched`) takes a third of the steps, and the others less than a twentieth. A node that lacks the memory or the threads for a check within the budget stops. It does not say something else.
 
 ### 9.6 Assumptions are labelled, permitted and remembered
 
@@ -462,18 +459,39 @@ Not every verifier's soundness is a theorem anywhere. 1.8 lists what is open for
 |---|---|---|
 | `clear` | the ledger rule on the open state, by a loop over the ports, and a signature | nothing |
 | `batched` | another state format, and the three balances by one equation folded in a loop over two rounds of challenges | nothing |
+| `wordy` | the ledger rule of `clear` twice, and that the prover says the step's digest | nothing |
+| `hostage` | the ledger rule of `clear`, and two factors of a number in its key: admitted, and a warning (9.7a) | nothing |
 | `hall` | the ledger rule, and that external verifier 1 accepts the flows as a certified batch; anyone may empty it | nothing |
 | `sealed` | a committed state: the prover's message opens both roots, and the key signs every step, so that nobody who has seen the state can commit it under a word its holder does not know | nothing |
 | `attested` | `clear`, or external verifier 2 accepts the step | verifier 2 is right |
 | `shielded` | `sealed`, or external verifier 3 accepts the step, and then no state is shown | verifier 3 is right |
 
-Nine changes of representation go between them. Three programs come with a proof that no certificate can exist: `dead` accepts nothing, `minting` forgets a good, and `leaky` lets assets out without the key.
+Nine changes of representation go between them. Four programs come with a proof that no certificate can exist: `dead` accepts nothing, `minting` forgets a good, `leaky` lets assets out without the key, and `ransom` asks for a word whose hash only its author knows.
+
+### 9.7a Changes that nobody signs for
+
+A change of implementation is asked for by the cell's owner, who signs it (`Refusal::NotAsked`). That signature carries weight, because `Admits` and `Migrates` alone do not protect a holder from the author of the new code:
+
+- `FireExit` says that the messages which let the holder out *exist*. A lock made of a hash fails it, because a certificate is about every hash, and at some of them no word opens the lock: `ransom_refuted` is that proof. A lock made of arithmetic passes. `hostage` asks for two factors of a number. They exist, **it is admitted** (`hostage_admitted`), and with a large number only its author can leave.
+- `Migrates` keeps what the *ports* read. Whatever else a state holds, and the rules about it, a change may drop.
+
+A cell can say at genesis that it takes a cheaper verifier from anyone (`Identity::offers`). Such an offer has no signature, and has to prove `ParetoOptimizes O ports old new r`. The rewrite `r` has a map of states and one back, and two programs that write messages, one for each direction:
+
+- both maps keep the ports and the invariants, and each undoes the other, so states correspond one to one and nothing is forgotten;
+- from any transcript that `old` accepts, the first program writes one that `new` accepts for the step that is like it, signed by the same keys. So the holder loses nothing, and **a secret that the way out needs is in the text of that program**, on the chain (`hostage_told`);
+- from any transcript that `new` accepts, the second writes one for `old`. So nobody gains anything either. Without this half an offer could drop a rule that the ports do not show.
+
+The statement is stronger than one-way simulation on purpose. It also excludes some honest improvements: another proof system, whose prover needs the witness and not the old proof, or a more compact state that merges two old ones. Those need the owner.
+
+The node adds what the theorem cannot say: the new program takes a set share fewer steps and is no larger in anything else (`Load::undercuts`); it asks no external verifier, since to the theorem such a verifier always answers and a node may lack it; it rests on no assumption that the running one does not; and the state of a committed cell stays as it is, so nobody shows it for the holder. What an offer earns whoever makes it is not here: the ledger has no reward. Nor is there a price on offers that are refused, and judging one can take a whole budget (9.5). Which offers an authority seals is its policy, as with steps (9.10).
+
+`wordy` and `clear` are the working example. `ransom_offer_refuted` and `erasure_refuted` prove for a hostile offer of each kind that *no* rewrite whatever would do.
 
 ### 9.8 Stitching
 
 The genesis signature contains one theorem about several cells at once (`carry`): *whatever runs them, and however each writes its state, if at every member's asset port the floor holds, and what goes in equals what goes out over the group, then the group holds afterwards what it held before.* It does not mention verifiers, because the cells' floors do not.
 
-`Ledger::stitch_and_transport` takes a step of each of several cells. It matches ports by symbol, checks that each asset balances, composes the cells' floors by instantiating `carry` at exactly these cells and views and has the kernels check the result, runs each cell's own verifier, and applies all the steps or none. No bridge contract, wrapped token or common proof system appears, since none has anything to do: the floor was the interface all along. A port that is an asset in one cell and an action in another is refused, and the kernels refuse the composed proof if any member's port is not an asset port.
+`Ledger::stitch_and_transport` takes a step of each of several cells. It matches ports by symbol, checks that each asset balances, composes the cells' floors by instantiating `carry` at exactly these cells and views and has the kernel check the result, runs each cell's own verifier, and applies all the steps or none. No bridge contract, wrapped token or common proof system appears, since none has anything to do: the floor was the interface all along. A port that is an asset in one cell and an action in another is refused, and the kernel refuses the composed proof if any member's port is not an asset port.
 
 The three crates divide the work by section 2.1's three kinds of statement:
 
@@ -491,14 +509,14 @@ A sealed step that every node refuses for good costs its cell one sequence numbe
 
 ### 9.9 What the authority still does not do
 
-Section 2.4 stands. A witness seals a digest. It checks no certificate, runs no verifier and has no say in a change of implementation: `Ledger::upgrade` takes the owner's signature (that the change is *asked for*), the certificates (that it is *allowed*) and the seal (that it is the cell's *next* step), and there is no fourth input. The kernels run wherever somebody relies on the cell. "The L1 has a kernel in its admission rule" and "the witnesses execute nothing" are both true because admission is a function of what was sealed.
+Section 2.4 stands. A witness seals a digest. It checks no certificate, runs no verifier and has no say in a change of implementation: `Ledger::upgrade` takes the owner's signature (that the change is *asked for*), the certificates (that it is *allowed*) and the seal (that it is the cell's *next* step), and there is no fourth input. The kernel runs wherever somebody relies on the cell. "The L1 has a kernel in its admission rule" and "the witnesses execute nothing" are both true because admission is a function of what was sealed.
 
 ### 9.10 What this does not establish
 
 1. **From rounds to one message.** The theorem is about the interactive verifier. That hashing the transcript for challenges keeps soundness, up to the number of hash calls an adversary makes, is the standard argument in the random oracle model and is not a theorem of the signature. The same goes for the binding and hiding of a root (9.3) and the unforgeability of signatures (9.4).
 2. **No proof system is connected.** `attested` and `shielded` are the places for WHIR, a binary-field opening or a SemVM receiver. Verifiers 2 and 3 exist in the tests only. Until one is real, a committed cell's states are shown in its steps' proofs, and the commitment hides them only between steps and from whoever is not given the proof.
-3. **What is trusted.** One interpreter, the gate, and the hash. The interpreter is tested against the theory and not proved equal to it. `con-ron`'s theorem is about its own driver. This crate calls the same stages in the same order, from Rust that the theorem does not cover, and the theorem in turn rests on Aeneas's translation.
-4. **Kernels without a clock or a limit on memory.** See the end of 9.5.
+3. **What is trusted.** One interpreter, the gate, and the hash. The interpreter is tested against the theory and not proved equal to it. `con-ron`'s theorem is about its own driver. This crate calls its stages from Rust that the theorem does not cover: a certificate's declarations are checked one after the other over the environment that the last one left, and share the kernel's working store, where that driver empties it between declarations. The kernel is patched to count (9.5). The tests compare all of this with the published kernel. The theorem in turn rests on Aeneas's translation, and there is no second kernel behind it any more.
+4. **What a step costs.** The budget is in steps and frames, not in seconds or bytes. A step is a bounded amount of work for the certificates here and the hostile ones in the tests. That it is for every certificate is not proved.
 5. **Liveness of a bundle.** A bundle waits for its slowest cell, and a cell with a step sealed into it can do nothing else until it is taken, voided or failed. A signature is for one bundle, so changing any part of it means asking every signer again. A step into an open cell needs no signature, so whoever the authority lets propose one can use up a number that the holder had signed for. Which proposals an authority takes is its policy, and not described here.
 6. **A holder's memory.** `SigningKey` remembers the last number it signed for while the process runs, and no longer. A holder who restarts, or runs one seed in two places, can sign two steps for one number, and two signatures by a one-time key let anyone make a third. A wallet has to write the number down before it lets a signature go, as `pqois-witness` does for votes.
 7. **What `shielded` assumes is only the floor.** `Verifier3Right` does not say that verifier 3 asks for the key's signature on every step, as `sealed` does. One that is right in the assumed sense and does not ask lets whoever has seen the state commit it again under a word its holder does not know. Nothing is taken, and the holder can no longer open the cell.
