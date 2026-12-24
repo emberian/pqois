@@ -1,0 +1,434 @@
+/-
+# The genesis signature of `pqois-kernel`
+
+A verifier is a register program over 256-bit words with bounded loops. It reads tapes: its key, the
+state before and after, what comes in and goes out, the step it is about, signatures, challenges and the
+prover's messages. It may call a hash and external verifiers. Those two are an `Oracle`, over which every
+statement below is quantified: a certificate holds whatever they are.
+
+A cell's identity is a `Spec`: its ports and how its holder leaves. Its implementation of the moment is
+an `Impl`. `Admits O spec impl` is what the chain asks to see proved before it runs `impl`, and
+`Migrates O old new m` before `m` rewrites a state. What a proof assumes beyond this file is a hypothesis
+of its statement, which the chain writes itself.
+
+The file is checked by Lean, exported by `leanexport`, and checked again by both kernels of the crate.
+-/
+set_option autoImplicit false
+
+namespace Pq
+
+/-! ## Words -/
+
+abbrev W := BitVec 256
+
+def w (n : Nat) : W := BitVec.ofNat 256 n
+
+/-- Word `i` of a list, zero past its end. -/
+def get (l : List W) (i : Nat) : W := l.getD i 0#256
+
+/-- A hash, and external verifier `k`'s answer to a statement and a proof. -/
+structure Oracle where
+  hash : W → W → W
+  ext : W → W → W → W
+
+/-- The hash of a list under a first word `r`. With `r` secret it is a commitment to the list. -/
+def absorb (O : Oracle) (r : W) (l : List W) : W := l.foldl O.hash (O.hash r (w l.length))
+
+/-! ## The machine -/
+
+/-- `ctx` holds the cell, its sequence number, the digest of the bundle, the two roots, and the digest of
+the step, in this order. `auth` holds signatures. `chal` holds the challenges, oldest first. -/
+inductive Tape where
+  | vk | pre | post | inn | out | ctx | auth | chal
+
+/-- Arithmetic modulo `2^64`, or modulo `2^256`. -/
+inductive Size where
+  | word | full
+
+inductive Op where
+  | add | sub | mul | and | or | xor | shl | shr | lt | eq
+
+/-- `msg j i`: word `i` of the prover's message of round `j`. -/
+inductive Tm where
+  | lit (n : Nat)
+  | reg (r : Nat)
+  | rd (t : Tape) (i : Tm)
+  | msg (j i : Tm)
+  | hash (a b : Tm)
+  | ext (k : Nat) (a b : Tm)
+  | op (o : Op) (z : Size) (a b : Tm)
+
+/-- `check e` rejects when `e` is zero. `loop n r b` runs `b` with register `r` at `0, …, n - 1`. -/
+inductive Stm where
+  | skip
+  | set (r : Nat) (e : Tm)
+  | check (e : Tm)
+  | seq (a b : Stm)
+  | cond (c : Tm) (a b : Stm)
+  | loop (n r : Nat) (b : Stm)
+
+def Size.modulus : Size → Nat
+  | .word => 2 ^ 64
+  | .full => 2 ^ 256
+
+def Op.run (m a b : Nat) : Op → Nat
+  | .add => a + b
+  | .sub => a + (m - b)
+  | .mul => a * b
+  | .and => a &&& b
+  | .or => a ||| b
+  | .xor => a ^^^ b
+  | .shl => a <<< b
+  | .shr => a >>> b
+  | .lt => if a < b then 1 else 0
+  | .eq => if a = b then 1 else 0
+
+def Op.on (o : Op) (z : Size) (a b : W) : W :=
+  w (o.run z.modulus (a.toNat % z.modulus) (b.toNat % z.modulus) % z.modulus)
+
+structure Env where
+  tape : Tape → List W
+  msgs : List (List W)
+
+abbrev Regs := Nat → W
+
+def put (ρ : Regs) (r : Nat) (v : W) : Regs := fun k => if k = r then v else ρ k
+
+def val (O : Oracle) (e : Env) (ρ : Regs) : Tm → W
+  | .lit n => w n
+  | .reg r => ρ r
+  | .rd t i => get (e.tape t) (val O e ρ i).toNat
+  | .msg j i => get (e.msgs.getD (val O e ρ j).toNat []) (val O e ρ i).toNat
+  | .hash a b => O.hash (val O e ρ a) (val O e ρ b)
+  | .ext k a b => O.ext (w k) (val O e ρ a) (val O e ρ b)
+  | .op o z a b => o.on z (val O e ρ a) (val O e ρ b)
+
+/-- `f 0`, then `f 1`, …, then `f (n - 1)`, unless one of them rejects. -/
+def iter (f : Nat → Regs → Option Regs) : Nat → Regs → Option Regs
+  | 0, ρ => some ρ
+  | n + 1, ρ => (iter f n ρ).bind (f n)
+
+def exec (O : Oracle) (e : Env) : Stm → Regs → Option Regs
+  | .skip, ρ => some ρ
+  | .set r t, ρ => some (put ρ r (val O e ρ t))
+  | .check t, ρ => if val O e ρ t = 0#256 then none else some ρ
+  | .seq a b, ρ => (exec O e a ρ).bind (exec O e b)
+  | .cond c a b, ρ => if val O e ρ c = 0#256 then exec O e b ρ else exec O e a ρ
+  | .loop n r b, ρ => iter (fun i ρ => exec O e b (put ρ r (w i))) n ρ
+
+def Accepts (O : Oracle) (e : Env) (s : Stm) : Prop :=
+  ∃ ρ, exec O e s (fun _ => 0#256) = some ρ
+
+/-! ## Identities and implementations -/
+
+/-- `asset`: what comes in and what goes out is the change of the balance.
+`action`: its key changes only in a step the key's holder signed.
+`guard`: an `action` whose signature every step needs in which an asset leaves. -/
+inductive Kind where
+  | asset | action | guard
+
+/-- `keyed`: the holder of every key takes everything out. `free`: anyone sends everything home. -/
+inductive Exit where
+  | keyed | free
+
+/-- What a cell is, whatever runs it. -/
+structure Spec where
+  ports : List Kind
+  exit : Exit
+
+/-- `opened`: a step shows the state's words. `committed`: it shows a commitment to them. -/
+inductive Store where
+  | opened | committed
+
+/-- What runs a cell now. `view` reads a state as one word for each port, and `inv` is not zero on the
+states the implementation keeps. Both read the state from the tape `pre`. -/
+structure Impl where
+  vk : List Nat
+  store : Store
+  width : Nat
+  rounds : Nat
+  bound : Nat
+  check : Stm
+  view : List Tm
+  inv : Tm
+
+def own (s : List W) : Env where
+  tape
+    | .pre => s
+    | _ => []
+  msgs := []
+
+def look (O : Oracle) (v : List Tm) (s : List W) : List W := v.map (val O (own s) fun _ => 0#256)
+
+def holds (O : Oracle) (f : Tm) (s : List W) : Prop := val O (own s) (fun _ => 0#256) f ≠ 0#256
+
+/-! ## Steps -/
+
+/-- What is public of a step. `pre` and `post` are what the implementation's store shows of the states. -/
+structure Step where
+  cell : W
+  seq : W
+  bundle : W
+  pre : List W
+  post : List W
+  inn : List W
+  out : List W
+  auth : List W
+
+/-- `shown` is what a step shows of the state `s`. For a committed store this opens the root. -/
+def Shows (O : Oracle) (im : Impl) (shown s : List W) : Prop :=
+  s.length = im.width ∧ match im.store with
+    | .opened => shown = s
+    | .committed => ∃ r, shown = [absorb O r s]
+
+def Store.root (O : Oracle) : Store → List W → W
+  | .opened, l => absorb O 0#256 l
+  | .committed, l => get l 0
+
+/-- What a signature on a step is about: which step of which cell, in which bundle, from where to where,
+and what it moves. The bundle's digest binds who else takes part, so who is paid. -/
+def digest (O : Oracle) (m : Store) (t : Step) : W :=
+  absorb O 0#256 ([t.cell, t.seq, t.bundle, m.root O t.pre, m.root O t.post] ++ t.inn ++ t.out)
+
+def ctx (O : Oracle) (m : Store) (t : Step) : List W :=
+  [t.cell, t.seq, t.bundle, m.root O t.pre, m.root O t.post, digest O m t]
+
+/-! ## Signatures
+
+A key is the root of a tree over `2^32` one-time keys, one for each sequence number of the cell. The
+witnesses seal one step for each number, so a holder who signs no two steps of one number uses each
+one-time key once, also when a sealed step is refused. A one-time signature is 67 words, each part of the
+way along a chain of 15 hashes: 64 for the digits of the digest and 3 for their checksum. -/
+
+def nib (x i : Nat) : Nat := x >>> (4 * i) &&& 15
+
+def csum (d : W) : Nat → Nat
+  | 0 => 0
+  | i + 1 => csum d i + (15 - nib d.toNat i)
+
+def digit (d : W) (i : Nat) : Nat := if i < 64 then nib d.toNat i else nib (csum d 64) (i - 64)
+
+def tweak (seq : W) (i j : Nat) : W := w (seq.toNat * 65536 + (i * 256 + j))
+
+/-- The hashes from `d` up to the end of chain `i`. -/
+def climb (O : Oracle) (seq : W) (i d : Nat) (x : W) : Nat → W
+  | 0 => x
+  | j + 1 => if j < d then climb O seq i d x j else O.hash (climb O seq i d x j) (tweak seq i j)
+
+/-- The one-time key that a signature at words `o, …, o + 66` of `sig` opens for the digest `d`. -/
+def leaf (O : Oracle) (seq d : W) (sig : List W) (o : Nat) : Nat → W
+  | 0 => 0#256
+  | i + 1 => O.hash (leaf O seq d sig o i) (climb O seq i (digit d i) (get sig (o + i)) 15)
+
+/-- From a leaf to the root, by the 32 words after the signature. -/
+def path (O : Oracle) (seq : W) (sig : List W) (o : Nat) (x : W) : Nat → W
+  | 0 => x
+  | i + 1 =>
+    if seq.toNat >>> i &&& 1 = 0 then O.hash (path O seq sig o x i) (get sig (o + 67 + i))
+    else O.hash (get sig (o + 67 + i)) (path O seq sig o x i)
+
+/-- The key that the signature at `sig[o..]` opens for digest `d` at sequence number `seq`. -/
+def keyOf (O : Oracle) (seq d : W) (sig : List W) (o : Nat) : W :=
+  path O seq sig o (leaf O seq d sig o 67) 32
+
+def Kind.signs : Kind → Bool
+  | .asset => false
+  | _ => true
+
+/-- Signatures among the first `n` ports. Each is 99 words of the tape `auth`. -/
+def slots (ports : List Kind) (n : Nat) : Nat := (ports.take n).countP Kind.signs
+
+/-! ## The floor -/
+
+/-- No asset leaves. -/
+def NoneOut (ports : List Kind) (out : List W) : Prop :=
+  ∀ i : Nat, ports[i]? = some Kind.asset → get out i = 0#256
+
+/-- `b` and `b'` are what the port reads before and after, `d` the digest of the step. -/
+def FloorAt (O : Oracle) (ports : List Kind) (t : Step) (d : W) (i : Nat) (b b' : W) : Kind → Prop
+  | .asset => b.toNat + (get t.inn i).toNat = b'.toNat + (get t.out i).toNat
+  | .action => b' = b ∨ keyOf O t.seq d t.auth (99 * slots ports i) = b
+  | .guard => (NoneOut ports t.out ∧ b' = b) ∨ keyOf O t.seq d t.auth (99 * slots ports i) = b
+
+/-- **The floor**: what every step of a cell with these ports satisfies, read through `view`. -/
+def Floor (O : Oracle) (ports : List Kind) (view : List Tm) (t : Step) (d : W) (s s' : List W) : Prop :=
+  ∀ (i : Nat) (k : Kind), ports[i]? = some k →
+    FloorAt O ports t d i (get (look O view s) i) (get (look O view s') i) k
+
+/-- What an accepted step keeps. There are states that the step shows, and from the first, if it has the
+invariant, to the second, the floor and the invariant hold. For a committed store these are openings of
+the two roots. -/
+def Kept (O : Oracle) (ports : List Kind) (im : Impl) (t : Step) : Prop :=
+  ∃ s s', Shows O im t.pre s ∧ Shows O im t.post s' ∧
+    (holds O im.inv s → Floor O ports im.view t (digest O im.store t) s s' ∧ holds O im.inv s')
+
+/-! ## Soundness of a verifier, as a game -/
+
+/-- `acc ms cs`: the verifier accepts messages `ms` under challenges `cs`, both oldest first.
+
+**Round-by-round soundness of the interactive verifier.** With no round left: if some last message is
+accepted, `P`. With a round left: whatever the prover says, among any `b + 1` different challenges there
+is one after which soundness still holds. So at most `b` challenges of a round are bad, and over
+challenges of 256 bits the error of a round is at most `b / 2^256`. -/
+def Sound (acc : List (List W) → List W → Prop) (b : Nat) (P : Prop) :
+    Nat → List (List W) → List W → Prop
+  | 0, ms, cs => ∀ m, acc (ms ++ [m]) cs → P
+  | n + 1, ms, cs => ∀ m (f : Nat → W), (∀ i j, i < j → j ≤ b → f i ≠ f j) →
+      ∃ i, i ≤ b ∧ Sound acc b P n (ms ++ [m]) (cs ++ [f i])
+
+/-- The prover has a message at every turn, whatever the challenges, and none too long to send. -/
+def Wins (acc : List (List W) → List W → Prop) : Nat → List (List W) → List W → Prop
+  | 0, ms, cs => ∃ m : List W, m.length ≤ 65536 ∧ acc (ms ++ [m]) cs
+  | n + 1, ms, cs => ∃ m : List W, m.length ≤ 65536 ∧ ∀ c, Wins acc n (ms ++ [m]) (cs ++ [c])
+
+/-! ## What a cell asks of an implementation -/
+
+def Impl.env (O : Oracle) (im : Impl) (t : Step) (ms : List (List W)) (cs : List W) : Env where
+  tape
+    | .vk => im.vk.map w
+    | .pre => t.pre
+    | .post => t.post
+    | .inn => t.inn
+    | .out => t.out
+    | .ctx => ctx O im.store t
+    | .auth => t.auth
+    | .chal => cs
+  msgs := ms
+
+def Impl.accepts (O : Oracle) (im : Impl) (t : Step) (ms : List (List W)) (cs : List W) : Prop :=
+  Accepts O (im.env O t ms cs) im.check
+
+/-- Words a step shows of a state. -/
+def Impl.shown (im : Impl) : Nat :=
+  match im.store with
+  | .opened => im.width
+  | .committed => 1
+
+/-- The lengths of a step's tapes, which the node checks before it runs a verifier. -/
+def Formed (ports : List Kind) (im : Impl) (t : Step) : Prop :=
+  t.pre.length = im.shown ∧ t.post.length = im.shown ∧ t.inn.length = ports.length ∧
+    t.out.length = ports.length ∧ t.auth.length = 99 * slots ports ports.length
+
+/-- What it is for external verifier `k` to be right about the steps of `im`: whatever it accepts for a step's
+digest and signatures keeps the floor. A certificate can assume this, under a name the cell permits. -/
+def Right (O : Oracle) (k : Nat) (ports : List Kind) (im : Impl) : Prop :=
+  ∀ t, Formed ports im t → ∀ p, O.ext (w k) (absorb O (digest O im.store t) t.auth) p = w 1 → Kept O ports im t
+
+/-- Every accepted step keeps the floor and the invariant. -/
+def Cage (O : Oracle) (ports : List Kind) (im : Impl) : Prop :=
+  ∀ t, Formed ports im t → Sound (im.accepts O t) im.bound (Kept O ports im t) im.rounds [] []
+
+/-- What each port reads after everything left: nothing at an asset, the next key at a keyed exit. -/
+def Left (O : Oracle) (sp : Spec) (view : List Tm) (s s' next : List W) : Prop :=
+  ∀ (i : Nat) (k : Kind), sp.ports[i]? = some k → get (look O view s') i = match k, sp.exit with
+    | .asset, _ => 0#256
+    | _, .keyed => get next i
+    | _, .free => get (look O view s) i
+
+/-- The step takes everything out and nothing in. -/
+def Leaving (O : Oracle) (ports : List Kind) (view : List Tm) (s : List W) (t : Step) : Prop :=
+  ∀ (i : Nat) (k : Kind), ports[i]? = some k → get t.inn i = 0#256 ∧ get t.out i = match k with
+    | .asset => get (look O view s) i
+    | _ => 0#256
+
+/-- Every key signs. -/
+def AllSign (O : Oracle) (ports : List Kind) (m : Store) (view : List Tm) (s : List W) (t : Step) : Prop :=
+  ∀ (i : Nat) (k : Kind), ports[i]? = some k → k.signs = true →
+    keyOf O t.seq (digest O m t) t.auth (99 * slots ports i) = get (look O view s) i
+
+/-- From every state with the invariant there is a state in which everything left, with the next keys the
+holder chose, and every step there that takes everything out is accepted: signed by every key if the exit
+is keyed, and from anyone if it is free. -/
+def FireExit (O : Oracle) (sp : Spec) (im : Impl) : Prop :=
+  ∀ s next : List W, s.length = im.width → holds O im.inv s →
+    ∃ s' : List W, s'.length = im.width ∧ Left O sp im.view s s' next ∧
+      ∀ t, Formed sp.ports im t → Shows O im t.pre s → Shows O im t.post s' →
+        Leaving O sp.ports im.view s t →
+        (match sp.exit with
+          | .keyed => AllSign O sp.ports im.store im.view s t
+          | .free => True) →
+        Wins (im.accepts O t) im.rounds [] []
+
+/-- **The admission statement.** -/
+def Admits (O : Oracle) (sp : Spec) (im : Impl) : Prop :=
+  im.view.length = sp.ports.length ∧ Cage O sp.ports im ∧ FireExit O sp im
+
+/-- **The migration statement**: `m` takes a state of `old` to one of `new` that reads the same at every
+port. How either is shown does not matter. -/
+def Migrates (O : Oracle) (old new : Impl) (m : List Tm) : Prop :=
+  ∀ s : List W, s.length = old.width → holds O old.inv s →
+    (look O m s).length = new.width ∧ holds O new.inv (look O m s) ∧
+      look O new.view (look O m s) = look O old.view s
+
+/-! ## Steps of several cells at once -/
+
+/-- A cell and the port at which it holds one asset. -/
+structure Member where
+  ports : List Kind
+  view : List Tm
+  port : Nat
+
+/-- A step a member took, between the states it is about. -/
+structure Move where
+  step : Step
+  digest : W
+  before : List W
+  after : List W
+
+def allAsset : List Member → Bool
+  | [] => true
+  | m :: g => (match m.ports[m.port]? with
+    | some .asset => true
+    | _ => false) && allAsset g
+
+/-- Each member of the group takes a step within its floor. -/
+def Moves (O : Oracle) : List Member → List Move → Prop
+  | [], [] => True
+  | m :: g, v :: vs => Floor O m.ports m.view v.step v.digest v.before v.after ∧ Moves O g vs
+  | _, _ => False
+
+def total (f : Member → Move → W) : List Member → List Move → Nat
+  | m :: g, v :: vs => (f m v).toNat + total f g vs
+  | _, _ => 0
+
+/-- **Transport**: whatever runs the cells and however each writes its state, if what goes in equals
+what goes out over the group, the group holds what it held. -/
+def Carries (g : List Member) : Prop :=
+  ∀ (O : Oracle) (vs : List Move), Moves O g vs →
+    total (fun m v => get v.step.inn m.port) g vs = total (fun m v => get v.step.out m.port) g vs →
+    total (fun m v => get (look O m.view v.before) m.port) g vs =
+      total (fun m v => get (look O m.view v.after) m.port) g vs
+
+theorem moved (O : Oracle) : ∀ (g : List Member) (vs : List Move), allAsset g = true → Moves O g vs →
+    total (fun m v => get (look O m.view v.before) m.port) g vs + total (fun m v => get v.step.inn m.port) g vs =
+      total (fun m v => get (look O m.view v.after) m.port) g vs + total (fun m v => get v.step.out m.port) g vs
+  | [], [], _, _ => rfl
+  | [], _ :: _, _, h => h.elim
+  | _ :: _, [], _, h => h.elim
+  | m :: g, v :: vs, a, h => by
+    have ih := moved O g vs (by simp only [allAsset, Bool.and_eq_true] at a; exact a.2) h.2
+    have here : m.ports[m.port]? = some Kind.asset := by
+      simp only [allAsset, Bool.and_eq_true] at a
+      have a := a.1
+      split at a
+      · assumption
+      · cases a
+    have f := h.1 m.port .asset here
+    simp only [FloorAt] at f
+    simp only [total]
+    omega
+
+theorem carry (g : List Member) (a : allAsset g = true) : Carries g := fun O vs h e => by
+  have := moved O g vs a h
+  omega
+
+/-- A committed root says which state it is as far as it has one opening: then the step's floor is about
+the state the holder has. -/
+theorem kept_of_binding {O : Oracle} {ports : List Kind} {im : Impl} {t : Step} (k : Kept O ports im t)
+    {s : List W} (one : ∀ u, Shows O im t.pre u → u = s) (inv : holds O im.inv s) :
+    ∃ s', Shows O im t.post s' ∧ Floor O ports im.view t (digest O im.store t) s s' ∧ holds O im.inv s' := by
+  obtain ⟨u, s', h, h', k⟩ := k
+  cases one u h
+  exact ⟨s', h', k inv⟩
+
+end Pq

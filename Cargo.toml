@@ -24,6 +24,14 @@ int_plus_one = "allow"
 codegen-units = 1
 lto = "thin"
 
+# A certificate's check is mostly the kernels and the hash.
+[profile.dev.package]
+con-ron-core.opt-level = 3
+nanoda_lib.opt-level = 3
+num-bigint.opt-level = 3
+sha3.opt-level = 3
+keccak.opt-level = 3
+
 [profile.bench]
 inherits = "release"
 debug = true
