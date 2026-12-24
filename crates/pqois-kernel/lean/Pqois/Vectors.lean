@@ -9,10 +9,17 @@ def toy : Oracle where
 
 /-- Register `r` after a run, and `2^256 - 1` if the program rejects. -/
 def outcome (tapes : List (List W)) (msgs : List (List W)) (s : Stm) (r : Nat) : W :=
-  let t := fun i => tapes.getD i []
-  let e : Env := ⟨(fun | .vk => t 0 | .pre => t 1 | .post => t 2 | .inn => t 3 | .out => t 4 | .ctx => t 5
-    | .auth => t 6 | .chal => t 7), msgs⟩
-  match exec toy e s (fun _ => 0#256) with
+  let t (i : Nat) : List W := (entry tapes i).getD []
+  let tape : Tape → List W
+    | .vk => t 0
+    | .pre => t 1
+    | .post => t 2
+    | .inn => t 3
+    | .out => t 4
+    | .ctx => t 5
+    | .auth => t 6
+    | .chal => t 7
+  match exec toy ⟨tape, msgs⟩ s (fun _ => 0#256) with
   | some ρ => ρ r
   | none => w (2 ^ 256 - 1)
 

@@ -7,3 +7,6 @@ target/
 /papers/**/*.blg
 /papers/**/*.log
 /papers/**/*.out
+
+# Lean, as export.sh leaves it
+/crates/pqois-kernel/lean/**/*.olean

@@ -15,7 +15,10 @@ use std::sync::OnceLock;
 const GENESIS: &str = include_str!("../artifacts/genesis.ndjson");
 
 /// Root of the genesis signature.
-pub const GENESIS_ROOT: Hash = [0; 32];
+pub const GENESIS_ROOT: Hash = [
+    0x89, 0xf8, 0xba, 0x32, 0x0d, 0xe8, 0x1a, 0x8a, 0x75, 0xee, 0x9b, 0x1c, 0xc8, 0x4d, 0xc0, 0x50,
+    0x6a, 0x5a, 0xa8, 0xec, 0x57, 0x1a, 0x54, 0x98, 0x5d, 0x22, 0x23, 0xfa, 0xfb, 0x06, 0x5f, 0x25,
+];
 
 /// What a port is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -108,7 +111,7 @@ impl Genesis {
         static LOADED: OnceLock<Genesis> = OnceLock::new();
         LOADED.get_or_init(|| {
             let g = Self::read(GENESIS).unwrap_or_else(|e| panic!("the shipped signature checks: {e:?}"));
-            assert!(g.root == GENESIS_ROOT, "the shipped signature is not the pinned one: its root is {:?}", g.root);
+            assert!(g.root == GENESIS_ROOT, "the shipped signature is not the pinned one: its root is {:02x?}", g.root);
             g
         })
     }

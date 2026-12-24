@@ -8,6 +8,7 @@
 //! * a declaration is a definition, a theorem or an inductive type, it has a new name, and it mentions only
 //!   what was declared before it;
 //! * no axiom, so no `sorryAx`: what a proof assumes is a hypothesis of the goal, which the chain writes;
+//! * no opaque constant and no string. The signature has some, from Lean's own lemmas on numbers;
 //! * no name to which a kernel gives a meaning of its own;
 //! * bounds on size and depth, so that every node refuses the same certificates for being too large.
 //!
@@ -88,6 +89,8 @@ pub enum Expr {
     Proj(NameId, u16, ExprId),
     /// A numeral, in decimal.
     Nat(String),
+    /// Text, which the genesis signature alone may have.
+    Str(String),
 }
 
 impl Expr {
@@ -96,7 +99,7 @@ impl Expr {
             Self::App(a, b) | Self::Lam(_, a, b, _) | Self::Pi(_, a, b, _) => (Some(a), Some(b), None),
             Self::Let(_, a, b, c) => (Some(a), Some(b), Some(c)),
             Self::Proj(_, _, a) => (Some(a), None, None),
-            Self::Var(_) | Self::Sort(_) | Self::Const(..) | Self::Nat(_) => (None, None, None),
+            Self::Var(_) | Self::Sort(_) | Self::Const(..) | Self::Nat(_) | Self::Str(_) => (None, None, None),
         };
         [a, b, c].into_iter().flatten()
     }
@@ -229,6 +232,16 @@ struct DefRecord {
 }
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct OpaqueRecord {
+    all: Vec<NameId>,
+    is_unsafe: bool,
+    level_params: Vec<NameId>,
+    name: NameId,
+    r#type: ExprId,
+    value: ExprId,
+}
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct ThmRecord {
     all: Vec<NameId>,
     level_params: Vec<NameId>,
@@ -331,6 +344,8 @@ enum ExprLine {
     Let { ie: ExprId, let_e: LetRecord },
     #[serde(rename_all = "camelCase")]
     Nat { ie: ExprId, nat_val: String },
+    #[serde(rename_all = "camelCase")]
+    Str { ie: ExprId, str_val: String },
     Proj { ie: ExprId, proj: ProjRecord },
     Sort { ie: ExprId, sort: LevelId },
 }
@@ -343,6 +358,7 @@ enum Declaration {
     Inductive(InductiveRecord),
     Axiom(AxiomRecord),
     Quot(QuotRecord),
+    Opaque(OpaqueRecord),
 }
 
 /// What the gate looks at in a declaration.
@@ -377,6 +393,9 @@ impl Declaration {
             }
             Self::Axiom(a) => one(a.name, Constant::Other, vec![a.r#type], &a.level_params, vec![], false),
             Self::Quot(q) => one(q.name, Constant::Other, vec![q.r#type], &q.level_params, vec![], false),
+            Self::Opaque(p) => {
+                one(p.name, Constant::Other, vec![p.r#type, p.value], &p.level_params, p.all.clone(), false)
+            }
             Self::Inductive(i) => {
                 let mut o = Outline { allowed: true, ..Outline::default() };
                 for t in &i.types {
@@ -408,7 +427,8 @@ impl Declaration {
 }
 
 impl Export {
-    /// Read the genesis signature, which may declare Lean's axioms, its quotients and reserved names.
+    /// Read the genesis signature, which may declare Lean's axioms, its quotients, opaque constants and
+    /// reserved names, and may have strings.
     pub fn genesis(text: &str) -> Result<Self, GateError> {
         let (meta, rest) = text.split_once('\n').ok_or(GateError::Malformed(1))?;
         if !meta.starts_with("{\"meta\":{\"exporter\":{\"name\":\"lean4export\",") {
@@ -483,6 +503,8 @@ impl Export {
                 ExprLine::Let { let_e: l, .. } => Expr::Let(l.name, l.r#type, l.value, l.body),
                 ExprLine::Nat { nat_val, .. } if nat_val.len() > MAX_DIGITS => return Some(Err(GateError::TooLarge)),
                 ExprLine::Nat { nat_val, .. } => Expr::Nat(nat_val),
+                ExprLine::Str { str_val, .. } if genesis => Expr::Str(str_val),
+                ExprLine::Str { .. } => return None,
                 ExprLine::Proj { proj: p, .. } => Expr::Proj(p.type_name, p.idx, p.r#struct),
                 ExprLine::Sort { sort, .. } => Expr::Sort(sort),
             };
@@ -499,8 +521,12 @@ impl Export {
     fn declare(&mut self, d: &Declaration, genesis: bool) -> Option<Result<(), GateError>> {
         let o = d.outline();
         let first = self.dotted.get(o.declared.first()?.0 as usize)?.clone();
-        let lean_axiom = matches!(d, Declaration::Axiom(a) if !a.is_unsafe) && LEAN_AXIOMS.contains(&first.as_str());
-        if !(o.allowed || genesis && (lean_axiom || matches!(d, Declaration::Quot(_)))) {
+        let of_genesis = match d {
+            Declaration::Axiom(a) => !a.is_unsafe && LEAN_AXIOMS.contains(&first.as_str()),
+            Declaration::Opaque(p) => !p.is_unsafe,
+            _ => matches!(d, Declaration::Quot(_)),
+        };
+        if !(o.allowed || genesis && of_genesis) {
             return Some(Err(GateError::NotAllowed(first)));
         }
         let parameters = o.parameters.iter().all(|ps| {
@@ -643,6 +669,7 @@ impl Export {
             Expr::Nat(n) if n == "0" || !n.starts_with('0') && !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()) => {
                 (0, ExprLine::Nat { ie, nat_val: n })
             }
+            Expr::Str(s) => (0, ExprLine::Str { ie, str_val: s }),
             Expr::Sort(_) | Expr::Const(..) | Expr::Nat(_) => return None,
         };
         if named as usize >= self.names.len() {
@@ -717,6 +744,7 @@ impl Export {
             Expr::Let(..) => "e".into(),
             Expr::Proj(n, i, _) => format!("j{} {i}", self.dotted(*n)),
             Expr::Nat(n) => format!("n{n}"),
+            Expr::Str(s) => format!("t{s}"),
         };
         let below: Vec<u8> = expr.children().flat_map(|c| self.digest_with(c, memo)).collect();
         let h = keccak256(&[b"pqois/v1/kernel/expr", &(head.len() as u32).to_le_bytes(), head.as_bytes(), &below]);
@@ -737,7 +765,7 @@ impl Export {
                 Expr::Lam(_, a, b, _) | Expr::Pi(_, a, b, _) => go(x, a, var, seen) || go(x, b, under, seen),
                 Expr::Let(_, a, b, c) => go(x, a, var, seen) || go(x, b, var, seen) || go(x, c, under, seen),
                 Expr::Proj(_, _, a) => go(x, a, var, seen),
-                Expr::Sort(_) | Expr::Const(..) | Expr::Nat(_) => false,
+                Expr::Sort(_) | Expr::Const(..) | Expr::Nat(_) | Expr::Str(_) => false,
             }
         }
         go(self, e, var, &mut HashSet::new())

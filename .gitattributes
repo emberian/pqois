@@ -1,0 +1,1 @@
+/crates/pqois-kernel/artifacts/*.ndjson -diff linguist-generated

@@ -4,7 +4,7 @@ mod common;
 
 use common::w;
 use pqois_kernel::export::{Constant, Expr, ExprId};
-use pqois_kernel::kernels::{Kernel, check_with};
+use pqois_kernel::kernels::{Kernel, KernelError, check_with};
 use pqois_kernel::program::{Op, Oracle, Size, Stm, Tape, Tapes, Tm, Unanswered, run};
 use pqois_kernel::signature::{SIGNATURE_WORDS, key_of};
 use pqois_kernel::theory::{File, Genesis};
@@ -189,6 +189,28 @@ fn the_interpreter_is_the_theory() {
         assert_eq!(b.evaluates(term, if wrong { value.add(Word::ONE) } else { value }), !wrong);
     }
     assert!(rejections > 5 && rejections < tried / 2, "{rejections} of {tried}");
+}
+
+/// `2^(2^60) = 0` is refuted by computing it, which `nanoda` would try. `con-ron` is asked first, and has a
+/// largest number.
+#[test]
+fn a_number_too_long_to_write_does_not_end_the_process() {
+    let mut b = Bench::new();
+    let [one, long, zero] = ["1", "1152921504606846976", "0"]
+        .map(|n| b.file.export_mut().expr(Expr::Nat(n.into())).unwrap());
+    let shifted = b.apply("Nat.shiftLeft", &[one, long]);
+    let compared = b.apply("Nat.beq", &[shifted, zero]);
+    let (bool, no) = (b.constant("Bool"), b.constant("Bool.false"));
+    let x = b.file.export_mut();
+    let level = x.level_one().unwrap();
+    let mut on = |f: &str, args: &[ExprId]| {
+        let f = x.find(f).unwrap();
+        let f = x.expr(Expr::Const(f, vec![level])).unwrap();
+        args.iter().fold(f, |f, a| x.expr(Expr::App(f, *a)).unwrap())
+    };
+    let (goal, proof) = (on("Eq", &[bool, compared, no]), on("Eq.refl", &[bool, no]));
+    let r = b.file.conclude(goal, proof);
+    assert!(matches!(r, Err(KernelError::Refused(Kernel::ConRon, _))), "{r:?}");
 }
 
 #[test]

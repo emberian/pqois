@@ -9,6 +9,8 @@ pub const BITS: u32 = 256;
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct Word([u64; 4]);
 
+// Methods and not operators, since these wrap around.
+#[allow(clippy::should_implement_trait)]
 impl Word {
     pub const ZERO: Self = Self([0; 4]);
     pub const ONE: Self = Self([1, 0, 0, 0]);
@@ -22,16 +24,16 @@ impl Word {
 
     pub fn from_le_bytes(bytes: &[u8; 32]) -> Self {
         let mut l = [0; 4];
-        for (l, c) in l.iter_mut().zip(bytes.chunks_exact(8)) {
-            *l = c.iter().rev().fold(0, |acc, &b| (acc << 8) | u64::from(b));
+        for (l, c) in l.iter_mut().zip(bytes.as_chunks().0) {
+            *l = u64::from_le_bytes(*c);
         }
         Self(l)
     }
 
     pub fn to_le_bytes(self) -> [u8; 32] {
         let mut out = [0; 32];
-        for (c, l) in out.chunks_exact_mut(8).zip(self.0) {
-            c.copy_from_slice(&l.to_le_bytes());
+        for (c, l) in out.as_chunks_mut().0.iter_mut().zip(self.0) {
+            *c = l.to_le_bytes();
         }
         out
     }

@@ -143,7 +143,7 @@ fn nanoda(text: &str) -> Result<(), String> {
         num_threads: 1,
         stack_size_bytes: STACK_BYTES,
         nat_extension: true,
-        string_extension: false,
+        string_extension: true,
         pp_declars: None,
         unknown_pp_declar_hard_error: true,
         pp_options: Default::default(),

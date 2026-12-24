@@ -23,8 +23,14 @@ abbrev W := BitVec 256
 
 def w (n : Nat) : W := BitVec.ofNat 256 n
 
+/-- Entry `i` of a list. Lean's own `l[i]?` comes with a function that panics, and so with strings. -/
+def entry {α : Type} : List α → Nat → Option α
+  | [], _ => none
+  | a :: _, 0 => some a
+  | _ :: l, i + 1 => entry l i
+
 /-- Word `i` of a list, zero past its end. -/
-def get (l : List W) (i : Nat) : W := l.getD i 0#256
+def get (l : List W) (i : Nat) : W := (entry l i).getD 0#256
 
 /-- A hash, and external verifier `k`'s answer to a statement and a proof. -/
 structure Oracle where
@@ -71,6 +77,8 @@ def Size.modulus : Size → Nat
   | .word => 2 ^ 64
   | .full => 2 ^ 256
 
+/-- The operation before it is reduced modulo `m`. A shift by 256 or more leaves nothing, and says so without
+making a number that long. -/
 def Op.run (m a b : Nat) : Op → Nat
   | .add => a + b
   | .sub => a + (m - b)
@@ -78,7 +86,7 @@ def Op.run (m a b : Nat) : Op → Nat
   | .and => a &&& b
   | .or => a ||| b
   | .xor => a ^^^ b
-  | .shl => a <<< b
+  | .shl => if b < 256 then a <<< b else 0
   | .shr => a >>> b
   | .lt => if a < b then 1 else 0
   | .eq => if a = b then 1 else 0
@@ -98,7 +106,7 @@ def val (O : Oracle) (e : Env) (ρ : Regs) : Tm → W
   | .lit n => w n
   | .reg r => ρ r
   | .rd t i => get (e.tape t) (val O e ρ i).toNat
-  | .msg j i => get (e.msgs.getD (val O e ρ j).toNat []) (val O e ρ i).toNat
+  | .msg j i => get ((entry e.msgs (val O e ρ j).toNat).getD []) (val O e ρ i).toNat
   | .hash a b => O.hash (val O e ρ a) (val O e ρ b)
   | .ext k a b => O.ext (w k) (val O e ρ a) (val O e ρ b)
   | .op o z a b => o.on z (val O e ρ a) (val O e ρ b)
@@ -242,7 +250,7 @@ def slots (ports : List Kind) (n : Nat) : Nat := (ports.take n).countP Kind.sign
 
 /-- No asset leaves. -/
 def NoneOut (ports : List Kind) (out : List W) : Prop :=
-  ∀ i : Nat, ports[i]? = some Kind.asset → get out i = 0#256
+  ∀ i : Nat, entry ports i = some Kind.asset → get out i = 0#256
 
 /-- `b` and `b'` are what the port reads before and after, `d` the digest of the step. -/
 def FloorAt (O : Oracle) (ports : List Kind) (t : Step) (d : W) (i : Nat) (b b' : W) : Kind → Prop
@@ -252,7 +260,7 @@ def FloorAt (O : Oracle) (ports : List Kind) (t : Step) (d : W) (i : Nat) (b b' 
 
 /-- **The floor**: what every step of a cell with these ports satisfies, read through `view`. -/
 def Floor (O : Oracle) (ports : List Kind) (view : List Tm) (t : Step) (d : W) (s s' : List W) : Prop :=
-  ∀ (i : Nat) (k : Kind), ports[i]? = some k →
+  ∀ (i : Nat) (k : Kind), entry ports i = some k →
     FloorAt O ports t d i (get (look O view s) i) (get (look O view s') i) k
 
 /-- What an accepted step keeps. There are states that the step shows, and from the first, if it has the
@@ -320,20 +328,20 @@ def Cage (O : Oracle) (ports : List Kind) (im : Impl) : Prop :=
 
 /-- What each port reads after everything left: nothing at an asset, the next key at a keyed exit. -/
 def Left (O : Oracle) (sp : Spec) (view : List Tm) (s s' next : List W) : Prop :=
-  ∀ (i : Nat) (k : Kind), sp.ports[i]? = some k → get (look O view s') i = match k, sp.exit with
+  ∀ (i : Nat) (k : Kind), entry sp.ports i = some k → get (look O view s') i = match k, sp.exit with
     | .asset, _ => 0#256
     | _, .keyed => get next i
     | _, .free => get (look O view s) i
 
 /-- The step takes everything out and nothing in. -/
 def Leaving (O : Oracle) (ports : List Kind) (view : List Tm) (s : List W) (t : Step) : Prop :=
-  ∀ (i : Nat) (k : Kind), ports[i]? = some k → get t.inn i = 0#256 ∧ get t.out i = match k with
+  ∀ (i : Nat) (k : Kind), entry ports i = some k → get t.inn i = 0#256 ∧ get t.out i = match k with
     | .asset => get (look O view s) i
     | _ => 0#256
 
 /-- Every key signs. -/
 def AllSign (O : Oracle) (ports : List Kind) (m : Store) (view : List Tm) (s : List W) (t : Step) : Prop :=
-  ∀ (i : Nat) (k : Kind), ports[i]? = some k → k.signs = true →
+  ∀ (i : Nat) (k : Kind), entry ports i = some k → k.signs = true →
     keyOf O t.seq (digest O m t) t.auth (99 * slots ports i) = get (look O view s) i
 
 /-- From every state with the invariant there is a state in which everything left, with the next keys the
@@ -377,7 +385,7 @@ structure Move where
 
 def allAsset : List Member → Bool
   | [] => true
-  | m :: g => (match m.ports[m.port]? with
+  | m :: g => (match entry m.ports m.port with
     | some .asset => true
     | _ => false) && allAsset g
 
@@ -407,7 +415,7 @@ theorem moved (O : Oracle) : ∀ (g : List Member) (vs : List Move), allAsset g 
   | _ :: _, [], _, h => h.elim
   | m :: g, v :: vs, a, h => by
     have ih := moved O g vs (by simp only [allAsset, Bool.and_eq_true] at a; exact a.2) h.2
-    have here : m.ports[m.port]? = some Kind.asset := by
+    have here : entry m.ports m.port = some Kind.asset := by
       simp only [allAsset, Bool.and_eq_true] at a
       have a := a.1
       split at a

@@ -7,12 +7,18 @@ use pqois_kernel::certificate::{Admission, CertificateError};
 use pqois_kernel::export::{Export, GateError, MAX_DEPTH};
 use pqois_kernel::kernels::{Kernel, KernelError, check_with};
 use pqois_kernel::theory::ExitRule;
+use std::sync::LazyLock;
 
 const GENESIS: &str = include_str!("../artifacts/genesis.ndjson");
 
+fn genesis() -> Export {
+    static READ: LazyLock<Export> = LazyLock::new(|| Export::genesis(GENESIS).unwrap());
+    READ.clone()
+}
+
 /// The signature continued by these lines. In them, `N0`, `L0` and `E0` stand for the first free places.
 fn continued(lines: &str) -> Result<Export, GateError> {
-    let mut e = Export::genesis(GENESIS).unwrap();
+    let mut e = genesis();
     let next = |key: &str| {
         let last = GENESIS.lines().rev().find_map(|l| {
             let at = l.find(&format!("\"{key}\":"))? + key.len() + 3;
@@ -32,7 +38,7 @@ fn continued(lines: &str) -> Result<Export, GateError> {
 
 /// The place of a constant's name.
 fn name(dotted: &str) -> u32 {
-    Export::genesis(GENESIS).unwrap().find(dotted).unwrap()
+    genesis().find(dotted).unwrap()
 }
 
 /// A theorem `foo` of type `False` with this proof, which is at place `E1`. The type is at `E0`, as
@@ -85,9 +91,10 @@ fn a_certificate_declares_no_axiom() {
         );
         assert_eq!(continued(&lines).err(), Some(GateError::NotAllowed(bad.into())));
     }
-    let def = |name: &str, safety: &str| {
+    let def = |dotted: &str, safety: &str| {
+        let (pre, last) = dotted.rsplit_once('.').map_or((0, dotted), |(p, l)| (name(p), l));
         format!(
-            "{{\"in\":N0,\"str\":{{\"pre\":0,\"str\":\"{name}\"}}}}\n\
+            "{{\"in\":N0,\"str\":{{\"pre\":{pre},\"str\":\"{last}\"}}}}\n\
              {{\"def\":{{\"all\":[N0],\"hints\":\"abbrev\",\"levelParams\":[],\"name\":N0,\"safety\":\"{safety}\",\
              \"type\":{ty},\"value\":{ty}}}}}\n"
         )
@@ -96,8 +103,13 @@ fn a_certificate_declares_no_axiom() {
     for s in ["unsafe", "partial"] {
         assert_eq!(continued(&def("foo", s)).err(), Some(GateError::NotAllowed("foo".into())));
     }
+    let opaque = format!(
+        "{{\"in\":N0,\"str\":{{\"pre\":0,\"str\":\"foo\"}}}}\n\
+         {{\"opaque\":{{\"all\":[N0],\"isUnsafe\":false,\"levelParams\":[],\"name\":N0,\"type\":{ty},\"value\":{ty}}}}}\n"
+    );
+    assert_eq!(continued(&opaque).err(), Some(GateError::NotAllowed("foo".into())));
     // Names that a kernel gives a meaning to by itself.
-    for n in ["sorryAx", "String", "eagerReduce"] {
+    for n in ["sorryAx", "Lean.reduceNat", "Lean.ofReduceBool"] {
         assert_eq!(continued(&def(n, "safe")).err(), Some(GateError::Reserved(n.into())));
     }
     // Twice.
@@ -161,7 +173,7 @@ fn a_line_has_one_text() {
     let long = format!("{{\"ie\":E0,\"natVal\":\"{}\"}}\n", "9".repeat(2_000));
     assert_eq!(continued(&long).err(), Some(GateError::TooLarge));
     // An expression deeper than the kernels are asked to go.
-    let (mut e, mut at) = (Export::genesis(GENESIS).unwrap(), sort);
+    let (mut e, mut at) = (genesis(), sort);
     for _ in 0..=MAX_DEPTH {
         at = e.expr(pqois_kernel::export::Expr::App(at, sort)).unwrap();
     }

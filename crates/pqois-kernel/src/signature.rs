@@ -77,7 +77,7 @@ impl SigningKey {
         let one_time = |seq: u64| leaf(o, (0..CHAINS).map(|i| climb(o, Word::from(seq), i, k.secret(seq, i), 0, STEPS)));
         let mut level: Vec<Word> = (first..first + size).map(one_time).collect();
         while level.len() > 1 {
-            let above = level.chunks_exact(2).map(|p| o.hash(p[0], p[1])).collect();
+            let above = level.as_chunks().0.iter().map(|&[a, b]| o.hash(a, b)).collect();
             k.levels.push(std::mem::replace(&mut level, above));
         }
         k.levels.push(level);

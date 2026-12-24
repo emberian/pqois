@@ -185,7 +185,7 @@ theorem conserved_nat {e : Env} {s s' : List W} {i : Nat} (h : Conserved e s s' 
 
 /-- A statement about each port, by the four. -/
 theorem ports_iff {k : Kind} {P : Nat → Kind → Prop} (h0 : P 0 .asset) (h1 : P 1 .asset) (h2 : P 2 .asset) (h3 : P 3 k) :
-    ∀ (i : Nat) (k' : Kind), [Kind.asset, .asset, .asset, k][i]? = some k' → P i k'
+    ∀ (i : Nat) (k' : Kind), entry [Kind.asset, .asset, .asset, k] i = some k' → P i k'
   | 0, _, h => by cases h; exact h0
   | 1, _, h => by cases h; exact h1
   | 2, _, h => by cases h; exact h2

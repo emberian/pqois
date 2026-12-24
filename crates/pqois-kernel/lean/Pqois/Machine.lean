@@ -141,11 +141,11 @@ theorem check_small {a : Tm} : exec O e (.check (small a)) ρ = some ρ' ↔ (va
 def hashes (r : Tm) (n : Nat) (f : Tm → Tm) : Stm :=
   .seq (.set 3 (.hash r (.lit n))) (.loop n 0 (.set 3 (.hash (.reg 3) (f (.reg 0)))))
 
-theorem absorb_take (l : List W) (r : W) (n : Nat) (h : n < l.length) :
-    (l.take (n + 1)).foldl O.hash r = O.hash ((l.take n).foldl O.hash r) (get l n) := by
-  rw [List.take_add_one, List.getElem?_eq_getElem h]
-  simp only [Option.toList_some, List.foldl_append, List.foldl_cons, List.foldl_nil, get, List.getD_eq_getElem?_getD,
-    List.getElem?_eq_getElem h, Option.getD_some]
+theorem absorb_take : ∀ (l : List W) (r : W) (n : Nat), n < l.length →
+    (l.take (n + 1)).foldl O.hash r = O.hash ((l.take n).foldl O.hash r) (get l n)
+  | [], _, _, h => absurd h (Nat.not_lt_zero _)
+  | _ :: _, _, 0, _ => rfl
+  | a :: l, r, n + 1, h => absorb_take l (O.hash r a) n (Nat.lt_of_succ_lt_succ h)
 
 theorem hashes_run {r : Tm} {l : List W} {f : Tm → Tm} {n : Nat} (hl : l.length = n) (small : n < 2 ^ 256)
     (hf : ∀ ρ, (ρ 0).toNat < n → val O e ρ (f (.reg 0)) = get l (ρ 0).toNat) :
